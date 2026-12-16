@@ -72,6 +72,14 @@ public:
     // does not draw its own (Machine::ownPicture, a guest board's: fight/guest_stages.cpp)
     bool LastFrame(FrameData &data) const;
     static void DrawFrame(const FrameData &frame, uint32_t *picture, int pitch);
+    // (its lines `first` to `end` - 1 only, the writes before them applied; and the frame drawn so in `bands` bands at once,
+    // on as many threads, this one drawing the first: the same picture as DrawFrame's)
+    static void DrawFrameRows(const FrameData &frame, uint32_t *picture, int pitch, int first, int end);
+    static void DrawFrameBands(const FrameData &frame, uint32_t *picture, int pitch, int bands);
+    // (the last frame was recorded whole: the next is drawn so too, the Pandory DX's banded drawing, machine.cpp)
+    bool LastWhole() const {
+        return m_lastWhole;
+    }
     // A frame's records copied, to draw again later: the shown frame's (ShownFrame), or a frame of another machine's kept by
     // whoever puts its picture together (a stage machine's behind the fighters: fight/battle.h, StageBehind)
     struct Kept {

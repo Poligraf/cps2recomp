@@ -18,6 +18,10 @@
 #include "png_write.h"
 #include "present.h"
 #include "sound_filter.h"
+#ifdef CPS2_PANDORY
+#include "pandory_audio.h"
+#include "pandory_start.h"
+#endif
 #include "touch.h"
 
 #include "../runtime/game.h"
@@ -273,7 +277,12 @@ int RunWindowed(Port &port) {
         recomp::MapUnknownJoysticks(); // (and any still unknown: an arcade stick in DirectInput mode)
     }
     // (the window: so many times the board's 224 lines, --scale's or the Display page's)
+#ifdef CPS2_PANDORY
+    // (the Pandory DX: always full screen, 640 x 480; the window made at the board's own size, never enlarged)
+    const int scale = port.opt.scale > 0 ? port.opt.scale : 1;
+#else
     const int scale = port.opt.scale > 0 ? port.opt.scale : WindowSize();
+#endif
     // (the window's name: game.cfg's "title" where a game has one, else its name)
 #ifdef GAME_TITLE
     const char *title = GAME_TITLE;
@@ -457,7 +466,11 @@ int RunWindowed(Port &port) {
     // once a second, and nothing heard.)
     // (A device taking bigger blocks, Android's, needs more waiting: each frame's sound comes all at once,
     // and a block must find what it takes.)
+#ifdef CPS2_PANDORY
+    double kAudioWaiting = 0.028, kAudioMost = 0.11; // (the Pandory DX's: from its device's buffer, below)
+#else
     const double kAudioWaiting = std::max(0.028, 0.012 + 2.0 * audioFrames / 48000), kAudioMost = std::max(0.11, kAudioWaiting + 0.08);
+#endif
     const bool audioLog = getenv("CPS2RECOMP_AUDIO_LOG") != nullptr;
     double audioLeast = 1;
     int audioDropped = 0;
@@ -471,6 +484,21 @@ int RunWindowed(Port &port) {
         audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
         if (audio) {
             SDL_ResumeAudioStreamDevice(audio);
+#ifdef CPS2_PANDORY
+            {
+                SDL_AudioSpec got{};
+                int gotFrames = 0;
+                SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(audio), &got, &gotFrames);
+                fprintf(stderr, "audio: opened, device %d Hz, %d channels, %d frames a buffer (%s)\n", got.freq, got.channels, gotFrames,
+                        SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?");
+                // (its device takes a whole buffer at once (1024 frames: 21 ms), where a PC's takes a few ms: what waits
+                // is to be more than a buffer and a frame, or the buffer is cut short and the rest is silence, a click)
+                const double buffer = got.freq > 0 && gotFrames > 0 ? static_cast<double>(gotFrames) / got.freq : 0.0213;
+                kAudioWaiting = buffer + 1.0 / 60 + 0.010;
+                kAudioMost = kAudioWaiting + 0.1;
+                fprintf(stderr, "audio: %.0f ms kept waiting (more than one buffer and a frame)\n", kAudioWaiting * 1000);
+            }
+#endif
             if (audioLog) {
                 SDL_AudioSpec device{};
                 int frames = 0;
@@ -622,6 +650,41 @@ int RunWindowed(Port &port) {
     };
     uint64_t controlsRead = 0;
     uint64_t earlyFrames = 0; // (how many frames a press started early: the log, as the game ends)
+#ifdef CPS2_PANDORY
+    // Frame skip (CPS2_FRAMESKIP, the launcher's; 0: off): a frame that ended more than half a frame late leaves the
+    // next frame's picture undrawn, at most this many in a row. The game, its sound and its controls still run every
+    // frame; only the drawing, and showing it, are left out, and the picture before stays on the screen.
+    const int skipMost = getenv("CPS2_FRAMESKIP") ? std::clamp(atoi(getenv("CPS2_FRAMESKIP")), 0, 4) : 1;
+    bool lateLast = false;
+    pandory::StartFilter startKeys[2];
+    bool chordLatched = false;
+    int skippedInRow = 0;
+    // The profile line (CPS2_PROFILE=1): every 120 frames, where a frame's time went, in ms (menus and pauses left out)
+    const bool profiling = getenv("CPS2_PROFILE") && atoi(getenv("CPS2_PROFILE")) != 0;
+    struct {
+        uint64_t frames = 0, skipped = 0, start = 0, game = 0, video = 0, sound = 0, soundWait = 0, mix = 0, picture = 0, present = 0, wait = 0;
+    } prof;
+    fprintf(stderr, "frame skip: %s\n", skipMost ? (skipMost == 1 ? "on (1 in a row at most)" : "on") : "off");
+    // The picture drawn at each frame's end in so many bands at once (CPS2_THREADS, the launcher's; 0 or 1: a line at a
+    // time as the frame runs, as on a PC). The same picture either way. Left out, the device's four cores decide: 4 bands,
+    // or 3 where the sound has a core of its own (Machine::SoundOnItsCore: one thread a core; Ghouls'n Ghosts drew 1 ms a
+    // frame sooner so, with fewer pictures left undrawn)
+    const int bandsChosen = getenv("CPS2_THREADS") ? std::clamp(atoi(getenv("CPS2_THREADS")), 0, 8) : -1;
+    const auto bandsFor = [&](const Machine &m) { return bandsChosen >= 0 ? bandsChosen : (m.SoundOnItsCore() ? 3 : 4); };
+    // The classic CPS-1's sound side (Z80, YM2151, OKI) on a core of its own (CPS2_SOUND_THREAD, the launcher's; 0: with
+    // the 68000, as on a PC). The same sound either way; QSound games keep it with the 68000.
+    const bool soundThread = !getenv("CPS2_SOUND_THREAD") || atoi(getenv("CPS2_SOUND_THREAD")) != 0;
+    port.machine->soundThread = soundThread;
+    {
+        const int bands = bandsFor(*port.machine);
+        const bool nextFrame = getenv("CPS2_SOUND_NEXT_FRAME") && atoi(getenv("CPS2_SOUND_NEXT_FRAME")) != 0; // (machine.cpp's)
+        fprintf(stderr, "sound side: %s\n", !port.machine->SoundOnItsCore() ? "with the 68000"
+                                            : nextFrame ? "a core of its own (the classic CPS-1's), a frame behind"
+                                                        : "a core of its own (the classic CPS-1's), waited for each frame");
+        fprintf(stderr, "drawing: %s%s\n", bands > 1 ? (std::to_string(bands) + " bands at once, at each frame's end").c_str() : "a line at a time",
+                bandsChosen >= 0 ? " (CPS2_THREADS)" : "");
+    }
+#endif
     bool running = true;
     // The CRT picture (the menu's command: recomp-common's crt_picture.h): a test grid in place of the game, which
     // doesn't run meanwhile; the player's presses its own
@@ -797,6 +860,35 @@ int RunWindowed(Port &port) {
                 port.LeaveQuestion(recomp::kMenuBack);
                 continue;
             }
+#ifdef CPS2_PANDORY
+            if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat) {
+                static int logged = 0;
+                if (logged++ < 24) {
+                    fprintf(stderr, "key: scancode %d (%s)%s\n", static_cast<int>(ev.key.scancode), SDL_GetScancodeName(ev.key.scancode),
+                            KeyBound(ev.key.scancode) ? ", the game's" : "");
+                }
+            }
+#endif
+#ifdef CPS2_PANDORY
+            // 1 and 2 together open and close the menu (a cabinet may have no Select): the first of the two did nothing
+            // in the game (pandory_start.h), and neither does anything more until both are let go
+            if (ev.type == SDL_EVENT_KEY_DOWN && (ev.key.scancode == SDL_SCANCODE_1 || ev.key.scancode == SDL_SCANCODE_2)) {
+                const bool *now = SDL_GetKeyboardState(nullptr);
+                const bool other = now[ev.key.scancode == SDL_SCANCODE_1 ? SDL_SCANCODE_2 : SDL_SCANCODE_1];
+                if (pandory::ChordDown(true, ev.key.repeat, other, chordLatched)) {
+                    startKeys[0].Cancel();
+                    startKeys[1].Cancel();
+                    toggleMenu();
+                    if (!port.menu.IsOpen()) {
+                        heldAtClose = previousPad;
+                    }
+                    continue;
+                }
+                if (chordLatched) {
+                    continue;
+                }
+            }
+#endif
             switch (ev.type) {
             case SDL_EVENT_QUIT:
                 port.KeepPicture(); // (the launcher's tile of the game: its last picture)
@@ -1035,6 +1127,21 @@ int RunWindowed(Port &port) {
                     pads[i] |= kTag;
                 }
             }
+#ifdef CPS2_PANDORY
+            // The cabinet's Start keys: a coin then Start, a 1+2 chord's keys nothing (pandory_start.h)
+            {
+                const bool *now = SDL_GetKeyboardState(nullptr);
+                pandory::ChordRelease(now[SDL_SCANCODE_1], now[SDL_SCANCODE_2], chordLatched);
+                for (int player = 0; player < Players() && player < 2; player++) {
+                    if (port.menu.IsOpen() || chordLatched) {
+                        startKeys[player].Cancel();
+                    }
+                    const pandory::StartKey k = startKeys[player].Step((pads[player] & cps2recomp::kStart) != 0);
+                    pads[player] &= static_cast<uint16_t>(~cps2recomp::kStart);
+                    pads[player] |= (k.coin ? cps2recomp::kCoin : 0) | (k.start ? cps2recomp::kStart : 0);
+                }
+            }
+#endif
             if (!trigger) {
                 triggerChorded = false;
             }
@@ -1369,7 +1476,23 @@ int RunWindowed(Port &port) {
             onlinePads.Clear();
         }
         const uint64_t workFrom = NowNs();
+#ifdef CPS2_PANDORY
+        // (never while a menu, a pause, an online match, or anything scripted is on)
+        const bool skipPicture = skipMost > 0 && lateLast && skippedInRow < skipMost && !port.paused && !port.menu.IsOpen() &&
+                                 !port.leaving && !port.net && !FastForward() && port.opt.moviePlay.empty() && !port.opt.autoPlay &&
+                                 !port.opt.headless;
+        skippedInRow = skipPicture ? skippedInRow + 1 : 0;
+        port.machine->drawing = !skipPicture;
+        port.machine->profiling = profiling;
+        port.machine->soundThread = soundThread;
+        port.machine->drawBands = bandsFor(*port.machine);
+        const uint64_t profTick = profiling ? SDL_GetTicksNS() : 0;
         const bool ran = port.Tick();
+        port.machine->drawing = true;
+        const uint64_t profTicked = profiling ? SDL_GetTicksNS() : 0;
+#else
+        const bool ran = port.Tick();
+#endif
         if (sampleOnline) {
             if (ran) onlinePads.Accepted();
             std::copy_n(live.begin(), localPeople, port.pad);
@@ -1405,6 +1528,19 @@ int RunWindowed(Port &port) {
                 audioLeast = 1;
             }
             soundFilter.Apply(made.data(), made.size() / 2, FeatureValue("sound_filter"), QSound::kSampleRate);
+#ifdef CPS2_PANDORY
+            {
+                // (for the first minute, once a second: is the game making sound at all, and how loud)
+                static int peak = 0;
+                for (const int16_t v : made) peak = std::max(peak, std::abs(static_cast<int>(v)));
+                if (port.frame % 60 == 0 && port.frame <= 3600) {
+                    fprintf(stderr, "audio: frame %llu, %zu samples made, loudest so far %d, %d bytes waiting%s\n",
+                            static_cast<unsigned long long>(port.frame), made.size(), peak, SDL_GetAudioStreamQueued(audio),
+                            port.menu.muted ? " (muted)" : "");
+                    peak = 0;
+                }
+            }
+#endif
             SDL_PutAudioStreamData(audio, made.data(), static_cast<int>(made.size() * sizeof(int16_t)));
         }
         // (the video being recorded: the game's sound as heard, the sound filter's and all; the soundtrack's below)
@@ -1464,6 +1600,11 @@ int RunWindowed(Port &port) {
         if (ran) {
             port.AutoAheadFrame(NowNs() - workFrom); // (run-ahead's Auto: the frame's work, not the wait for the screen)
         }
+#ifdef CPS2_PANDORY
+        const uint64_t profShow = profiling ? SDL_GetTicksNS() : 0;
+        port::g_presentNs = 0;
+        if (!skipPicture) {
+#endif
         if (port.gpuWanted && presenter.UsesGpu() && !presenter.Shaded() && !turned && !port.FramedColumns()) {
             if (port.gpuPicture.Device() != presenter.Device()) {
                 port.gpuPicture.Close();
@@ -1507,6 +1648,10 @@ int RunWindowed(Port &port) {
                 presenter.Show(shown.data(), port.ShownWidth(), Video::kHeight, where, isZoomed ? &zoomed : nullptr);
             }
         }
+#ifdef CPS2_PANDORY
+        }
+        const uint64_t profShown = profiling ? SDL_GetTicksNS() : 0;
+#endif
         // (the input lag readout, Port::Lag: to the refresh the picture goes up at, where the frame delay on the board's
         // clock can be and the screen's refreshes are followed; else to its handing over)
         const uint64_t up = Arcade().Handed();
@@ -1520,6 +1665,9 @@ int RunWindowed(Port &port) {
             Arcade().BoardPace(arcadeMode); // (in an arcade mode, the rate as measured goes in the log)
             nextFrame += static_cast<uint64_t>(kFrameNs);
             const uint64_t now = SDL_GetTicksNS();
+#ifdef CPS2_PANDORY
+            lateLast = now > nextFrame + static_cast<uint64_t>(kFrameNs / 2);
+#endif
             if (now > nextFrame && now - nextFrame > 100000000ull) {
                 nextFrame = now; // (fell far behind: start counting again)
             } else if (const uint64_t start = Arcade().BoardStart(nextFrame, now); start > now) {
@@ -1550,6 +1698,42 @@ int RunWindowed(Port &port) {
                 }
             }
         }
+#ifdef CPS2_PANDORY
+        if (profiling) {
+            const uint64_t end = SDL_GetTicksNS();
+            // (a gap of more than 100 ms is a pause, a menu or a load: the count starts again)
+            if (!ran || port.paused || port.menu.IsOpen() || end - profTick > 100000000ull) {
+                prof = {};
+            } else {
+                if (!prof.frames) prof.start = profTick;
+                prof.frames++;
+                prof.skipped += skipPicture ? 1 : 0;
+                prof.game += profTicked - profTick;
+                prof.mix += profShow - profTicked;
+                prof.picture += profShown - profShow;
+                prof.present += port::g_presentNs;
+                prof.wait += end - profShown;
+                prof.video += port.machine->profileVideoNs;
+                prof.sound += port.machine->profileSoundNs;
+                prof.soundWait += port.machine->profileSoundWaitNs;
+                if (prof.frames == 120) {
+                    const double n = 120e6; // (ns to ms, a frame's average)
+                    const double fps = 120e9 / static_cast<double>(end - prof.start);
+                    // (drawing and showing happen only for the pictures not skipped: their cost for each of those too)
+                    const double shown = 1e6 * static_cast<double>(120 - prof.skipped > 0 ? 120 - prof.skipped : 1);
+                    fprintf(stderr,
+                            "profile: %.1f fps | game %.1f = logic %.1f + video %.1f + sound board %.1f (of it waiting for its core %.1f) | sound mix %.1f | picture %.1f | "
+                            "wait and the rest %.1f ms a frame | %llu of 120 pictures skipped | each picture shown: drawing %.1f, "
+                            "showing %.1f (of it the present/swap %.1f) ms | sound ran short %d times so far\n",
+                            fps, prof.game / n, (prof.game - prof.video - prof.sound) / n, prof.video / n, prof.sound / n, prof.soundWait / n, prof.mix / n,
+                            prof.picture / n, prof.wait / n, static_cast<unsigned long long>(prof.skipped), prof.video / shown,
+                            prof.picture / shown, prof.present / shown, PandoryAudioShortfalls());
+                    prof = {};
+                }
+            }
+            port.machine->profileVideoNs = port.machine->profileSoundNs = port.machine->profileSoundWaitNs = 0;
+        }
+#endif
     }
     if (earlyFrames) {
         fprintf(stderr, "early frame: %llu frames started early by a press\n", static_cast<unsigned long long>(earlyFrames));

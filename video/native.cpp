@@ -6,7 +6,10 @@
 #include "../machine/m68k.h"
 #include "../runtime/state.h"
 
+#include <condition_variable>
 #include <cstring>
+#include <mutex>
+#include <thread>
 
 namespace cps2recomp {
 
@@ -390,8 +393,12 @@ bool NativeVideo::Kept::Get(FrameData &data) const {
 }
 
 void NativeVideo::DrawFrame(const FrameData &frame, uint32_t *picture, int pitch) {
+    DrawFrameRows(frame, picture, pitch, 0, 224);
+}
+
+void NativeVideo::DrawFrameRows(const FrameData &frame, uint32_t *picture, int pitch, int first, int end) {
     // (on copies: the frame's video RAM, palette and maps' marks as at its first line, each line drawn with what was
-    // written before it, as the GPU's bands draw it)
+    // written before it, as the GPU's bands draw it; the lines before `first` only have their writes applied)
     static thread_local std::vector<uint8_t> video, scrollExtra;
     video.assign(frame.video, frame.video + 0x30000);
     if (frame.scrollExtra) {
@@ -399,7 +406,7 @@ void NativeVideo::DrawFrame(const FrameData &frame, uint32_t *picture, int pitch
     }
     native_video::Raster raster = *frame.raster;
     size_t next = 0;
-    for (int row = 0; row < 224; row++) {
+    for (int row = 0; row < end; row++) {
         for (; next < frame.events->size() && (*frame.events)[next].row <= row; next++) {
             const FrameEvent &e = (*frame.events)[next];
             if (e.address & 0x80000000u) {
@@ -412,9 +419,84 @@ void NativeVideo::DrawFrame(const FrameData &frame, uint32_t *picture, int pitch
                 }
             }
         }
-        raster.Line(row, frame.layers[row], video.data(), frame.options, &picture[static_cast<size_t>(row) * pitch],
-                    frame.scrollExtra ? scrollExtra.data() : nullptr);
+        if (row >= first) {
+            raster.Line(row, frame.layers[row], video.data(), frame.options, &picture[static_cast<size_t>(row) * pitch],
+                        frame.scrollExtra ? scrollExtra.data() : nullptr);
+        }
     }
+}
+
+namespace {
+// The threads that draw a frame's bands (DrawFrameBands): made once, never ended (they wait between frames)
+struct BandPool {
+    std::mutex lock;
+    std::condition_variable go, done;
+    std::vector<std::thread> threads;
+    const NativeVideo::FrameData *frame = nullptr;
+    uint32_t *picture = nullptr;
+    int pitch = 0, bands = 0, pending = 0;
+    uint64_t round = 0;
+
+    static void Rows(int band, int bands, int &first, int &end) {
+        first = 224 * band / bands;
+        end = 224 * (band + 1) / bands;
+    }
+    void Run(int band) {
+        uint64_t seen = 0;
+        std::unique_lock<std::mutex> l(lock);
+        for (;;) {
+            go.wait(l, [&] { return round != seen; });
+            seen = round;
+            if (band >= bands) {
+                continue;
+            }
+            const NativeVideo::FrameData *f = frame;
+            uint32_t *out = picture;
+            const int p = pitch, n = bands;
+            l.unlock();
+            int first, end;
+            Rows(band, n, first, end);
+            NativeVideo::DrawFrameRows(*f, out, p, first, end);
+            l.lock();
+            if (--pending == 0) {
+                done.notify_one();
+            }
+        }
+    }
+};
+BandPool *g_bands = nullptr; // (never deleted: its threads wait for ever, and are ended with the process)
+} // namespace
+
+void NativeVideo::DrawFrameBands(const FrameData &frame, uint32_t *picture, int pitch, int bands) {
+    bands = bands < 1 ? 1 : (bands > 8 ? 8 : bands);
+    if (bands == 1) {
+        DrawFrame(frame, picture, pitch);
+        return;
+    }
+    if (!g_bands) {
+        g_bands = new BandPool;
+    }
+    BandPool &pool = *g_bands;
+    {
+        std::unique_lock<std::mutex> l(pool.lock);
+        while (static_cast<int>(pool.threads.size()) < bands - 1) {
+            const int band = static_cast<int>(pool.threads.size()) + 1;
+            pool.threads.emplace_back([band] { g_bands->Run(band); });
+            pool.threads.back().detach();
+        }
+        pool.frame = &frame;
+        pool.picture = picture;
+        pool.pitch = pitch;
+        pool.bands = bands;
+        pool.pending = bands - 1;
+        pool.round++;
+    }
+    pool.go.notify_all();
+    int first, end;
+    BandPool::Rows(0, bands, first, end);
+    DrawFrameRows(frame, picture, pitch, first, end); // (the first band: this thread's)
+    std::unique_lock<std::mutex> l(pool.lock);
+    pool.done.wait(l, [&] { return pool.pending == 0; });
 }
 
 void NativeVideo::FrameEnd() {

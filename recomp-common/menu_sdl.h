@@ -28,15 +28,28 @@
 namespace recomp::sdl {
 
 // The hint line's names for the buttons (MenuConfig::confirmName and closeName)
+#ifdef CPS2_PANDORY
+// (the Pandory DX's cabinet: no Enter, Esc, Q/E or Backspace; buttons A to F and K to P, Select, and Start 1+2)
+constexpr const char *kConfirmName = "A";
+constexpr const char *kCloseName = "Select or 1+2";
+constexpr const char *kTabsName = "C/D";
+constexpr const char *kBackName = "B";
+#else
 constexpr const char *kConfirmName = "Enter or A";
 constexpr const char *kCloseName = "Esc";
 // ... and the tabbed menu's for changing tab and for Back (MenuConfig::tabsName, backName)
 constexpr const char *kTabsName = "Q/E or LB/RB";
 constexpr const char *kBackName = "Backspace or B";
+#endif
 constexpr const char *kHotkeyName = "H or Y";
 
 // A key that opens and closes the menu (tabFree: the game has not been given Tab)
 inline bool MenuKey(SDL_Scancode key, bool tabFree = true) {
+#ifdef CPS2_PANDORY
+    if (key == SDL_SCANCODE_I) { // (the cabinet's Select; it has no Escape or function keys)
+        return true;
+    }
+#endif
     return key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_F1 || key == SDL_SCANCODE_AC_BACK || (tabFree && key == SDL_SCANCODE_TAB);
 }
 
@@ -88,6 +101,18 @@ inline unsigned MenuHeld(const bool *keys, SDL_Gamepad *const *pads, int count) 
         held |= keys[SDL_SCANCODE_E] ? kMenuTabNext : 0;
         held |= keys[SDL_SCANCODE_DELETE] ? kMenuDefault : 0;
         held |= keys[SDL_SCANCODE_H] ? kMenuHotkey : 0;
+#ifdef CPS2_PANDORY
+        // (the cabinet: A or K chooses, B or L goes back, C or M and D or N change tab, and player 2's PageUp PageDown
+        // Home End move as the arrows do; in the menu only, where the game is not playing)
+        held |= keys[SDL_SCANCODE_PAGEUP] ? kMenuUp : 0;
+        held |= keys[SDL_SCANCODE_PAGEDOWN] ? kMenuDown : 0;
+        held |= keys[SDL_SCANCODE_HOME] ? kMenuLeft : 0;
+        held |= keys[SDL_SCANCODE_END] ? kMenuRight : 0;
+        held |= keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_K] ? kMenuConfirm : 0;
+        held |= keys[SDL_SCANCODE_B] || keys[SDL_SCANCODE_L] ? kMenuBack : 0;
+        held |= keys[SDL_SCANCODE_C] || keys[SDL_SCANCODE_M] ? kMenuTabPrev : 0;
+        held |= keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_N] ? kMenuTabNext : 0;
+#endif
     }
     constexpr Sint16 kTilt = 16384; // (half way)
     for (int i = 0; i < count; i++) {

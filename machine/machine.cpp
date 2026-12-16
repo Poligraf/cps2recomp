@@ -5,7 +5,25 @@
 
 #include "../runtime/state.h"
 
+#include <thread>
+#include <mutex>
+#include <condition_variable>
+#include <atomic>
 #include <algorithm>
+#ifdef CPS2_PANDORY
+#include <time.h>
+#if defined(CPS2_PANDORY) && defined(__linux__)
+#include <dirent.h>
+#include <pthread.h>
+#include <sched.h>
+#include <unistd.h>
+#endif
+static inline uint64_t ProfileNs() {
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return static_cast<uint64_t>(t.tv_sec) * 1000000000ull + static_cast<uint64_t>(t.tv_nsec);
+}
+#endif
 #include <map>
 #include <cstdio>
 #include <cstdlib>
@@ -63,6 +81,10 @@ Machine::Machine(const RomSet &roms)
     sources.board = roms.board;
     video = Video(sources);
     eeprom.eightBit = m_cps1;
+#ifdef CPS2_PANDORY
+    soundThread = !getenv("CPS2_SOUND_THREAD") || atoi(getenv("CPS2_SOUND_THREAD")) != 0; // (the frontend's too)
+    m_soundNextFrame = getenv("CPS2_SOUND_NEXT_FRAME") && atoi(getenv("CPS2_SOUND_NEXT_FRAME")) != 0; // (off unless 1)
+#endif
     std::copy(std::begin(roms.board.dip), std::end(roms.board.dip), dip);
     if (m_cps1 && !roms.board.qsound) {
         m_classic = std::make_unique<Cps1Sound>(roms.samples.data(), roms.samples.size());
@@ -111,6 +133,9 @@ Machine::Machine(const RomSet &roms)
 }
 
 void Machine::Reset() {
+#ifdef CPS2_PANDORY
+    SoundFlush(); // (the sound side's core idle first)
+#endif
     std::fill(ram.begin(), ram.end(), 0);
     std::fill(videoRam.begin(), videoRam.end(), 0);
     std::fill(objectRam.begin(), objectRam.end(), 0);
@@ -219,6 +244,15 @@ void Machine::RunFrame() {
     do {
         RunLine();
     } while (m_line != kBlankingLine);
+#ifdef CPS2_PANDORY
+    if (profiling) {
+        const uint64_t t0 = ProfileNs();
+        SoundFrameEnd();
+        profileSoundNs += ProfileNs() - t0;
+    } else {
+        SoundFrameEnd();
+    }
+#endif
     m_panelDrawn = m_panelDrawing;
     soundtrack.Frame();
     frame++;
@@ -322,7 +356,17 @@ void Machine::RunLine() {
     }
     cpu.Run(m_lineStart, cpuMode);
 
+#ifdef CPS2_PANDORY
+    if (profiling) {
+        const uint64_t t0 = ProfileNs();
+        SoundLine(kSoundCyclesPerLine);
+        profileSoundNs += ProfileNs() - t0;
+    } else {
+        SoundLine(kSoundCyclesPerLine);
+    }
+#else
     RunSound(kSoundCyclesPerLine);
+#endif
 
     if (nativeVideo.checking && m_line >= Video::kFirstLine && m_line < Video::kFirstLine + Video::kHeight) {
         // (the registers the line is drawn with, as the game's side has them: --video check)
@@ -330,6 +374,9 @@ void Machine::RunLine() {
         nativeVideo.BoardLayers(native_video::DecodeLayers(cpsA, cpsB, objectRegs, m_roms.board.layerControl, nativeVideo.cps1Masks),
                                 m_line - Video::kFirstLine);
     }
+#ifdef CPS2_PANDORY
+    const uint64_t drawStart = profiling && drawing ? ProfileNs() : 0;
+#endif
     if (drawing && m_line >= Video::kFirstLine && m_line < Video::kFirstLine + Video::kHeight) {
         const int row = m_line - Video::kFirstLine;
         uint32_t *out = &m_picture[static_cast<size_t>(row) * m_pictureWidth];
@@ -340,6 +387,18 @@ void Machine::RunLine() {
                 video.RenderLine(row, to);
             }
         };
+#ifdef CPS2_PANDORY
+        // (the Pandory DX: drawn at the frame's end, in bands on the other cores, when the frame before was recorded whole
+        // and nothing but the plain picture is asked for; else, and for a frame that turns out not whole, as below)
+        if (row == 0) {
+            const native_video::PictureOptions o = video.Options();
+            m_bandFrame = drawBands > 1 && ownPicture && nativeVideo.drawsPicture && !nativeVideo.checking && nativeVideo.LastWhole() &&
+                          !m_panelDrawing && !video.layerProbe && !nativeVideo.frameDrawn && o.side == 0 && !o.object && !o.tile &&
+                          !o.hideObject && !o.panelObject && !o.markObjects && !o.markLayers && !o.markFront && !o.objectEntries;
+        }
+        if (m_bandFrame) {
+        } else
+#endif
         // (a machine whose picture another draws from its records keeps only them, but for a check: ownPicture)
         if (!ownPicture && !nativeVideo.checking) {
         } else if (m_panelDrawing) {
@@ -350,7 +409,21 @@ void Machine::RunLine() {
         if (nativeVideo.Active()) {
             nativeVideo.BoardLine(row, &m_picture[static_cast<size_t>(row) * m_pictureWidth], video.Options(), video.ComparablePicture());
         }
+#ifdef CPS2_PANDORY
+        if (m_bandFrame && row == Video::kHeight - 1) {
+            m_bandFrame = false;
+            NativeVideo::FrameData frameData;
+            if (nativeVideo.LastFrame(frameData)) { // (else not whole: the picture before stays, and the next is drawn a line at a time)
+                NativeVideo::DrawFrameBands(frameData, m_picture.data(), m_pictureWidth, drawBands);
+            }
+        }
+#endif
     }
+#ifdef CPS2_PANDORY
+    if (drawStart) {
+        profileVideoNs += ProfileNs() - drawStart;
+    }
+#endif
     m_line = (m_line + 1) % kLines;
 }
 
@@ -455,14 +528,241 @@ void Machine::RunClassicSound(int cycles) {
     m_classicFraction += static_cast<uint64_t>(cycles) * Cps1Sound::kClock;
     m_soundTime += m_classicFraction / kSoundClock;
     m_classicFraction %= kSoundClock;
+#ifdef CPS2_PANDORY
+    std::vector<int16_t> &out = m_classicOut ? *m_classicOut : audio;
+#else
+    std::vector<int16_t> &out = audio;
+#endif
     while (soundCpu.cycles < m_soundTime) {
         const uint64_t next = std::min(m_soundTime, m_classic->NextEvent());
         soundCpu.SetInterruptLine(m_classic->Interrupt());
         soundCpu.Run(next, soundMode);
         soundCpu.cycles = std::max(soundCpu.cycles, next);
-        m_classic->RunTo(soundCpu.cycles, audio);
+        m_classic->RunTo(soundCpu.cycles, out);
     }
 }
+
+#ifdef CPS2_PANDORY
+// The classic CPS-1's sound side on a core of its own (soundThread). All it has of the 68000's are the two latches,
+// and all the 68000 has of it is its samples: so each of the frame's lines hands the thread the latches as they are
+// once the 68000's line is done (what the Z80 would read, run right after it, as it is without the thread), and the
+// thread runs the sound side's line with them. It may run behind, into the next frame: a frame's samples join audio at
+// the end of the frame after (m_soundNextFrame; one frame later to the ear, the same samples in the same order), so
+// the 68000 never waits for it unless it is a whole frame behind. A save state, a reset or switching it off waits for
+// all of it first (SoundFlush), and the samples join audio there, so a state holds no sound still to be made.
+struct Machine::SoundWorker {
+    static constexpr uint64_t kRing = 1024; // (lines in hand at most: a frame is 262)
+    Machine &m;
+    std::thread thread;
+    std::mutex lock;
+    std::condition_variable wake, reached;
+    // (counts of lines, from the start: handed over, finished, and the count the 68000's side waits for. 64 bits:
+    // never round, which 32 would in a day and a half)
+    std::atomic<uint64_t> queued{0}, done{0}, wanted{0};
+    std::atomic<bool> sleeping{false}, stop{false};
+    int cycles[kRing] = {};
+    uint8_t latch[kRing][2] = {};
+    uint8_t into[kRing] = {};      // (which of `samples` the line's go to: its frame's)
+    std::vector<int16_t> samples[2];
+    int filling = 0;               // (the 68000's side's: the frame being handed over's `samples`)
+    bool before = false;           // (the other holds the frame before's, its lines perhaps still running)
+    uint64_t beforeEnd = 0;        // (the count of lines that frame ends at)
+
+    explicit SoundWorker(Machine &machine)
+        : m(machine) {
+        thread = std::thread([this] { Run(); });
+        Pin();
+    }
+    ~SoundWorker() {
+        {
+            std::lock_guard<std::mutex> l(lock);
+            stop = true;
+        }
+        wake.notify_all();
+        thread.join();
+        Unpin();
+    }
+    // A core to itself: the last (CPS2_SOUND_CORE, or -1 for none), and every other thread of the game's, the band
+    // drawers and SDL's among them, moved off it; threads made after take the 68000's side's, so stay off it too.
+    int core = -1;
+#if defined(__linux__)
+    static int Cores() {
+        const long n = sysconf(_SC_NPROCESSORS_CONF);
+        return n > 0 && n <= CPU_SETSIZE ? static_cast<int>(n) : 1;
+    }
+    static int AllTasks(const cpu_set_t &set) { // (each of the process's threads to `set`: how many)
+        int moved = 0;
+        if (DIR *d = opendir("/proc/self/task")) {
+            while (dirent *e = readdir(d)) {
+                const int tid = atoi(e->d_name);
+                if (tid > 0 && sched_setaffinity(tid, sizeof set, &set) == 0) {
+                    moved++;
+                }
+            }
+            closedir(d);
+        }
+        return moved;
+    }
+    void Pin() {
+        const int cores = Cores();
+        core = getenv("CPS2_SOUND_CORE") ? atoi(getenv("CPS2_SOUND_CORE")) : cores - 1;
+        if (cores < 2 || core < 0 || core >= cores) {
+            fprintf(stderr, "sound core: not pinned (%d cores)\n", cores);
+            core = -1;
+            return;
+        }
+        cpu_set_t rest, own;
+        CPU_ZERO(&rest);
+        CPU_ZERO(&own);
+        for (int c = 0; c < cores; c++) {
+            if (c != core) {
+                CPU_SET(c, &rest);
+            }
+        }
+        CPU_SET(core, &own);
+        const int moved = AllTasks(rest); // (the sound side's own thread too: put back on its core next)
+        const int err = pthread_setaffinity_np(thread.native_handle(), sizeof own, &own);
+        fprintf(stderr, "sound core: CPU %d to itself%s; the game's %d other threads on the other %d\n", core,
+                err ? " (refused)" : "", moved > 0 ? moved - 1 : 0, cores - 1);
+    }
+    void Unpin() {
+        if (core < 0) {
+            return;
+        }
+        cpu_set_t all;
+        CPU_ZERO(&all);
+        for (int c = 0; c < Cores(); c++) {
+            CPU_SET(c, &all);
+        }
+        AllTasks(all);
+    }
+#else
+    void Pin() {}
+    void Unpin() {}
+#endif
+    void Run() {
+        for (;;) {
+            // (all of "queued", "done", "wanted" and "sleeping"'s stores and loads, here and on the 68000's side, are
+            // sequentially consistent: its "sleeping" then "queued" against SoundLine's "queued" then "sleeping", and its
+            // "done" then "wanted" against Until's "wanted" then "done", or each could see the other's old value, and
+            // one would wait for ever)
+            const uint64_t at = done.load(std::memory_order_seq_cst);
+            if (at == queued.load(std::memory_order_seq_cst)) {
+                std::unique_lock<std::mutex> l(lock);
+                sleeping = true;
+                reached.notify_all();
+                wake.wait(l, [&] { return stop || done.load(std::memory_order_seq_cst) != queued.load(std::memory_order_seq_cst); });
+                sleeping = false;
+                if (stop) {
+                    return;
+                }
+                continue;
+            }
+            const uint64_t slot = at % kRing;
+            m.m_z80Latch[0] = latch[slot][0];
+            m.m_z80Latch[1] = latch[slot][1];
+            m.m_classicOut = &samples[into[slot]];
+            m.RunClassicSound(cycles[slot]);
+            m.m_classicOut = nullptr; // (before `done`: once all are done, the 68000's side may run it itself)
+            done.store(at + 1, std::memory_order_seq_cst);
+            if (wanted.load(std::memory_order_seq_cst) == at + 1) {
+                std::lock_guard<std::mutex> l(lock);
+                reached.notify_all();
+            }
+        }
+    }
+    // (the 68000's side: until `count` lines are finished)
+    void Until(uint64_t count) {
+        if (done.load(std::memory_order_seq_cst) >= count) {
+            return;
+        }
+        const uint64_t t0 = m.profiling ? ProfileNs() : 0;
+        wanted.store(count, std::memory_order_seq_cst);
+        {
+            std::unique_lock<std::mutex> l(lock);
+            reached.wait(l, [&] { return done.load(std::memory_order_seq_cst) >= count; });
+        }
+        if (m.profiling) {
+            m.profileSoundWaitNs += ProfileNs() - t0;
+        }
+    }
+};
+
+Machine::~Machine() = default;
+
+void Machine::SoundLine(int cycles) {
+    if (!m_classic || !soundThread || soundSide != SoundSide::Z80) {
+        if (m_soundWorker) {
+            SoundFlush(); // (switched off part way: what was handed over is finished first)
+            m_soundWorker.reset();
+        }
+        if (m_classic) {
+            m_z80Latch[0] = m_latch[0];
+            m_z80Latch[1] = m_latch[1];
+        }
+        RunSound(cycles);
+        return;
+    }
+    if (!m_soundWorker) {
+        m_soundWorker = std::make_unique<SoundWorker>(*this);
+    }
+    SoundWorker &w = *m_soundWorker;
+    const uint64_t n = w.queued.load(std::memory_order_relaxed);
+    if (n - w.done.load(std::memory_order_seq_cst) >= SoundWorker::kRing) {
+        w.Until(n - SoundWorker::kRing + 1); // (never, it being a frame behind at most: but a slot to write to first)
+    }
+    const uint64_t slot = n % SoundWorker::kRing;
+    w.cycles[slot] = cycles;
+    w.latch[slot][0] = m_latch[0];
+    w.latch[slot][1] = m_latch[1];
+    w.into[slot] = static_cast<uint8_t>(w.filling);
+    w.queued.store(n + 1, std::memory_order_seq_cst); // (seq_cst: see SoundWorker::Run)
+    if (w.sleeping.load(std::memory_order_seq_cst)) {
+        std::lock_guard<std::mutex> l(w.lock); // (it waits only when it has caught up: wake it)
+        w.wake.notify_one();
+    }
+}
+
+// The frame's lines all handed over: the frame before's samples, finished by now as a rule, join audio, and the next
+// frame's go to the other `samples`. Without m_soundNextFrame, this frame's are waited for instead.
+void Machine::SoundFrameEnd() {
+    if (!m_soundWorker) {
+        return;
+    }
+    if (!m_soundNextFrame) {
+        SoundFlush();
+        return;
+    }
+    SoundWorker &w = *m_soundWorker;
+    const uint64_t end = w.queued.load(std::memory_order_relaxed);
+    if (w.before) {
+        w.Until(w.beforeEnd);
+        std::vector<int16_t> &was = w.samples[w.filling ^ 1];
+        audio.insert(audio.end(), was.begin(), was.end());
+        was.clear(); // (its lines all finished: the thread has no more for it until the next frame's, handed over after)
+    }
+    w.before = true;
+    w.beforeEnd = end;
+    w.filling ^= 1;
+}
+
+void Machine::SoundFlush() {
+    if (!m_soundWorker) {
+        return;
+    }
+    SoundWorker &w = *m_soundWorker;
+    w.Until(w.queued.load(std::memory_order_relaxed));
+    if (w.before) {
+        std::vector<int16_t> &was = w.samples[w.filling ^ 1];
+        audio.insert(audio.end(), was.begin(), was.end());
+        was.clear();
+        w.before = false;
+    }
+    std::vector<int16_t> &now = w.samples[w.filling];
+    audio.insert(audio.end(), now.begin(), now.end());
+    now.clear();
+}
+#endif
 
 // The Z80's writes to the chip and the driver's must be the same, in the same order (they need not come at
 // the same moment: the Z80 takes time over its work)
@@ -1155,10 +1455,17 @@ uint8_t Machine::ReadClassic(uint16_t address) {
         return m_classic->ReadYm(soundCpu.cycles);
     case 0xF002:
         return m_classic->ReadOki();
+#ifdef CPS2_PANDORY
+    case 0xF008:
+        return m_z80Latch[0]; // (the latches as the 68000 left them at the line's end: SoundLine)
+    case 0xF00A:
+        return m_z80Latch[1];
+#else
     case 0xF008:
         return m_latch[0];
     case 0xF00A:
         return m_latch[1];
+#endif
     }
     return 0xFF;
 }
@@ -1190,6 +1497,9 @@ void Machine::WriteClassic(uint16_t address, uint8_t value) {
 }
 
 void Machine::Serialize(Archive &ar) {
+#ifdef CPS2_PANDORY
+    SoundFlush(); // (the sound side's core idle, and all it made in audio, first)
+#endif
     ar.Mark(0x4D414348);
     cpu.Serialize(ar);
     soundCpu.Serialize(ar);

@@ -75,11 +75,26 @@ struct BoundTable {
 // West, the second on South (jump, say), the third on East, then North and the shoulder and trigger. The punches
 // and kicks together have no key or button until they are given one.
 inline const BoundTable &MakeBoundTable(int players, const std::string &buttons, bool shared) {
+#ifdef CPS2_PANDORY
+    // The Pandory DX cabinet. Player 1: arrows; A B C punches, D E F kicks; 1 Start; 9 (player 2's Select) a coin.
+    // Player 2: PageUp PageDown Home End; K L M punches, N O P kicks; 2 Start. Select (I) opens the menu (menu_sdl.h).
+    static constexpr SDL_Scancode kKeys[kBoundActionCount] = {
+        SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_A, SDL_SCANCODE_B,
+        SDL_SCANCODE_C,  SDL_SCANCODE_D,    SDL_SCANCODE_E,    SDL_SCANCODE_F,     SDL_SCANCODE_1, SDL_SCANCODE_9,
+        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+    };
+    static constexpr SDL_Scancode kKeys2[kBoundActionCount] = {
+        SDL_SCANCODE_PAGEUP, SDL_SCANCODE_PAGEDOWN, SDL_SCANCODE_HOME, SDL_SCANCODE_END, SDL_SCANCODE_K, SDL_SCANCODE_L,
+        SDL_SCANCODE_M,      SDL_SCANCODE_N,        SDL_SCANCODE_O,    SDL_SCANCODE_P,   SDL_SCANCODE_2, SDL_SCANCODE_UNKNOWN,
+        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+    };
+#else
     static constexpr SDL_Scancode kKeys[kBoundActionCount] = {
         SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_A, SDL_SCANCODE_S,
         SDL_SCANCODE_D,  SDL_SCANCODE_Z,    SDL_SCANCODE_X,    SDL_SCANCODE_C,     SDL_SCANCODE_1, SDL_SCANCODE_5,
         SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
     };
+#endif
     static constexpr PadInput kPad[kBoundActionCount] = {
         {SDL_GAMEPAD_BUTTON_DPAD_UP, -1},   {SDL_GAMEPAD_BUTTON_DPAD_DOWN, -1},      {SDL_GAMEPAD_BUTTON_DPAD_LEFT, -1},
         {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, -1}, {SDL_GAMEPAD_BUTTON_WEST, -1},          {SDL_GAMEPAD_BUTTON_NORTH, -1},
@@ -133,6 +148,9 @@ inline const BoundTable &MakeBoundTable(int players, const std::string &buttons,
         a.name = kBoundActions[action].name;
         a.title = title;
         a.key[0] = kKeys[action];
+#ifdef CPS2_PANDORY
+        a.key[1] = kKeys2[action];
+#endif
         a.pad[0] = a.pad[1] = a.pad[2] = a.pad[3] = pad;
         t.bits[count++] = kBoundActions[action].bit;
     }

@@ -51,6 +51,11 @@ struct Zoomed {
     int width = 0, height = 0, columns = 0;
 };
 
+#ifdef CPS2_PANDORY
+// (the Pandory DX's profile line: time spent in the renderer's present, the GPU finishing and the swap, added up)
+inline uint64_t g_presentNs = 0;
+#endif
+
 class Presenter {
 public:
     ~Presenter();

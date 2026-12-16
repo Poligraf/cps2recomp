@@ -64,6 +64,23 @@ public:
     // Off: the frame's lines are not drawn (the picture keeps what it had). For frames whose picture nobody sees: a
     // rollback's frames run again, but for the last (port/port.h). Drawing reads the video memory and changes nothing.
     bool drawing = true;
+#ifdef CPS2_PANDORY
+    // (the Pandory DX's profile line, CPS2_PROFILE=1: time spent drawing lines and on the sound board, added up)
+    bool profiling = false;
+    uint64_t profileVideoNs = 0, profileSoundNs = 0;
+    uint64_t profileSoundWaitNs = 0; // (Pandory: of profileSoundNs, the 68000's side waiting for the sound side's core)
+    // (CPS2_THREADS: the frame drawn at its end in so many bands at once, on as many cores, from the records the lines
+    // would be drawn from (NativeVideo::DrawFrameBands; the same picture); 0 or 1: a line at a time, as it runs)
+    int drawBands = 0;
+    bool m_bandFrame = false;
+    // (CPS2_SOUND_THREAD: the classic CPS-1's sound side (Z80, YM2151, OKI) run on a core of its own, a line behind the
+    // 68000 at most and done by the frame's end; the same sound, the same samples in the same frame)
+    bool soundThread = false;
+    bool SoundOnItsCore() const { // (the classic CPS-1's sound side, with soundThread: a core taken, the frontend's bands one fewer)
+        return soundThread && m_classic && soundSide == SoundSide::Z80;
+    }
+    ~Machine();
+#endif
     static constexpr double kFramesPerSecond = 8000000.0 / 512 / 262;
 
     explicit Machine(const RomSet &roms);
@@ -345,6 +362,18 @@ private:
     uint16_t ReadRegister(uint32_t address);
     void WriteRegister(uint32_t address, uint16_t value, uint16_t mask);
     uint16_t Input(int port) const;
+#ifdef CPS2_PANDORY
+    // The sound side's own core (soundThread): the latches as they were after each of the frame's lines, which its Z80
+    // reads in place of m_latch, and where its samples go (audio, or the thread's own until the frame's end)
+    uint8_t m_z80Latch[2] = {};
+    std::vector<int16_t> *m_classicOut = nullptr;
+    void SoundLine(int cycles); // (the 68000's line done: the sound side's, here or on its core)
+    void SoundFrameEnd();        // (the frame's lines handed over: the frame before's samples added to audio)
+    void SoundFlush();           // (every line handed over finished, and all their samples added to audio)
+    bool m_soundNextFrame = false; // (CPS2_SOUND_NEXT_FRAME=1: a frame's sound may finish during the next frame)
+    struct SoundWorker;
+    std::unique_ptr<SoundWorker> m_soundWorker; // (last: stopped before the rest goes)
+#endif
 };
 
 } // namespace cps2recomp

@@ -1,0 +1,66 @@
+#!/bin/sh
+# @TITLE@ launcher for Pandory DX.
+GAME="@GAME@"
+GAME_DIR=""
+for DIR in \
+    "/media/usb0/pandory/cps2/${GAME}" \
+    "/media/sdcard/pandory/cps2/${GAME}" \
+    "/mnt/sdcard/pandory/cps2/${GAME}" \
+    "/media/mmcblk1p1/pandory/cps2/${GAME}"
+do
+    if [ -x "${DIR}/${GAME}" ]; then GAME_DIR="$DIR"; break; fi
+done
+if [ -z "$GAME_DIR" ]; then echo "ERROR: Could not find ${GAME}" >&2; exit 1; fi
+cd "$GAME_DIR" || exit 1
+for GOV in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+    [ -e "$GOV" ] && echo performance > "$GOV" 2>/dev/null
+done
+# The log, only if asked for: put a file named cps2.log in this folder (an empty one will do) and each start writes it
+# afresh: the renderer, the sound, the keys, any crash note, and a "profile:" line every 120 frames (where a frame's time
+# goes). Delete the file to stop it. Without it nothing is written, and the game keeps no time.
+if [ -e "${GAME_DIR}/cps2.log" ]; then
+    LOG="${GAME_DIR}/cps2.log"
+    echo "governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)" > "$LOG"
+    echo "stack limit: $(ulimit -s), $(grep -E 'MemAvailable|MemFree' /proc/meminfo 2>/dev/null | head -1)" >> "$LOG"
+    export CPS2_PROFILE=1
+else
+    LOG="/dev/null"
+    export CPS2_PROFILE=0
+fi
+# Your ROM set: a zip, or a folder of its files, in rom/ (the set's name: --help)
+# (or, as the builder leaves them, every game's set in one folder beside the games: cps2/roms/@ROMSET@.zip)
+ROM_ARG="${GAME_DIR}/rom"
+for F in "${GAME_DIR}"/rom/*.zip; do
+    if [ -f "$F" ]; then ROM_ARG="$F"; break; fi
+done
+if [ "$ROM_ARG" = "${GAME_DIR}/rom" ] && [ -f "${GAME_DIR}/../roms/@ROMSET@.zip" ]; then
+    ROM_ARG="${GAME_DIR}/../roms/@ROMSET@.zip"
+fi
+echo "rom: $ROM_ARG" >> "$LOG"
+# If the cabinet's joystick is not a known controller, copy its GUID from the log and set:
+# export SDL_GAMECONTROLLERCONFIG="<GUID>,<name>,a:b0,b:b1,x:b2,y:b3,start:b9,back:b8,platform:Linux,"
+# Speed switches (edit the number):
+#   CPS2_FRAMESKIP  pictures left undrawn in a row when the game runs late (the game, its sound and controls never skip):
+#                   0 off, 1 (the usual), up to 4
+#   CPS2_THREADS    the picture drawn in so many bands at once, one a core (the same picture). Left out: chosen by the game,
+#                   3 where its sound has a core of its own (below), 4 elsewhere; or 2, 3, 4, or 0 to draw it a line at a
+#                   time as the game runs
+# export CPS2_THREADS=4
+#   CPS2_SOUND_THREAD  1: the sound of the CPS-1 games with FM music (Ghouls, Final Fight, Street Fighter II...) made on a
+#                   core of its own (the same sound); 0: with the game, as on a PC
+export CPS2_SOUND_THREAD=1
+#   CPS2_SOUND_NEXT_FRAME  0: the game waits for that core's sound at each frame's end (with the core to itself it keeps
+#                   up); 1: it may finish a frame's sound during the next frame, so the game never waits for it (the same
+#                   sound, 17 ms later). Unset is 0.
+export CPS2_SOUND_NEXT_FRAME=0
+#   CPS2_SOUND_CORE  that core (the last, 3, unless set; -1 for none) is the sound's alone: the drawing and every other
+#                   thread of the game's kept on the other three
+# export CPS2_SOUND_CORE=3
+export CPS2_FRAMESKIP=1
+export HOME="$GAME_DIR"
+echo "volume: mixer at $(amixer cget name='Master Playback Volume' 2>/dev/null | sed -n 's/.*: values=//p') (the game plays at a tenth of it)" >> "$LOG"
+set -- ./"$GAME" --fullscreen --video native --rom "$ROM_ARG" --eeprom "${GAME_DIR}/eeprom.bin" --settings "${GAME_DIR}/settings.ini" "$@"
+"$@" >> "$LOG" 2>&1
+EXIT_CODE=$?
+[ "$LOG" != /dev/null ] && echo "${GAME} exit code: $EXIT_CODE (128 + n: killed by signal n)" >> "$LOG"
+exit "$EXIT_CODE"
