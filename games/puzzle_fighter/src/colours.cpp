@@ -31,9 +31,9 @@ int ColourViewerCharacter();
 namespace {
     using namespace spf2;
 
-    constexpr uint32_t kCharacterColours = 0x0A0000, kSetSize = 0x80;
+    constexpr uint32_t kCharacterColours = At(0x0A0000), kSetSize = 0x80;
     constexpr int kCharacters = 11, kSets = 2;
-    constexpr uint32_t kGemColours[kSets] = {0x0A0B00, 0x0A1AC0};
+    constexpr uint32_t kGemColours[kSets] = {At(0x0A0B00), At(0x0A1AC0)};
     constexpr int kGems = 0x20; // (the editor's number for the gems: not a character's)
     // Where the board shows from: the object palettes, 32 bytes each (player 1's character from the 12th)
     constexpr uint32_t kObjectPalettes = 0x90C000, kPlayer1Palettes = 0x90C180;
@@ -201,9 +201,9 @@ void RegisterColours() {
     d.setAddress = SetAddress;
     d.ranges = Ranges;
     d.romFile = "pzf.04";
-    d.romFileAt = 0x080000;
-    d.romFileSize = 0x080000;
-    d.same = {0x080000, kCharacterColours}; // (the graphics' tables before the colours; every region has this file)
+    d.romFileAt = At(0x080000);
+    d.romFileSize = At(0x080000);
+    d.same = {At(0x080000), kCharacterColours}; // (the graphics' tables before the colours; every region has this file)
     d.romFileWhose = "Super Puzzle Fighter II Turbo's";
     d.featureDescription = "Characters and gems in the colours of the files in the \"palettes\" folder in the game's data "
                            "folder: a pzf.04 changed with PalMod, and text files, one a character (Ryu.txt) and one for "

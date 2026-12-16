@@ -18,7 +18,8 @@ namespace {
     bool Chosen(M68K &c) {
         const uint32_t player = c.a[6] & 0xFFFFFF;
         const int n = player == Player(0) ? 0 : player == Player(1) ? 1 : -1;
-        if (n < 0 || !FeatureOn("hidden_characters") || !g_start[n]) {
+        // (not with EX: Huitzil and Pyron have cells of their own there)
+        if (n < 0 || IsEx() || !FeatureOn("hidden_characters") || !g_start[n]) {
             return false;
         }
         const uint8_t who = Ram8(player + kChoice);

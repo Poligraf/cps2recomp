@@ -105,20 +105,26 @@ void M68K::Reset(bool hard) {
 // and docs/ARCADE_ACCURACY.md for how well): the loop and its opcode fetches' wait are the sound program's and the
 // board's; how long the 68000's request, the board's answer and the Z80's return take is fitted.
 void M68K::SoundBusWait(uint32_t address) {
-    constexpr int64_t kClock = 1024, kT = kClock * 3 / 2; // (12 MHz and 8 MHz)
-    constexpr int64_t kAccess = 4;                        // (the 68000's clocks for an access with no waits)
+    constexpr int64_t kClock = 1024;
+    const int64_t kT = soundBusCps2 ? kClock * 2 : kClock * 3 / 2; // (16 or 12 MHz, and 8 MHz)
+    constexpr int64_t kAccess = 4;                                  // (the 68000's clocks for an access with no waits)
     uint64_t wait = 0;
     address &= 0xFFFFFF;
-    if (address >= 0xF1C000 && address < 0xF1E000) {
+    if (soundBusCps2 && (address < 0x618000 || address >= 0x61A000)) {
+        return; // (a CPS-2: only the memory the Z80 shares; the rest of 500000-7FFFFF answers at once)
+    }
+    if (!soundBusCps2 && address >= 0xF1C000 && address < 0xF1E000) {
         // (the players' controls and the settings memory: the access ends at the first edge of 4 MHz a clock or more
         // after it could have)
         wait = (accessAt + kAccess + 1 + 2) / 3 * 3 - (accessAt + kAccess);
     } else {
         // The idle loop's machine cycles (ld hl,nn; ld a,(nn); cp (hl); jp z,nn), each opcode fetch a T longer by its wait
         constexpr int kCycles = 12;
+        // (a CPS-2's sound program goes round the same loop: Super Street Fighter II Turbo's at 00E6)
         static constexpr int kLength[kCycles] = {5, 3, 3, 5, 3, 3, 3, 5, 3, 5, 3, 3};
-        constexpr int64_t kLoop = 44 * kT;
-        constexpr int64_t kRequest = 2 * kClock, kAnswer = kClock * 5 / 2, kRelease = kClock / 2;
+        const int64_t kLoop = 44 * kT;
+        // (a CPS-2's answer is fitted to Coin-Op Collection's Shared RAM Test, tools/check_cps2_bus.cpp: 3.75 clocks of 16 MHz)
+        const int64_t kRequest = 2 * kClock, kAnswer = soundBusCps2 ? kClock * 15 / 4 : kClock * 5 / 2, kRelease = kClock / 2;
         // (in the Z80's time: its crystal is not the 68000's, so one moves against the other, here by 61 parts in a million)
         const int64_t now = static_cast<int64_t>(accessAt * kClock + accessAt / 16);
         int64_t at = now + kRequest, place = soundBusPlace;
@@ -141,6 +147,22 @@ void M68K::SoundBusWait(uint32_t address) {
         const int64_t over = now + (kAccess + static_cast<int64_t>(wait)) * kClock + kRelease - granted;
         soundBusAt = static_cast<uint64_t>(granted + ((over > 0 ? (over + kT - 1) / kT : 0) + 1) * kT);
         soundBusPlace = static_cast<uint32_t>((found ? end : kLength[0] * kT) % kLoop);
+    }
+    cycles += wait;
+    waitsCounted += wait;
+    accessAt += kAccess + wait;
+}
+
+// A CPS-2's object RAM while the sprite engine walks its list: an entry every 18.5 us (296 clocks), the RAM held for 33 of
+// them at its start (Coin-Op Collection's measurements of a board; checked by tools/check_cps2_bus.cpp)
+void M68K::ObjectWait() {
+    constexpr uint64_t kAccess = 4;
+    uint64_t wait = 0;
+    if (accessAt >= objectWalkFrom && accessAt < objectWalkTo) {
+        const uint64_t into = (accessAt - objectWalkFrom) % kObjectEntry;
+        if (into < kObjectHold) {
+            wait = kObjectHold - into;
+        }
     }
     cycles += wait;
     waitsCounted += wait;
@@ -174,7 +196,7 @@ void M68K::Write(uint32_t address, unsigned size, uint32_t value) {
     if (size == 2) {
         BusWait(address + 2);
     }
-    if (nativeWrites && nativeVideo && native_video::IsVideoRegister(address)) {
+    if (nativeWrites && nativeVideo && !patched && native_video::IsVideoRegister(address)) {
         // (a rewrite's: the game's side is told first, as a watch tells it before an instruction)
         if (size == 2) {
             nativeVideo->GameWrites(*this, address & 0xFFFFFF, static_cast<uint16_t>(value >> 16), false);
@@ -345,6 +367,17 @@ void M68K::Illegal(uint16_t op, uint32_t address) {
     m_cycles += 34;
 }
 
+// An instruction only the supervisor may run, met in user mode: the privilege violation, with the instruction's
+// own address stacked (MC68000UM 6.3.7). False in supervisor mode, where it runs
+bool M68K::Privileged(uint32_t address) {
+    if (supervisor) {
+        return false;
+    }
+    Exception(8, address, -1);
+    m_cycles += 34;
+    return true;
+}
+
 // Takes the interrupt on the lines if the mask lets it
 bool M68K::TakeInterrupt() {
     if (m_interruptLevel == 7 || m_interruptLevel > interruptMask) {
@@ -411,6 +444,9 @@ void M68K::Execute(uint16_t op) {
             }
         } else if (reg2 != 4 && reg2 != 7 && (op & 0x3F) == 0x3C && size < 2) {
             // ORI, ANDI, EORI to CCR (a byte) or SR (a word)
+            if (size == 1 && (reg2 == 0 || reg2 == 1 || reg2 == 5) && Privileged(at)) {
+                return;
+            }
             const uint16_t value = Fetch();
             uint16_t sr = SR();
             const uint16_t affected = size == 0 ? 0x00FF : 0xFFFF;
@@ -518,6 +554,9 @@ void M68K::Execute(uint16_t op) {
             return;
         }
         if (op == 0x4E73) { // RTE
+            if (Privileged(at)) {
+                return;
+            }
             const uint16_t sr = Pop16();
             pc = Pop32();
             SetSR(sr & 0xA71F);
@@ -533,10 +572,16 @@ void M68K::Execute(uint16_t op) {
             return;
         }
         if (op == 0x4E70) { // RESET
+            if (Privileged(at)) {
+                return;
+            }
             m_cycles += 132;
             return;
         }
         if (op == 0x4E72) { // STOP
+            if (Privileged(at)) {
+                return;
+            }
             SetSR(Fetch() & 0xA71F);
             stopped = true;
             m_cycles += 4;
@@ -570,6 +615,9 @@ void M68K::Execute(uint16_t op) {
             return;
         }
         if ((op & 0xFFF0) == 0x4E60) { // MOVE to and from USP
+            if (Privileged(at)) {
+                return;
+            }
             if (op & 8) {
                 a[reg] = otherSP;
             } else {
@@ -620,6 +668,9 @@ void M68K::Execute(uint16_t op) {
                 } else if ((op & 0xFF00) == 0x4200) {
                     Illegal(op, at);
                 } else {
+                    if ((op & 0xFF00) == 0x4600 && Privileged(at)) { // (MOVE to SR; from SR and to CCR are not)
+                        return;
+                    }
                     const uint16_t value = static_cast<uint16_t>(Load(Locate(mode, reg, 1), 1));
                     SetSR((op & 0xFF00) == 0x4400 ? (SR() & 0xFF00) | (value & 0x1F) : value & 0xA71F);
                     m_cycles += 12 + operandCycles(1);
@@ -740,6 +791,11 @@ void M68K::Execute(uint16_t op) {
         }
         case 0x4A00:
             if (size == 3) { // TAS
+                if (mode == 1 || (mode == 7 && reg > 1)) {
+                    // (not a data-alterable place: 4AFC is ILLEGAL, the instruction made to trap; 4AFA and 4AFB too)
+                    Illegal(op, at);
+                    return;
+                }
                 const Operand target = Locate(mode, reg, 0);
                 const uint32_t value = Load(target, 0);
                 Logic(value, 0);
@@ -842,9 +898,10 @@ void M68K::Execute(uint16_t op) {
                 return;
             }
             if (source == 0) {
+                // (38 and the source's time: it was read before the test; MC68000UM table 8-14, "38(4/3)+")
                 Exception(5, pc, -1);
                 flagN = flagZ = flagV = flagC = false;
-                m_cycles += 42;
+                m_cycles += 38 + operandCycles(1);
                 return;
             }
             flagZ = flagC = false;

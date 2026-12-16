@@ -8,8 +8,10 @@
 #include "game.h"
 #include "lift.h"
 #include "machine.h"
+#include "places.h"
 
 #include <cstdint>
+#include <string>
 
 namespace cybots {
 
@@ -46,8 +48,14 @@ constexpr uint8_t kCoinFreePlay = 0x24;
 // second comes off (00EFF4, sbcd). A5+6B9A not zero stops it (and the damage: the round over, the game's own pauses).
 // Found with --watch through a fight.
 constexpr uint32_t kRoundClock = 0xFFEBA0, kClockFraction = 0xFFEBA1;
-constexpr uint32_t kClockStep = 0x00EFCE;
+constexpr uint32_t kClockStep = At(0x00EFCE);
 constexpr uint32_t kNoFighting = 0xFFEB9A;
+
+// Cyberbots EX, USA or Japan, is played (games/cybotsj/patched): the hidden machines are on its own SPECIAL plate
+inline bool IsEx() {
+    const std::string &set = cps2recomp::PatchedSet();
+    return set == "cybotsex" || set == "cybotsexj";
+}
 
 // --- the players ---
 
@@ -59,6 +67,9 @@ inline uint32_t Player(int n) {
 }
 constexpr uint32_t kHealth = 0x44, kHealthShown = 0x46;
 constexpr uint16_t kHealthFull = 0x98;
+// The power gauge (a byte, 0x3F full): the MAME cheat collection's "Infinite Power" for cybots, FF8534 = 3F, player 2 FF8934
+constexpr uint32_t kPower = 0x394;
+constexpr uint8_t kPowerFull = 0x3F;
 
 // Every place the game takes health off a player (lst.py -r 'sub.*0x44\(a'), each with the register the victim is in
 // and the one holding the damage. Health below nothing after it is a knockout (the game sets it to FFFF), so one-hit
@@ -73,8 +84,8 @@ struct DamageSite {
     uint8_t victim, damage; // address register, data register
 };
 inline constexpr DamageSite kDamageSites[] = {
-    {HookAt(0x002F16), 4, 2}, {HookAt(0x002F9A), 4, 2}, {HookAt(0x003036), 4, 2}, {HookAt(0x0030A2), 4, 2}, {HookAt(0x01B81C), 6, 2},
-    {HookAt(0x01B88E), 6, 2}, {HookAt(0x0463E4), 6, 3}, {HookAt(0x045E02), 6, 3}, {HookAt(0x045E5A), 3, 6},
+    {HookAt(At(0x002F16)), 4, 2}, {HookAt(At(0x002F9A)), 4, 2}, {HookAt(At(0x003036)), 4, 2}, {HookAt(At(0x0030A2)), 4, 2}, {HookAt(At(0x01B81C)), 6, 2},
+    {HookAt(At(0x01B88E)), 6, 2}, {HookAt(At(0x0463E4)), 6, 3}, {HookAt(At(0x045E02)), 6, 3}, {HookAt(At(0x045E5A)), 3, 6},
 };
 
 
@@ -136,7 +147,7 @@ inline constexpr const char *kStageNames[kStages] = {
 // 002188: a player is made for the match from its choices (A6 the record): +370 the pilot from +389, +371 the
 // machine (and its arms and weapon, +372 and +373) from +38C. In a one-player game the computer's player has been made
 // already (0021A2, from the story's tables), and the stage chosen.
-constexpr uint32_t kPlayerMade = 0x002188;
+constexpr uint32_t kPlayerMade = At(0x002188);
 
 // --- the players' records ---
 
@@ -156,7 +167,7 @@ constexpr uint32_t kLastX = 0x22, kLastY = 0x26; // the same, as the last frame 
 constexpr uint32_t kComputerMatch = 0x380, kComputer = 0x253;
 // The computer's play of a player (A6): 0197AE runs it each frame (020506) while +253 is set; 020484 starts it (the
 // script for the machine at +200 and the rest), which the game does only as a round is set up (019720)
-constexpr uint32_t kComputerPlays = 0x0197AE, kComputerStarts = 0x020484, kComputerScript = 0x200;
+constexpr uint32_t kComputerPlays = At(0x0197AE), kComputerStarts = At(0x020484), kComputerScript = 0x200;
 // The floor's height: a word, A5+6A20, by the stage (30 on most, 28 on the forest and the fortress: 003908 stands the
 // players on it as a round starts). kGround is the height the picture's line 192 shows with the camera at its lowest
 // (the boxes and the zoom are drawn from it), not the floor.
@@ -190,15 +201,15 @@ constexpr uint32_t kHitFreeze = 0xFFEBA4;
 // 003782: a player (A6) kept inside the picture: X no less than the camera's plus half its width (+118, a word) and no
 // more than the picture's right edge less it (0037FC returns); +116 says which edge held it (1 left, 2 right). Found by
 // --watch on player 1's X pressed against the left end (0037B6). Its stage ends are the camera's.
-constexpr uint32_t kKeptInPicture = 0x003782;
+constexpr uint32_t kKeptInPicture = At(0x003782);
 constexpr uint32_t kHalfWidth = 0x118;
 
 // The player's step of a fight (A6): 019CF8 runs it for both players each frame (in an order of chance, and a second
 // time for one with +1AA set); it goes on by kState (019D7C)
-constexpr uint32_t kPlayerStep = 0x019D70;
+constexpr uint32_t kPlayerStep = At(0x019D70);
 // The hit, after its damage has been worked out and before it is taken (A6 the one hit; +130 not zero when it guarded:
 // the damage then a quarter, or nothing: 0463CC on)
-constexpr uint32_t kHitTaken = 0x0463B8;
+constexpr uint32_t kHitTaken = At(0x0463B8);
 constexpr uint32_t kGuarded = 0x130;
 
 // --- the machines' colours ---
@@ -209,9 +220,9 @@ constexpr uint32_t kGuarded = 0x130;
 // one table for each of the player's palettes (32 bytes a palette). A stage of ice (06 and 0D) has a table of its own,
 // 0154EE, with the machines' colours as that stage's light shows them. Found from the routine, and each palette
 // compared with the palette memory a fight showed (the same but for the brightness, which the game keeps).
-constexpr uint32_t kColourTable = 0x0153CE, kColourTableIce = 0x0154EE;
-inline constexpr uint32_t kColourBanks[] = {0x0CFB48, 0x0D03C8, 0x0D0BC8, 0x0D13C8, 0x0D1988, 0x0D1B08, 0x0D2308};
-constexpr uint32_t kColoursEnd = 0x0D2A88; // (the last table's last palette any machine names, and on)
+constexpr uint32_t kColourTable = At(0x0153CE), kColourTableIce = At(0x0154EE);
+inline constexpr uint32_t kColourBanks[] = {At(0x0CFB48), At(0x0D03C8), At(0x0D0BC8), At(0x0D13C8), At(0x0D1988), At(0x0D1B08), At(0x0D2308)};
+constexpr uint32_t kColoursEnd = At(0x0D2A88); // (the last table's last palette any machine names, and on)
 constexpr int kColourSetsEach = 2, kPalettesInSet = 7, kPaletteBytes = 0x20;
 constexpr uint32_t kPalettes = 0x900000, kPalettes2 = 0x900200;
 
@@ -246,11 +257,11 @@ inline bool NotTheFighters(uint32_t tile, uint16_t attributes) {
 // record into the variables (008EE4, called at 00A9BA, from A5-5BB8: an event sets join in, 00909A) and goes on at
 // 0090A2; leaving the test menu copies them again (091256 on) and goes on at 0912F4. Each variable found by stepping
 // the option in the test menu and dumping memory after each step, and the two copies read in the listing.
-constexpr uint32_t kSettingsCopied = 0x0090A2, kSettingsCopiedAgain = 0x0912F4;
+constexpr uint32_t kSettingsCopied = At(0x0090A2), kSettingsCopiedAgain = At(0x0912F4);
 // The difficulty as the board's start left it (0-7: board.cpp)
 constexpr uint32_t kDifficulty = 0xFF80A8;
 // A game begins: Start was pressed (the game's own routine)
-constexpr uint32_t kGameBegins = 0x00C3A6;
+constexpr uint32_t kGameBegins = At(0x00C3A6);
 
 // --- for hooks ---
 

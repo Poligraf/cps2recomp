@@ -46,10 +46,12 @@ namespace {
     // The stage wanted put in kStage (none: the game's own). Not in the board's own one-player game: there the word
     // is the ladder's place too (the computer's opponent is the stage's character, 00388E, and the game asks which
     // stage it is for the last opponents and Super Street Fighter II's bonus stages), so it stays the game's own;
-    // another game's stage is drawn behind such a match all the same (stages.cpp).
+    // another game's stage is drawn behind such a match all the same (stages.cpp). Nor in a bonus stage, even with both
+    // players in (one came in during it): the menu's stage there was a match on that stage with no car, no clock and no
+    // end.
     void PutStage() {
         const bool ladder = Ram8(kPlayersIn) != 3 && !modes::Wanted().stage && !BattleMode() && !session::InSession();
-        if (ladder) {
+        if (ladder || BonusStage()) {
             return;
         }
         const int stage = session::WantedStage();
@@ -57,6 +59,13 @@ namespace {
             SetRam16(kStage, static_cast<uint16_t>(stage - 1));
         } else if (stage > kStages) {
             SetRam16(kStage, 0); // (another game's: fought on Ryu's, its stage drawn behind: stages.cpp)
+        }
+        // (and a stage the game's own select let a player choose let go of: the CSL patch's, which it writes into kStage
+        // after the match's first step and before the stage is built, so that the stage was built as that one and then
+        // run as ours at the round's set-up: another stage's scroll screens and pieces over it, the screen before's
+        // pictures where its sky should be)
+        if (stage >= 1 && family::kStagePick) {
+            SetRam8(family::kStagePick, 0);
         }
     }
 
@@ -103,7 +112,7 @@ void RegisterModes() {
     // (this game's stages, then the other games': stages.cpp, fight/all_guests.h. Not in the Infinite, whose stages are
     // this game's spare machines'; each plays the first stage's tune in this game's place: its own plays)
     d.stageNames.assign(std::begin(kStageNames), std::end(kStageNames));
-    const std::vector<const char *> others = guests::NamesBut("ssf2t");
+    const std::vector<const char *> others = guests::NamesBut(family::kGuestId);
     d.stageNames.insert(d.stageNames.end(), others.begin(), others.end());
     d.infiniteStages = kStages;
     d.stageTunes.assign(std::begin(kStageTunes), std::end(kStageTunes));

@@ -109,14 +109,16 @@ namespace {
 
     // The panel (an object of the last pool, its kind +2 6: 082C1C) has its own picture in its record: the names under
     // the bars at +BE and +C6, made when it is (082EA4: a word by character from 8318E, 0x30 on with A5+90 set, and
-    // the second player's 0x60 on from the first's)
-    constexpr uint32_t kPanelNames = At(0x08318E);
+    // the second player's two rows on from the first's: family.h; a form a patched set adds has
+    // its first form's)
+    constexpr uint32_t kPanelNames = At(0x08318E), kPanelRow = family::kPanelRow;
     void Name(M68K &c, int player) {
         for (int n = 0; n < kPools[5].count; n++) {
             const uint32_t object = kPools[5].first + static_cast<uint32_t>(n) * kPools[5].size;
             if (Ram8(object + kActive) && Ram8(object + 0x02) == 6) {
-                const uint32_t table = kPanelNames + (Ram16(At(0xFF8090)) ? 0x30 : 0) + (player ? 0x60 : 0);
-                SetRam16(object + 0xBE + static_cast<uint32_t>(player) * 8, Mem16(c, table + Ram8(Player(player) + kCharacter) * 2u));
+                const uint32_t table = kPanelNames + (Ram16(At(0xFF8090)) ? kPanelRow : 0) + (player ? 2 * kPanelRow : 0);
+                const int who = Ram8(Player(player) + kCharacter);
+                SetRam16(object + 0xBE + static_cast<uint32_t>(player) * 8, Mem16(c, table + static_cast<uint32_t>(who < kCharacters ? who : FirstForm(who)) * 2u));
             }
         }
     }
@@ -202,8 +204,7 @@ void TagUntouchable(int player) {
 uint16_t TagCall(int character) {
     uint16_t call = 0;
     // (an other form's is its first form's: family.h)
-    const int first = character >= 18 && character < kCharacters ? family::kFormOf[character - 18] : character;
-    switch (first) {
+    switch (FirstForm(character)) {
     case 0x01: call = 0x0110; break; // Ken
     case 0x02: call = 0x019A; break; // Akuma
     case 0x04: call = 0x0127; break; // Chun-Li
@@ -270,7 +271,7 @@ void LiveTagBeforeFrame(Machine &machine) {
         const uint32_t record = Player(player);
         M68K &c = machine.cpu;
         Name(c, player);
-        uint32_t from = kColourSets + (static_cast<uint32_t>(Ram8(record + kCharacter)) * kColourSetsEach + Ram8(record + kColourChoice)) *
+        uint32_t from = ColourSets() + (static_cast<uint32_t>(Ram8(record + kCharacter)) * kColourSetsEach + Ram8(record + kColourChoice)) *
                                           kColourSetSize;
         SetRam32(record + kColours, from);
         uint32_t to = Ram32(record + kColoursTo) & 0xFFFFFF;

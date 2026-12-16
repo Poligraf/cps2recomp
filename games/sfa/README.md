@@ -11,14 +11,14 @@ It has everything the other fighting games here have: a full **training mode** (
 meter, input display, combo and stun readouts, a dummy that records, replays and guards), the **alternative modes**
 (attract mode, the stage and model viewers, survival, endless battle, ring out), **widescreen**, **custom colours**
 with a colour editor, the **hidden characters** with no code, and the features every game shares: free play, straight
-to the title, the board's operator settings, cheats, save states, run-ahead, the board's speed, a custom soundtrack.
+to the title, the board's operator settings, cheats, save states, run-ahead, One frame less (16 ms less lag), the board's speed, a custom soundtrack.
 
 > **Beta.** The game plays from start to ending and its code is checked instruction by instruction, but it has
 > been played on few machines and controllers yet. Expect rough edges, and please
 > [report what you find](#feedback-and-contributing).
 
 **No game files are included.** You need your own copy of the game: the arcade ROM set `sfa` (Europe, 950727)
-with its key file, from a board you own. **Only the sets named below work.** This project cannot help you get one.
+with its key file, from a board you own. **Only the sets named below work**, and the [Alpha EX](#street-fighter-alpha-ex) patch. This project cannot help you get one.
 
 This project is not affiliated with, endorsed by, or sponsored by Capcom. *Street Fighter* is a trademark of
 Capcom Co., Ltd.
@@ -74,6 +74,8 @@ block is checked against an interpreter of the same program ([how it was made](P
   [More →](../../docs/TIMING.md)
 - **Run-ahead** (Game page): what you press seen a frame or two sooner than on the board, with the game running
   exactly as without it.
+- **One frame less** (experimental, Game page, Input latency): the picture the game holds back a frame shown at once,
+  16 ms less lag with the game exactly the same ([how it is measured](../../docs/LATENCY.md)).
 - **A custom soundtrack**: your own music in place of the board's, with the board's sound effects and voices: a
   folder of music plays as a playlist (in order or shuffled), or files named for the game's songs replace those
   songs. The `songs.txt` the game writes in the soundtrack folder names the music: each character's theme, the
@@ -194,6 +196,25 @@ own program (`sfa`, beside the launcher) runs by itself too: `sfa --help` lists 
 
 While playing, Esc or `F1` (on a gamepad, the left stick's click, or Start and Select together) opens the in-game
 menu. Only the menu's "Quit game" row (or closing the window) ends the game.
+
+### Street Fighter Alpha EX
+
+[Street Fighter Alpha EX](https://arcadepatches.com/sfa-ex/) by Steve Gordon (strygo) adds a console mode with a title menu
+(Versus, Training, Dramatic Battle and Survival among it), Akuma, Dan and M. Bison on the character screen, and six colours
+a fighter. The patch is not included: its kit makes the set from your own `sfzj.zip` (*Street Fighter Zero*, Japan
+950727), as its readme says. Show the launcher the `sfaexu.zip` it makes in `out/hbmame`. It is then in the launcher's
+Version list on this game, with everything this port adds. To have the console mode, open the game's own test menu (F2,
+or from the in-game menu) and set GAME MODE to CONSOLE on its EX page (under Configuration), then Save & Exit. Version
+rc4, USA, is the one supported.
+
+### Street Fighter Alpha's English Restoration
+
+[The English Restoration](https://arcadepatches.com/sfa-restoration/) by Steve Gordon (strygo) brings Street Fighter Zero's win quotes,
+rival dialogue and endings to Alpha in English, with red blood and Capcom's later fixes. Its kit makes three sets from your own
+`sfzj.zip`: `sfaru.zip` (USA), `sfzra.zip` (Asia: English, with the Zero title) and `sfzrj.zip` (the Japanese text, with the
+fixes). Show the launcher the one you want; it is then in the Version list. Version rc2 is the one supported.
+
+![Ryu's ending in the English Restoration](../../docs/screenshots/sfa/restoration.png)
 
 ## Building from source
 

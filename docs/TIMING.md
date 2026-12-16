@@ -12,7 +12,8 @@ sooner). The shoot-'em-ups have their own Slowdown row, the same choice with Non
 
 - **The acknowledge.** The board answers the 68000 a clock late for every bus access outside 500000-7FFFFF: the
   ROM (instruction fetches too), work RAM, video RAM and the I/O ports; the QSound's shared memory, the extra RAM
-  and the object RAM are not waited for (`M68K::busWait`, `WaitedFor`). A classic CPS-1 does the same outside
+  and the object RAM are not waited for (`M68K::busWait`, `WaitedFor`), but the first and the last answer in their own
+  time (below). A classic CPS-1 does the same outside
   400000-7FFFFF (its PAL PRG1's /ONE WAIT: everything the game uses), and a CPS-1 with QSound outside F00000-FEFFFF
   (PRG2's: its QSound board answers in its own time, below). The port counts a clock for each word of an
   instruction (as the 68000 fetches them), each byte or word of data it reads or writes, a word more where a one-word
@@ -30,17 +31,12 @@ sooner). The shoot-'em-ups have their own Slowdown row, the same choice with Non
   its next word again after a change of SR or CCR (`move` to SR, `andi`/`ori`/`eori` to SR or CCR), and reads what
   CLR and Scc write to memory before it writes it, each a wait more on the board; and a DBcc whose count runs out
   reads a word more (14 clocks and 3 reads, against 12 and 2 when its condition ends it): a wait more.
-- **A CPS-2's video DMA.** The CPS-A takes the bus to copy what it draws from into its own memory, a word every
-  four steps of its 16 MHz (`Machine::LineDma`): at every line, the row scroll's word (if row scroll is on); when the
-  line reaches a new row of a scroll layer's tiles (every 8 lines for the first layer, 16 for the others, by their
-  vertical scroll), that row (100, 98 and 30 words); and at the line after the game sets the palette's base, every
-  enabled palette page (512 words each: about 12,300 clocks for all six, most of the vertical blank). Its scheduler
-  takes a step at each of its eleven tasks' places in turn (row scroll, objects, the three layers, the six palette
-  pages), done or not, up to the last it has that line, and one more as it gives the bus back. That is 7 to 13% of a
-  frame.
-- **A CPS-1's video DMA** (`Machine::LineDmaCps1`). The same chip's, by the chip itself and a real board rather than by
-  a core (2026-12-02). A word is a strobe of 250 ns: three clocks of a 12 MHz 68000, two and a half of a 10 MHz one. By the
-  board's line count (the picture is 16-239, vertical blanking from 240), wherever the layers are scrolled to:
+- **The video DMA** (`Machine::LineDma`). The CPS-A takes the bus to copy what it draws from into its own memory. It is
+  the same chip on both boards, and these are its own rules, by the chip itself and real boards rather than by a core
+  (a CPS-1's since 2026-12-02, a CPS-2's since 2026-12-07; a CPS-2's were jtcps2's before, which leave out the objects'
+  fetch and fetch the layers on other lines). A word is a strobe of 250 ns: four clocks of a CPS-2's 16 MHz 68000, three
+  of a 12 MHz CPS-1's, two and a half of a 10 MHz one. By the board's line count (the picture is 16-239, vertical
+  blanking from 240), wherever the layers are scrolled to:
 
   | What | Words | On lines | A frame |
   | --- | ---: | --- | ---: |
@@ -51,15 +47,20 @@ sooner). The shoot-'em-ups have their own Slowdown row, the same choice with Non
   | Scroll 3, if on | 26 | 0, 32, ... 224, and 260 | 234 |
   | Palette, when its base is set | 3,072 (512 if the base's bit 0 is set) | in vertical blanking; set outside it, at 240 | |
 
-  Each time the DMA takes the bus, the 68000 also loses the time to give it up and get it back: 6 clocks at 12 MHz, once a
-  line however much the line fetches, and not again while the bus is still held from the line before.
-  Of a 12 MHz board's 201,216 clocks a frame, the objects take 5,376 (21 a line) and a palette about 9,200 more.
+  Each time the DMA takes the bus, the 68000 also loses the time to give it up and get it back: 6 clocks at 12 MHz, 7 on a
+  CPS-2, once a line however much the line fetches, and not again while the bus is still held from the line before.
+  Of a 12 MHz board's 201,216 clocks a frame, the objects take 5,376 (21 a line) and a palette about 9,200 more; of a
+  CPS-2's 268,288, the objects 6,912 (27 a line) and a palette 12,288. On a CPS-2 the CPS-A's own objects are not drawn
+  (the board has its own sprite chips), but it fetches them all the same: a board's 68000 gets no more done with its
+  object table's base never set.
   A write to its video RAM or work RAM takes what a read does (the port charged a clock more until 2026-12-02, as
   jtcps1 does: a board doesn't).
 
   Where it's from: the fetches, lines and counts are Loic Petit's, from the die-traced CPS-A
   ([cps2-reverse](https://gitlab.com/loic.petit/cps2-reverse), CC-BY 4.0: `DLs/DL-0311`, its `doc/` and the scroll
-  counter's schematic). The 6 clocks are the one number fitted to the board's. That they are half a microsecond on a 10 MHz
+  counter's schematic). The 6 clocks are the one number fitted to the CPS-1 board's, and the 7 to the CPS-2 board's: a CPS-2's
+  68000 and video run from one crystal, so where in the 68000's 5-clock bus cycle the request lands repeats, and 7 is the
+  mean (loops that read data lose about a clock less a line than loops that only fetch: 0.1% of a frame). That they are half a microsecond on a 10 MHz
   board too (5 clocks) is an assumption: nobody has published a 10 MHz board's numbers.
 
 - **The QSound board** of a CPS-1 (Cadillacs and Dinosaurs, The Punisher; `M68K::SoundBusWait`). Two things answer the
@@ -80,6 +81,17 @@ sooner). The shoot-'em-ups have their own Slowdown row, the same choice with Non
   Collection's finding (and from the fit: without it nothing comes nearer than 1.5% on average over the eight reads of
   the shared memory; with the idle loop the program has before the game greets it, 1.1%; with both as they are, 0.3%). How
   long the request, the answer and the Z80's return take is fitted.
+- **A CPS-2's QSound** (`M68K::SoundBusWait`): the same as the CPS-1's QSound board above, at 618000-619FFF. Every
+  access to the memory the Z80 shares asks for the Z80's bus (the A-board's PAL BGSA1), and gets it as the Z80's
+  machine cycle ends. The Z80 has its own 8 MHz crystal and the same idle loop (Super Turbo's at 00E6) with a clock's wait
+  at each opcode fetch; only the answer is fitted (3.75 clocks of 16 MHz, against 2.5 of 12 MHz). 2.0.0 had no wait
+  there at all: a loop of reads of it ran 90% faster than on the board.
+- **A CPS-2's object RAM** (`M68K::ObjectWait`). It answers at once, but for the sprite chip (DL-1525) reading the list it
+  shows: from the start of vertical blanking, an entry every 18.5 microseconds (296 clocks) to the list's end, each
+  holding the RAM for about 33 clocks; a 68000 access that comes while one holds it waits for it to end. A list that
+  never ends holds it up the whole frame (a loop of reads 9% slower than with an empty one); a game's list of 100 to 300
+  objects for 2 to 6 milliseconds after the vertical blank. The rate and the hold are Coin-Op Collection's figures,
+  measured on a board; with nothing fitted, a full list's loop comes out 0.17% from the board's.
 - **A CPS-1's raster counters.** The CPS-B-21 has three nine-bit counters a program can read, at 80014E (along the line, at
   8 MHz), 800150 and 800152 (lines), each counting down from what was written to it, 1FF at first. What is written is
   taken as the line starts, and the lines' as the CPS-A's frame signal comes: 20 lines before the picture, line 258. On a CPS-1
@@ -140,8 +152,8 @@ Puzzle Fighter II Turbo jumped into what the translator had taken for data): the
 - Street Fighter Alpha 2 was compared with jtcps2 and Hyper Fighting with jtcps1 and a board; the other games have the same
   boards and chips, and the same rules. The CPS-1 with QSound (Cadillacs and Dinosaurs, The Punisher) was
   compared with a board's numbers, and not with jtcps15.
-- **The same chip, two sets of rules.** A CPS-2 has a CPS-A too, and its DMA here is still jtcps2's, which its runs match.
-  Whether a CPS-2 board fetches as the CPS-1 does is open: no board's numbers are published.
+- **One chip, one set of rules.** A CPS-2 has the same CPS-A, and since 2026-12-07 its DMA follows the chip's rules
+  above, as a CPS-2 board's numbers show; the comparison with jtcps2 described here was of the rules before.
 
 ## How close it is
 
@@ -150,7 +162,8 @@ What this was compared with, what that shows, and the path to arcade perfect: [A
 ## Against a board
 
 `make check-cps1-bus` runs a board's published test loops on the port's CPS-1 and fails if one is more than 0.1% from the
-board's (no game data; CI runs it). The numbers: [ARCADE_ACCURACY.md](ARCADE_ACCURACY.md), "The CPS-1 against a real board".
+board's; `make check-cps2-bus` a CPS-2 board's, 0.2% (0.5% for the QSound's eight). No game data; CI runs both. The
+numbers: [ARCADE_ACCURACY.md](ARCADE_ACCURACY.md), "The CPS-2 against a real board" and "The CPS-1 against a real board".
 
 ## Logs
 

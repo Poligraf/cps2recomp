@@ -23,16 +23,16 @@ namespace {
     constexpr uint32_t kStage = kVars + 0x112;       // word
     constexpr uint32_t kComputerLevel = 0xA8;        // byte, in a player's record
     constexpr uint32_t kContinues = 0x98;            // byte, in a player's record
-    constexpr uint32_t kRandom = 0x02DB02;
+    constexpr uint32_t kRandom = At(0x02DB02);
     // Tables of words
-    constexpr uint32_t kStartLevels = 0x015834;      // the level a game starts at, by the setting
-    constexpr uint32_t kStageLevels = 0x015844;      // the stage's level, by the setting (eight stages each)
-    constexpr uint32_t kLastStageLevels = 0x0158C4;  // ... and the last stage's
-    constexpr uint32_t kEase = 0x015934;             // what comes off after a match, by the setting
-    constexpr uint32_t kEaseByChance = 0x015944;     // ... and one of 32 by chance
-    constexpr uint32_t kContinueDrops = 0x0158D4;    // what a continue takes off, by how many have been used
-    constexpr uint32_t kContinueByChance = 0x0158F4; // ... and one of 32 added by chance
-    constexpr uint32_t kChainRises = 0x015784;       // what a person's chain adds, by its length (read as program)
+    constexpr uint32_t kStartLevels = At(0x015834);      // the level a game starts at, by the setting
+    constexpr uint32_t kStageLevels = At(0x015844);      // the stage's level, by the setting (eight stages each)
+    constexpr uint32_t kLastStageLevels = At(0x0158C4);  // ... and the last stage's
+    constexpr uint32_t kEase = At(0x015934);             // what comes off after a match, by the setting
+    constexpr uint32_t kEaseByChance = At(0x015944);     // ... and one of 32 by chance
+    constexpr uint32_t kContinueDrops = At(0x0158D4);    // what a continue takes off, by how many have been used
+    constexpr uint32_t kContinueByChance = At(0x0158F4); // ... and one of 32 added by chance
+    constexpr uint32_t kChainRises = At(0x015784);       // what a person's chain adds, by its length (read as program)
     constexpr uint16_t kContinueDropMost = 0x48;
     constexpr uint16_t kLastStageNumber = 8;
 
@@ -159,17 +159,17 @@ namespace {
 void RegisterDifficulty() {
     // (the last number is the time a call is charged)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD6 | kFreeA0 | kFreeFlags;
-    AddRewrite(0x015798, "ClampSkill", ClampSkill, kFreeFlags, 44);
-    AddRewrite(0x015794, "AddSkill", AddSkill, kFreeFlags, 60);
-    AddRewrite(0x015690, "LevelFromSkill", LevelFromSkill, kFreeFlags, 36);
-    AddRewrite(0x01565A, "StartSkill", StartSkill, kFreeFlags, 78);
-    AddRewrite(0x0156C8, "HoldToStage", HoldToStage, kScratch, 282);
-    AddRewrite(0x015740, "GiveLevel", GiveLevel, kScratch, 66);
-    AddRewrite(0x015676, "LevelForMatch", LevelForMatch, kScratch, 460);
-    AddRewrite(0x01569C, "EaseSkill", EaseSkill, kScratch, 124);
-    AddRewrite(0x0157F0, "SkillAfterMatch", SkillAfterMatch, kScratch, 400);
-    AddRewrite(0x01575E, "SkillForChain", SkillForChain, kScratch, 150);
-    AddRewrite(0x0157B4, "SkillAfterContinue", SkillAfterContinue, kScratch, 920);
+    AddRewrite(At(0x015798), "ClampSkill", ClampSkill, kFreeFlags, 44);
+    AddRewrite(At(0x015794), "AddSkill", AddSkill, kFreeFlags, 60);
+    AddRewrite(At(0x015690), "LevelFromSkill", LevelFromSkill, kFreeFlags, 36);
+    AddRewrite(At(0x01565A), "StartSkill", StartSkill, kFreeFlags, 78);
+    AddRewrite(At(0x0156C8), "HoldToStage", HoldToStage, kScratch, 282);
+    AddRewrite(At(0x015740), "GiveLevel", GiveLevel, kScratch, 66);
+    AddRewrite(At(0x015676), "LevelForMatch", LevelForMatch, kScratch, 460);
+    AddRewrite(At(0x01569C), "EaseSkill", EaseSkill, kScratch, 124);
+    AddRewrite(At(0x0157F0), "SkillAfterMatch", SkillAfterMatch, kScratch, 400);
+    AddRewrite(At(0x01575E), "SkillForChain", SkillForChain, kScratch, 150);
+    AddRewrite(At(0x0157B4), "SkillAfterContinue", SkillAfterContinue, kScratch, 920);
 }
 
 } // namespace cps2recomp

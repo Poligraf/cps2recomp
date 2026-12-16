@@ -70,8 +70,12 @@ namespace {
     // 07D372. ... of the stage's own table
     void SetStageAnimation(M68K &c) {
         c.a[0] = kStageAnimations;
-        SetLow16(c.d[1], Mem16(c, kStageAnimations + Ram16(kStage)));
-        c.a[0] += static_cast<uint32_t>(static_cast<int16_t>(c.d[1]));
+        if (family::kOwnStageAnimations && Arrange()) { // (its own routine's address, in the instruction at 07D378: it has more stages)
+            Call(c, (static_cast<uint32_t>(Code16(c, 0x07D37A)) << 16) | Code16(c, 0x07D37C));
+        } else {
+            SetLow16(c.d[1], Mem16(c, kStageAnimations + Ram16(kStage)));
+            c.a[0] += static_cast<uint32_t>(static_cast<int16_t>(c.d[1]));
+        }
         SetAnimation(c);
     }
     void SetStageAnimation(M68K &c, uint32_t number) {
@@ -1947,9 +1951,11 @@ namespace {
                     }
                     c.d[1] = 0xFFFFFF00;
                     c.d[2] = 0x02001200;
-                    c.d[0] = Ram32(piece - 0x7BFC) & c.d[1];
+                    // (Vampire Savior Arrange puts the slip right: the players' states)
+                    const bool slip = !Arrange();
+                    c.d[0] = Ram32(slip ? piece - 0x7BFC : Player(0) + kState) & c.d[1];
                     if (c.d[0] != c.d[2]) {
-                        c.d[0] = Ram32(piece - 0x77FC) & c.d[1];
+                        c.d[0] = Ram32(slip ? piece - 0x77FC : Player(1) + kState) & c.d[1];
                     }
                     if (c.d[0] == c.d[2]) {
                         SetRam8(piece + kInner, 2);

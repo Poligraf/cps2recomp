@@ -67,7 +67,8 @@ out from your own ROM when it loads, as for that game; no key is in this reposit
 
 - The ROM set `punisheru` (*The Punisher*, USA 930422): `punisheru.zip` (with `punisher.zip` beside it if your
   collection keeps the shared files there) or a folder with the set's files. It has no key file. The launcher checks
-  every file by checksum and tells you which is missing or different.
+  every file by checksum and tells you which is missing or different. Japan's `punisherj` (930422) plays too, as
+  [a version of its own](../punisherj/README.md).
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - For two players: two gamepads, or keys chosen for the second player on the Controllers page.
 

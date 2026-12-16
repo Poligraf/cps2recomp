@@ -78,6 +78,16 @@ Street Fighter II has none).
 another (`ssf.01`, not `ssf-01a`): an `other_set` line takes only the program and the key, so they are not taken. The
 930911 sets (`ssf2u`, `ssf2h`, `ssf2r1`...) are an earlier revision.
 
+## The English Restoration (`patched/`)
+
+- `ssf2re` (rc2), of `ssf2j`: made from the Japanese set, whose code is this game's but for a few words.
+- No change is inside a rewritten routine or at an address the sources name.
+- Its sound program is Japan's own, another build than this game's. That found a fault in the toolkit: a patched set's sound
+  program was run block by block, as the translated one is, and a wait loop of this one lies inside one of the translated
+  program's blocks, so the first frame never ended. The interpreter runs it an instruction at a time now (`port/main.cpp`).
+- Checked 2026-12-04: `--cpu native` and `--cpu blocks` the same over versus (12,000 frames) and the ladder (54,000);
+  `--video check` over versus; online's rollback.
+
 ## The checks
 
 All with the build of this branch, on the mini.

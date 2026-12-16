@@ -21,8 +21,8 @@ Co., Ltd.
 ## What you need
 
 - The ROM set `ghouls` (*Ghouls'n Ghosts*, World): `ghouls.zip` or a folder with its files (a merged zip, with
-  `ghoulsu`, `daimakai` and `daimakair` in it, works too: files are found by checksum). Other regions and revisions
-  are refused.
+  `ghoulsu`, `daimakai` and `daimakair` in it, works too: files are found by checksum). Japan's
+  `daimakair` (the resale version) plays too, as [a version of its own](../daimakair/README.md). Other regions and revisions are refused.
 - One of: macOS 13 or later; Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 
 ## Building from source

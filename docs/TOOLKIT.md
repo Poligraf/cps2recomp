@@ -196,9 +196,10 @@ other_set = mvscj | Marvel Vs. Capcom: Clash of Super Heroes (Japan 980123) | mv
 region_at = 001078
 ```
 
-One line a set: its name, MAME's name for it, its program files and its key; the graphics, the sound and the samples
-are the game's own set's. `machine/romset.cpp` reads the set the player chose (the zip or folder named for one of
-them comes first; then the game's own; then the others), and `RomSet::set` says which. With `region_at`, the
+One line a set: its name, MAME's name for it, its program files and its key (a CPS-1's is empty); the graphics, the
+sound and the samples are the game's own set's. A set with graphics of its own has them as a fifth part (Hyper Fighting's
+Japanese title), and its program's byte-wide chips are joined in pairs, `even:crc+odd:crc` (Final Fight's Japanese board). `machine/romset.cpp` reads the set the player chose (the zip or folder named for one of
+them comes first; then the game's own; then the others), and `RomSet::set` says which. With `region_at` (a `move.w` or `move.b #region,d16(a5)`), the
 translated code has the game's own set's region in it, so the port hooks the instruction after it and gives the
 variable the value the program has there as it runs (`port/main.cpp`, `RegisterRegion`). Online, two sets of the game
 play together, as the host's: `online_words` lists the program's words where the game's sets differ as the game
@@ -208,14 +209,74 @@ only in the cipher's other view, which the game mostly never reads; the list has
 words that differ both ways (the region, checksums, Super Turbo's revised tables), the bytes a ROM check adds up
 (every 4,095th of each 512 KB, as on the chips: the Marvel games at boot, the Alpha games, Gem Fighter and Puzzle
 Fighter), and data read pc-relative, so deciphered, where the keys differ (a Super Turbo jump table at 06CCB2 read
-past its end). Repeated `online_words` lines add up. Two sets that still come apart online stop the match as a desync
+past its end), and code read as data past a table's end (Giga Wing: found by logging every word it reads). Repeated `online_words` lines add up, and `0BBECE-0C09DE` is a range. Two sets that still come apart online stop the match as a desync
 does; `JOIN_ROM=<set> make GAME=<id> check-online` plays one set against another, and bisecting which of the other
 set's words the joining side needs (the host's `--record` replayed on each) finds the missing ones.
+
+With several of a game's sets there (in one zip, or in zips or folders side by side), the launcher has a Region list of
+them (`SetsThere`, romset.h), and starts the game with `--rom-set NAME`. Without it the zip or folder chosen decides, as
+above; a set asked for that is no longer there is passed over. `make check-rom-sets` checks this on made-up sets.
 
 A set belongs in the list when its deciphered program is the game's own but for the header, data (tables the game
 reads) and the region's instruction: compare the two, word by word, deciphered and as on the chips (a word is the
 same if it is in either). Then run it: its warning screen says its region, the versus movie plays, and the game's
 own set's `--hash-log` is what it was. Other revisions (other dates) move the code, and are other ports.
+
+## Patched sets
+
+A community patch of a game's own set (a translation, say) is played by that game's program too, with no second game
+compiled. Each is a file in the game's folder, `games/<id>/patched/<set>.cfg`, named for its set:
+[Vampire Savior's English Restoration](../games/vampire_savior/patched/vsavru.cfg) is the first.
+Its opening comment says what it is and what it is made from, which `tools/versions.py` puts in
+[docs/VERSIONS.md](VERSIONS.md) with every region's set: run it after adding either, and `tools/romdat.py` (with MAME
+installed, and the patched set in `../cps2-roms` or `--roms FOLDER`) for the ROM managers' list, `dat/cps2recomp.dat`. Like a `game.cfg` it
+has the set's name, its parent and its files' checksums, for only the lists the patch changes (the rest are the game's
+own), and who made it and where the patch is had (`mod_author`, `mod_url`). Nothing of the patch itself is here.
+
+`patched_at` lists the translated instructions the patch changes. The translator (`tools/recomp.py --patches`) puts a
+check before each: with a patched set the interpreter does the block from there to its end, as `--cpu blocks` would, and
+with the game's own set nothing else is different, the blocks and so the interrupts' places included. Code a patch adds
+in blank ROM is the interpreter's as well. `tools/patched_set.py GAME STOCK PATCHED` prints the checksums and the
+addresses from the two sets, and lists what else changed.
+
+A patch made for another region's set, whose code is the game's own, works the same way with that set's key in the file's
+`key` (Alpha EX, made from Japan's `sfzj`, on the European `sfa`). The files then differ everywhere, so `patched_set.py`
+compares the deciphered programs, which the port writes (`--dump-program`).
+
+Right for a patch that changes text, tables, graphics and a few instructions. One that moves the code or rewrites much of
+it is a game of its own (`games/sf2hf_csl`). To check one:
+
+- `--cpu native` and `--cpu blocks` must give the same `--hash-log` over the movies, on the patched set, and the game's own
+  set the same as before.
+- The rewrites are written from the game's own code: `ROM=<patched set> sh games/<id>/check_rewrites.sh` finds one that
+  does not do what the patched code does. A rewrite runs in place of the whole routine, so a patch's change inside it (a
+  table moved, most often) is passed over, and the movies only show it if they get there: compare `patched_at` with the
+  routines rewritten, and let the game's own code run where they meet (`RewriteWhen`, `c.patched`: Alpha 2's
+  `HeldInThrow`).
+  Where a feature works inside the routine, have it follow the patch instead: `TableInA0` and `CallFrom` (Alpha 2's
+  `sfa2.h`) read the table or the routine from the patched instruction.
+- `--video check` over the movies: the hashes are of the board's memory, and do not show a picture drawn wrongly from it.
+  A patch's own code may write the video's registers, so with a patched set the machine itself tells the native video
+  (`Machine::TellVideo`). Look at a screenshot too.
+- Where a patch's code differs inside rewrites throughout (its own tables in a CPS+'s second ROM, say), the game's sources
+  can leave those rewrites to the game's own code for the whole run with that set: `LeaveOutRewrites` (runtime/lift.h;
+  Darkstalkers Chronicle EX's in Vampire Savior's `game.cpp`). Look for them in each of the patch's modes, not only the
+  ones made-up play reaches.
+- A sound program it changes is run by the interpreter, an instruction at a time; the translated one and the sound driver are
+  the game's own.
+- A character the patch adds goes in the lists of the modes only with that set (`PatchedSet()`, `kPatchedCharacters` in
+  Zero 2 Alpha's `family.h`), and in the characters the rewrites are checked with.
+
+A patch made for the CPS+, strygo's extension of the CPS-2 (a second program ROM at A00000, 64 MB of graphics, a larger
+sound program, of 512 KB or 1 MB: `machine/romset.h`), says `board = cpsplus` in its file, and lists the second ROM last in `program`. Vampire
+Savior Arrange is the first; Vampire Savior 2's and Vampire Hunter 2's are the same way (`kArrangeSets` in each `family.h`).
+The second ROM's code is the interpreter's; `Program()` and `InProgram()` reach its data. An object's tile has one more bit
+there: work it out with `native_video::FirstTile`.
+
+The launcher lists it under the game as a mod with its own settings and saves, and says which set is to be played
+(`--patched NAME`, or `none` for the game's own row). A patched set of a game that is another's `version_of` is in the same
+tile as that version. Online and in match replays it is known by its set's name, and plays
+only with itself.
 
 ## A CPS-1 game
 
@@ -245,7 +306,8 @@ both by address), and no ROM set carries the key. `machine/kabuki.*` works it ou
 set is loaded: Capcom's QSound programs all start the same way, and every Kabuki key's swap keys are orders of 0-7,
 so a search that splits the cipher's two halves leaves a few thousand candidates, of which one deciphers into code
 that can be followed from its start without a fault. The Z80 reads opcodes through `Z80Bus::ReadOpcode`, and
-`tools/recompz80.py` takes the opcode image (`--opcodes`). A CPS-1 board's graphics PAL maps tile numbers to ROMs; the
+`tools/recompz80.py` takes the opcode image (`--opcodes`). The 68000 sees the same ROM at F00000, a byte to
+a word, and it sees it as the chip has it, enciphered: Slam Masters adds some of those bytes up to find its own tables. A CPS-1 board's graphics PAL maps tile numbers to ROMs; the
 QSound games here have them in order; a game whose PAL does not gives its map as `gfx_map` (below).
 
 ## Board options and cheats from game.cfg
@@ -258,6 +320,21 @@ A board declaration has `name | title | A:0-2 | description | Easy=7 | Hard=0`: 
 bit range is inclusive and values are hexadecimal, shifted into that range. A single bit or one choice is allowed.
 Choice zero, "As the board is set", preserves the `dip` defaults. The board decides when it reads its switches;
 some games need Reset. Keep the board's factory values and switch meanings in its game.cfg.
+
+`board_free_play` makes the menu's Free play the board's own free play (issue #712), so the menu and the game's
+test menu show the same. On a CPS-2, or a CPS-1 with QSound, it is the operator's coin mode in the settings memory:
+`eeprom 0x00 0x30 | 0x12 | 0x00 [| mask]` gives the record's byte at each place the board keeps it (or `BYTE=ON/OFF`, a
+place with values of its own: Cadillacs' free play flag beside its coin mode) (a CPS-2 keeps
+its record twice, most 0x30 bytes apart, Super Street Fighter II's 0x40; byte n is word n/2's high byte when n
+is even; on the 8-bit memory, simply byte n), free
+play's value, and the set's own default, put back when free play goes off and the board had nothing else before.
+The port writes the menu's choice there when the game starts and when it changes (offline, with the player's own
+settings memory only: not online, in a replay or a movie), and free play chosen in the game's test menu switches the
+menu's Free play to match. On an older CPS-1 it is a DIP switch, `dip C:2 | 1 | 0`, set before every frame while Free
+play is on, as a board option is. `BoardKeepsFreePlay()` (runtime/game.h) tells a game's sources so: with it, Free
+play off takes the game's own free play out at once (the operator's coin mode no longer puts it in behind the menu's
+back); the sources give the game's own free play at once when it is on, as the board's start would for that mode. A
+set whose board has no free play (some Japanese sets) has no line and keeps its sources' own way.
 
 A cheat is `name | title | description | On: FF0000.b=01`; this address is an example, not a game's cheat.
 Writes use `.b`, `.w` or `.l`, hexadecimal addresses/values, in aligned work RAM FF0000-FFFFFF only.
@@ -272,7 +349,15 @@ python3 tools/check_config_features.py --output work/config-feature-check
 
 Classic CPS-1 configuration additionally supports `cpu_clock = 10` or `12`, three hexadecimal `dip` bytes,
 `gfx_map`, `pairs=N` after the board as for `cps1`, `/be` for a program file of words high byte first, and graphics
-files joined with `+` (a group of byte-wide files side by side; a program's pairs are `pairs=N`, never `+`).
+files joined with `+` (a group of byte-wide files side by side). A program's byte-wide pairs may be joined with `+` too,
+even bytes + odd bytes, anywhere in the list: for a board whose pairs and files of words are mixed (Captain Commando's:
+`program = cce_23f.8f:… cc_22f.7f:… cc_24f.9e:…+cc_28f.9f:…`). `pairs=N` still says the first N pairs the short way; use one or the other.
+Two more things a board may say after its name, as hexadecimal offsets from 800100, commas between:
+
+- `mult=06,04,02,00`: the CPS-B chip's multiplier, where the board has it elsewhere than the chip's own 00,02,04,06: its
+  two factors, then the product's low and high words.
+- `in34=36,38`: the registers players 3 and 4 are read at, on a classic board with a four-player cabinet.
+
 The shared loader retains alternate-set selection. CPS-1 QSound boards retain their pre-existing DIP defaults.
 YM2151 and OKI state is saved for rollback; state version 10 follows version 9's guest board.
 

@@ -15,12 +15,12 @@ namespace {
     // Counter gems fall in a pattern of colours that belongs to the character of the player who sent them:
     // for each character twelve rows (the first to fall is the first row; after the twelfth the last is
     // used again) of eight words, a colour number for each of the six columns.
-    constexpr uint32_t kDropPatterns = 0x010188, kDropPatternSize = 0xC0, kDropPatternRow = 16;
+    constexpr uint32_t kDropPatterns = At(0x010188), kDropPatternSize = 0xC0, kDropPatternRow = 16;
     constexpr int kDropPatternRows = 12;
     // What a colour number in a pattern makes of a cell: the colour in the high byte's high four bits
-    constexpr uint32_t kDropColours = 0x010178;
+    constexpr uint32_t kDropColours = At(0x010178);
     // ... and the rest of the cell by the sender's character: a counter gem (kind 7) with its count (5 for all)
-    constexpr uint32_t kDropCounts = 0x010160;
+    constexpr uint32_t kDropCounts = At(0x010160);
     // When kShortCount is set the gems arrive with a count of 3 whoever sent them
     constexpr uint32_t kShortCount = 0x27F; // byte
     constexpr uint16_t kShortCounter = 0x0307;
@@ -49,11 +49,11 @@ namespace {
 
     // The order single counter gems fill a row in: eight orders of the six columns (bytes: the column
     // doubled), one chosen at random when a turn begins (kColumnOrder)
-    constexpr uint32_t kColumnOrders = 0x00FF98;
+    constexpr uint32_t kColumnOrders = At(0x00FF98);
     // The first attack of a round earns whoever made it kFirstAttackPoints (once: kFirstAttackDone, in both records)
     constexpr uint32_t kFirstAttackDone = 0x391; // byte
     constexpr uint32_t kFirstAttackPoints = 1000;
-    constexpr uint32_t kShowFirstAttack = 0x00C8E0, kWarnOfAttack = 0x00C50C;
+    constexpr uint32_t kShowFirstAttack = At(0x00C8E0), kWarnOfAttack = At(0x00C50C);
 
     // The time the game's own code takes over a drop, and over each gem of it (as near as the check measures)
     constexpr uint32_t kDropTime = 420, kGemTime = 370;
@@ -128,9 +128,9 @@ namespace {
 } // namespace
 
 void RegisterDrop() {
-    AddRewrite(0x00CCC6, "DropCounterGems", DropCounterGems,
+    AddRewrite(At(0x00CCC6), "DropCounterGems", DropCounterGems,
                kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeA0 | kFreeA1 | kFreeA3 | kFreeFlags, 42);
-    AddRewrite(0x00FF3C, "CounterGemFor", CounterGemFor, kFreeFlags, 258);
+    AddRewrite(At(0x00FF3C), "CounterGemFor", CounterGemFor, kFreeFlags, 258);
 }
 
 } // namespace cps2recomp

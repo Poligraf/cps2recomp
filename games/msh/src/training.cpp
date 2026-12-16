@@ -78,7 +78,7 @@ void RegisterTraining() {
     game.features.push_back({"all_gems", modes::kTraining, "All the gems",
                              "Both players hold all six Infinity Gems, to use as often as they like."});
     session::Register(d);
-    AddHook(HookAt(0x009CE8), "PlayerStep", marvel::PlayerStep);
+    AddHook(HookAt(At(0x009CE8)), "PlayerStep", marvel::PlayerStep);
 }
 
 } // namespace cps2recomp

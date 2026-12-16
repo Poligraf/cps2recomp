@@ -108,6 +108,7 @@ constexpr uint32_t kCombo = 0x144;     // byte: hits in the combo being taken
 // this set; the stocks' most found here)
 constexpr uint32_t kGaugeStocks = 0x194, kGaugeBar = 0x195;
 constexpr uint8_t kGaugeStocksFull = 9;
+constexpr uint8_t kGaugeBarFull = 0x60; // (the MAME cheat collection's "Always have Max Power": FF8595 = 60 and "Infinite Super Stocks": FF8594 = 09; player 2 FF8995, FF8994)
 constexpr uint32_t kStun = 0x17F, kStunMost = 0x19E;
 // Words the camera's routine reads (01FAF0): half the player's width (the camera keeps X less and more than it in the
 // picture), and a byte: not zero, the camera does not follow the player

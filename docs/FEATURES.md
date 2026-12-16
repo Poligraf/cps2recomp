@@ -25,6 +25,11 @@ feature every game can have keeps one name and one list of choices everywhere. A
 its own that only shares a name with another game's (a record, an animation's number) with `OwnFeatures`
 (`kFeatureOwn`): it stays on that game's page.
 
+A game's **Advanced** options (`kAdvanced`, the category) are the rare, narrow ones: a fix for one game's own board fault,
+say (Hyper Fighting's background glitch, `fix_row_scroll_glitch`: [ARCADE_ACCURACY.md](ARCADE_ACCURACY.md)). They are set
+on the launcher alone, under their own heading after the game's other options, and are not in the in-game menu. Off, the
+game is as the board is (the Pure preset); one that changes only the picture can be on in Enhanced.
+
 A feature can be a choice of several things instead of on or off (`choices` in its entry; the first
 means off; `FeatureValue` gives the number chosen; `--features name=2`), can last for one run only
 (`kFeatureSession`: not kept in settings.ini, off again at Reset game), and the menu shows each category
@@ -60,7 +65,7 @@ It is kept by name (`run_ahead_id`), so a saved `run_ahead = 2` is still 2 frame
   `CPS2RECOMP_AHEAD_LOG=1` says each change of Auto's level and why; `CPS2RECOMP_AHEAD_FORCE_CYCLE=N` forces the
   level through every change every N frames, for the check.
 
-**Early frame** (`early_frame`, `port/frontend_sdl.cpp`, the wait at the end of the frame loop) is off by default.
+**Early frame** (`early_frame`, `port/frontend_sdl.cpp`, the wait at the end of the frame loop) is experimental, and off by default.
 While the loop waits for the board's next frame (VSync off), it looks at the keys and the players' gamepads every half
 millisecond (`SDL_PumpEvents`, then the bindings read as the frame reads them). If they differ from what the last frame
 read, a press or a release, the next frame starts at once. A frame never starts before the frame before it was due, so
@@ -69,22 +74,46 @@ unchanged, only the frame a press lands in comes sooner. The picture before it i
 - Saves the wait for the board's next read of the controls, 0 to 16.7 ms (8 on average). Measured with the lag probe
   (ssf2t's input display, ScreenCaptureKit's display times, 120 Hz in a window, VSync off): 16.5 and 17.4 ms mean
   without it, 10.1 and 10.7 ms with it, 60 presses each.
-- Online it is each player's own (`Netplay::Shared`, like run-ahead): the frame that runs early takes the controls
-  then and sends them, so the other machine has them sooner. Nothing in the protocol changes.
+- **What is pressed together is read together** (`port/early_frame.h`, `Port::EarlyAmend`). Three buttons of a lariat, or a
+  punch and the direction it goes with, land a few milliseconds apart, and the frame the first of them starts has it alone.
+  So that frame is kept: what comes before the board would have read the controls puts it back and runs it again with all
+  of it, and its picture is shown in place of the first. A frame with a button's change in it has the buttons and directions
+  the board would have read; the first press still shows at once. The frame's sound is the first run's. A direction
+  after a direction, with no button, is not added: each has its own frame, so a motion is never shortened. Where a frame
+  can't be run again (rapid fire, and where run-ahead stays off), no frame starts early.
+- Online it is each player's own (`Netplay::Shared`, like run-ahead). An early frame's controls are sent once the board would
+  have read them, when nothing can be added any more, so the other machine has them when it would without Early frame.
+  Nothing in the protocol changes. With an input delay the frame that uses them is later anyway: Early frame helps online
+  only at delay 0.
+- Checks: `make check-early-frame` plays common moves' presses and made-up ones through the window's decisions on a made-up
+  clock, at every place in the board's frame, against the board's read (no game data). `make GAME=ssf2t check-early-moves` plays
+  such presses in Super Turbo, where its memory says which move came out: lariats, a fireball, a throw, a cancel, a link. Both
+  also run the rules Early frame had before, which must fail. `make GAME=<id> check-early`: a frame run again leaves the
+  same state as one run once; `EARLY=1 NET_DELAY=0 make GAME=<id> check-online FRAMES=6000`:
+  online too.
 - With VSync on it does nothing (the frame would still wait for the screen's refresh), nor in a movie, the auto play or
   watching a match. The log says how many frames started early when the game ends.
 
-## Side art
+## Bezels and side art
 
-The Display page's **Side art** (a page of its own under Display) fills the room a 4:3 picture leaves in a wide window
-with the game's own illustrations, made from the player's ROM set by the launcher's Tools > Make side art, never while a
-game plays: `port/side_art.h`, `docs/SIDE_ART.md` (how a game gets some: `side_art_N` lines in its `game.cfg`). Its
-**Blurred game** needs no pictures and is in every game: the game's own picture as it plays, enlarged, blurred and
-dimmed on each side, drawn by the graphics card with nothing read back (`port/backdrop.h`, the same blur as Spelunkomp's
-and SF3comp's). A game with no pictures has Off and Blurred game alone. Not on Android.
+Both are on a page of their own under Display, **Bezels and side art**. **Bezels** (`port/bezel.h`, from sf3comp) fill
+the window beside a picture narrower than it: Off, Black, White, a pattern drawn by the program at the window's shape
+(Dusk, Carbon, Neon grid, Brushed metal), or Your own (the first .png or .bmp, by name, in `bezels/` beside the game's
+`settings.ini`, as large as covers the window, its middle in the middle). With one chosen the window opens 16:9, unless
+the picture shape is Fill. There are none where the picture is as wide as the window (widescreen) or on an arcade monitor.
+They are drawn under the picture, under a shader too.
+
+**Side art** fills the room a 4:3 picture leaves in a wide window with the game's own illustrations, made from the
+player's ROM set by the launcher's Tools > Make side art, never while a game plays: `port/side_art.h`,
+`docs/SIDE_ART.md` (how a game gets some: `side_art_N` lines in its `game.cfg`). Its **Blurred game** needs no pictures
+and is in every game: the game's own picture as it plays, enlarged, blurred and dimmed on each side, drawn by the
+graphics card with nothing read back (`port/backdrop.h`, the same blur as Spelunkomp's and SF3comp's). A game with no
+pictures has Off and Blurred game alone. Its pictures are painted over the bezel, where there is one; Blurred game takes
+the bezel's place. Side art is not on Android; bezels are.
 
 | Feature | Choices |
 | --- | --- |
+| Bezels | Off, Black, White, Dusk, Carbon, Neon grid, Brushed metal, Your own |
 | Side art | Off, On (one picture each side), Split (one picture's left half on the left, its right half on the right), Blurred game |
 | Side art blur | Medium, Light (half as blurred), Heavy (twice): for Blurred game |
 | Side art size | Fit (whole, over a blurred, darkened copy that fills the side), Fill (as large as fills the side) |
@@ -165,6 +194,39 @@ frame run again does differently (a save state loaded, the board reset) lasts a 
 recording of the same run made as it played (sfa3, 30 seconds): the same pictures, and the same sound to the sample.
 The custom soundtrack is not in it (its player is the port's, not the game's), and online play keeps nothing.
 
+**Export** (the launcher's Tools tab, beside each kept match's **Watch**) makes a match replay (`port/match_replay.h`)
+into a video: the launcher starts the game's program with `--match-replay FILE --export-video FILE.mp4`, which runs
+headless and as fast as it can, the encoder waited for, and records the game's picture alone (the board's, made larger
+as above: no replay bar, training readouts or notices, whatever the Replay viewer page has switched on) with its sound
+and the custom soundtrack's. It prints `export: FRAME/FRAMES` every second of the match, which the button shows as a
+percentage, and stops at the replay's last frame. The video is written as `FILE.mp4.part` and named `FILE.mp4` only when
+the whole replay is in it, in the saves folder's `videos/`, named as the replay is; the button is then **Show video**.
+Nothing of the player's is written by it (not the board's settings memory). A replay of another version, which cannot
+play, has no button.
+
+## Speedrun timer
+
+A stopwatch at the top right of the picture, under the FPS counter, in every game (the Display page's
+`speedrun_timer`, `port/run_timer.h`): Off, **Real time** or **Game time**. F4, or the page's **Start timer**, starts
+it and stops it with its time kept (the row is then **Stop timer**; started again it goes on from there); Shift+F4, or
+**Reset timer**, stops it and sets it back to 0:00.00. F4 with the timer off puts it on in real time. A key given to the
+game on the Controllers page does only that, as with the other keys. It is white while it counts, yellow stopped with
+a time to read and grey before it has any, and written `M:SS.hh` (`H:MM:SS.hh` from an hour), cut short and not rounded.
+
+- **Real time** is the clock on the wall, as someone watching would time the run: it goes on while the game is stopped
+  (P), slowed, fast forwarded or in the menu.
+- **Game time** is the frames the game has run, each a frame of the board's screen (`Machine::kFramesPerSecond`, about
+  59.6 a second): the same play gives the same time on any machine, and it is what a video the port records of the run
+  lasts. Stopped or in the menu it waits; a state loaded, a rewind or the practice point leave it counting, a frame
+  run twice being two frames of the run.
+
+Both clocks are kept at once, so changing the choice mid-run shows the other clock of the same run. The timer is in
+screenshots and recorded videos (unlike the port's lines at the bottom and the FPS counter), so a video of a run has
+its time on it. It only watches: nothing of it is in the machine or a save state, a movie gives the same hashes with
+it on, and online it is each player's own. Switching it Off forgets its time. Checks: `make check-run-timer` (the
+clocks and the text, no game data); `--keys TICK:ctimer_start,TICK:ctimer_reset` starts, stops and resets it in a
+headless run.
+
 ## Scene export
 
 The picture taken apart (`port/scene.h`, issue #366; the in-game menu's **Game > Scene export** page, every game).
@@ -212,7 +274,11 @@ each frame's layers in `scene.json`; the files are written by threads beside the
 The stage viewer's **Save whole stage** puts a stage together from one end to the other ([more](MODES.md#stage-viewer)).
 
 **The scene diorama** (`tools/diorama/diorama.html`, issue #380) shows what these save as cut-outs at their own depths:
-the launcher's **Open diorama** (Games page, Tools) opens it in the browser, as does opening the file itself, then open a saved folder (or drop it on the page). Each layer is put further back and made
+the in-game menu's **Capture > Saved scenes** lists the game's, and the launcher's **Tools** tab every game's; choosing one
+opens it in the browser (the game waits in its menu). A page opened from the disk can read no other file, so the scene is
+put inside a copy of the page, `exports/scene-viewer.html`, written over by the next one opened
+(`recomp-common/scene_page.h`). The Tools tab's **Open diorama** opens the page by itself, as does opening the file, then
+open a saved folder (or drop it on the page). Each layer is put further back and made
 larger by as much, so the front view (Game view) is the game's picture at any spread; turn it, pull the layers apart,
 hide or solo them, add shadows between them, haze or scanlines, take a photo at up to 4x, or record a video (MP4, or
 WebM where the browser makes no MP4: a clip once through, a scene or stage turning). The board's pixels are shown as on
@@ -286,6 +352,41 @@ or an eighth of its speed (the menu's Speed row, `-` and `=`). The game's state 
 whatever was done (`--keys TICK:KEY,...` presses these keys in a headless run for tests, sets
 features with `fNAME=N` and runs commands with `cNAME`).
 
+## The ranking kept
+
+**Keep the ranking** (the Game page; on in Enhanced, off in Pure) keeps each game's high score table from one play to
+the next. The board does not: a CPS-2's settings memory holds the operator's settings alone and a CPS-1 has no memory that
+lasts, so every game makes its ranking anew at power on. Nothing of the play changes, so it is in Enhanced as a picture-only
+fix is. `runtime/score_table.h` (made from spelunkomp's) keeps the table in the game's saves folder, `scores.bin`
+beside `eeprom.bin`, and puts it in RAM before a frame whenever what is there is exactly the table the game makes
+(game.cfg's CRC), so never over a score made, and again after a reset. It is put in before every frame the board runs,
+run-ahead's too, from what does not change as the board runs, so a frame run twice is the same twice. It is looked at
+after each frame the player sees and written every five seconds where it is new (the same twice in a row, so never half
+written) and at quitting.
+
+Not kept: an online match's or a spectator's (both sides have the game's own table; the player's comes back after),
+a match replay's, a movie's, `--rollback-test`'s or a replay made into a video. A table that changes while a cheat is on
+(the hit boxes, only drawn, aside), in a training session or in a mode of the menu's (a shooting game's Score attack is the
+board's own game, and kept) is not the board's own game's: nothing is kept until the game makes its table again. A save
+state, rewind or the practice point put back leaves the player's table as it is (what was kept is written first).
+Delete `scores.bin` for the board's own table again; a file that is not this game's is put aside as `scores.bin.bad`.
+
+game.cfg says where the table is, in the 68000's addresses (work RAM, or video memory for a game that keeps its
+variables there: 1944, Dimahoo), each range up to its end, and the CRC-32 of them all as the game makes them:
+
+```
+score_table = FF3E32-FF3EB4 ddf3bef6
+score_high = FF3DCE FF3E32
+```
+
+`score_high`, where the high score the game plays to is apart from the table, is put there from the table's first
+when it is higher. MAME's hiscore.dat gave the places to look; each game's ranges were checked in this port's RAM: the
+bytes hiscore.dat expects at each range's ends there from the power on, and the whole of it the same all through the
+attract show (`--dump-ram`); in long runs of made-up play (`--auto`) the ranges looked at changed only as a ranking does
+(entries moving down for a new one, the high score). Progear's own table is narrower than hiscore.dat's, which takes in
+some of the game's work. Where a game keeps the high score it plays to apart from the table, that is one of its ranges
+too: kept as it last was, even from a game quit before its name entry. Ring of Destruction has none yet.
+
 ## Rewind and the practice point
 
 Two switches on the Game page, off unless chosen, in every game and never online (`Port::RewindTick`,
@@ -310,7 +411,9 @@ The window can show part of the picture larger, about one player's fighter (`por
 stick's click held and a shoulder pressed, left for player 1 and right for player 2, at 1.25x to 2x (keyboard:
 Left Shift held, Q and E). The fighter stays in the middle; the d-pad (arrows) with the click (Shift) held moves
 the camera off it. The right stick's click (W) keeps both fighters in the picture instead, as close as shows both
-whole; how much room a fighter takes is `Game::focusTall` (from its feet up) and `focusLift`. It is the
+whole; how much room a fighter takes is `Game::focusTall` (from its feet up) and `focusLift`. Display → **Zoom
+shortcuts** (`zoom_shortcuts`, saved in `settings.ini`, off in Pure) turns those gamepad and keyboard shortcuts off
+while leaving the menu's **Zoom** row working. It is the
 window's alone (the game, save states and screenshots never see it). A game has it once its sources say where to
 look: `TheGame().focus = [](int player, int &x, int &y) { ...; return true; }`, the place in the picture's pixels
 (widescreen's columns counted) to keep in the middle, false when there is no fighter to look at. A fighting game gives

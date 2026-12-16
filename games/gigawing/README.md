@@ -13,7 +13,7 @@ and cheats.
 > [report what you find](#feedback-and-contributing).
 
 **No game files are included.** You need your own copy of the game: the arcade ROM set `gigawing` (USA, 990222), from
-a board you own, or the Asian, Hispanic or Brazilian set of the same date. This project cannot help you get one.
+a board you own, or the Japanese (990223), Asian, Hispanic or Brazilian set. This project cannot help you get one.
 
 This project is not affiliated with, endorsed by, or sponsored by Capcom or Takumi. *Giga Wing* is a trademark of
 Capcom.
@@ -70,8 +70,8 @@ its inputs, its settings memory and QSound.
 ## What you need
 
 - The ROM set `gigawing` (*Giga Wing*, USA 990222): `gigawing.zip` or a folder with the set's files, the key file
-  `gigawing.key` among them. The Asian (`gigawinga`), Hispanic (`gigawingh`) and Brazilian (`gigawingb`) sets of the
-  same date play too. The launcher checks every file by checksum and tells you which is missing or different.
+  `gigawing.key` among them. The Japanese (`gigawingj`, 990223), Asian (`gigawinga`), Hispanic
+  (`gigawingh`) and Brazilian (`gigawingb`) sets play too. The launcher checks every file by checksum and tells you which is missing or different.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or arm64, or SteamOS; Windows 10 or 11, 64-bit.
 - For two players: two gamepads, or keys chosen for the second player on the Controllers page.
 

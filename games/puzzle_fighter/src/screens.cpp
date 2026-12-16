@@ -53,18 +53,18 @@ namespace {
     constexpr uint32_t kBlank = 0x00200000;
     constexpr uint32_t kTotalsAt[2] = {0x902E30, 0x902130}; // by the winner's number: the totals go on the loser's side
     constexpr uint32_t kStageNumberAt = 0x904A0C;
-    constexpr uint32_t kDigitTiles = 0x00B4B0;       // words
-    constexpr uint32_t kPictures = 0x084560, kColours = 0x0A0000;
+    constexpr uint32_t kDigitTiles = At(0x00B4B0);       // words
+    constexpr uint32_t kPictures = At(0x084560), kColours = At(0x0A0000);
 
     // --- the game's routines used here that are not written again ---
-    constexpr uint32_t kNewTask = 0x02DA46, kNewTaskBehind = 0x02DAC6, kStartFade = 0x006634, kEndFade = 0x006650,
-                       kNextRoundPicture = 0x02D7CC, kClearText = 0x02D8C8, kCopyColours = 0x020F2C, kToDecimal = 0x02D0AE,
-                       kSetActNow = 0x0143B2, kShowStageNumber = 0x00BB8C, kDrawPicture = 0x0179E4, kRandom = 0x02DB02,
-                       kModesPlayersPressed = 0x00B992, kPlayersInPressed = 0x00B9B2, kSoundCommand3 = 0x02B216;
-    constexpr uint32_t kSoundChoose = 0x02B5D4, kSoundDone = 0x02B88C, kSoundLast = 0x02C74C;
+    constexpr uint32_t kNewTask = At(0x02DA46), kNewTaskBehind = At(0x02DAC6), kStartFade = At(0x006634), kEndFade = At(0x006650),
+                       kNextRoundPicture = At(0x02D7CC), kClearText = At(0x02D8C8), kCopyColours = At(0x020F2C), kToDecimal = At(0x02D0AE),
+                       kSetActNow = At(0x0143B2), kShowStageNumber = At(0x00BB8C), kDrawPicture = At(0x0179E4), kRandom = At(0x02DB02),
+                       kModesPlayersPressed = At(0x00B992), kPlayersInPressed = At(0x00B9B2), kSoundCommand3 = At(0x02B216);
+    constexpr uint32_t kSoundChoose = At(0x02B5D4), kSoundDone = At(0x02B88C), kSoundLast = At(0x02C74C);
     // (select.cpp)
-    constexpr uint32_t kShowCharacters = 0x0077BE, kShowLadderOnOtherPage = 0x007C7E, kSpinLadder = 0x007D0C, kSpinStage = 0x007D94,
-                       kShowAfterLadder = 0x007DF2, kShowStageOpponentOnOtherPage = 0x007F46, kBringBackAfterMatch = 0x0082EA;
+    constexpr uint32_t kShowCharacters = At(0x0077BE), kShowLadderOnOtherPage = At(0x007C7E), kSpinLadder = At(0x007D0C), kSpinStage = At(0x007D94),
+                       kShowAfterLadder = At(0x007DF2), kShowStageOpponentOnOtherPage = At(0x007F46), kBringBackAfterMatch = At(0x0082EA);
     // (the time the game's code takes, about)
     constexpr uint32_t kTotalsTime = 6000, kClearTotalsTime = 5000, kStepTime = 200;
 
@@ -173,15 +173,15 @@ namespace {
         case 2: NextSubStep(); break;
         case 4: // the picture is made
             flash(kScreenPlain);
-            Calls(c, {0x01788C, 0x016C0C, 0x016D16, 0x020D78});
-            c.a[0] = 0x0AB7E0;
+            Calls(c, {At(0x01788C), At(0x016C0C), At(0x016D16), At(0x020D78)});
+            c.a[0] = At(0x0AB7E0);
             c.a[1] = 0x90C2A0;
             c.d[7] = 0;
             Call(c, kCopyColours);
-            c.a[0] = 0x0A0C20;
+            c.a[0] = At(0x0A0C20);
             c.d[7] = 0;
             Call(c, kCopyColours);
-            Call(c, 0x01674A);
+            Call(c, At(0x01674A));
             break;
         case 6: { // once the fade in is over, the fields and the players' names come on
             if (Ram8(kFading)) {
@@ -219,10 +219,10 @@ namespace {
                 c.d[6] = 0x3FFF3FFF;
                 c.a[1] = 0x90C340;
                 c.d[7] = 5;
-                Call(c, 0x02107E);
+                Call(c, At(0x02107E));
                 c.a[1] = 0x90C800;
-                Call(c, 0x02107C);
-                Call(c, 0x02107C);
+                Call(c, At(0x02107C));
+                Call(c, At(0x02107C));
             }
             break;
         case 0x0A:
@@ -235,7 +235,7 @@ namespace {
         case 0x10: flash(kScreenThird); break;
         case 0x12:
             flash(kScreenPortraits);
-            Call(c, 0x021068);
+            Call(c, At(0x021068));
             break;
         case 0x14:
             flash(kScreenPlain);
@@ -259,7 +259,7 @@ namespace {
             SetRam8(kScreenPhase, 0);
             SetRam8(kHeld1, 1);
             SetRam8(kHeld2, 0xFF);
-            Calls(c, {0x020DAE, 0x020E18});
+            Calls(c, {At(0x020DAE), At(0x020E18)});
             break;
         }
     }
@@ -275,7 +275,7 @@ namespace {
                 SetRam8(kScreenPhase, 0);
                 SetRam16(kFadeSetting, 0);
                 SetRam8(kFading, 0xFF);
-                Call(c, 0x02BC88);
+                Call(c, At(0x02BC88));
             }
             return;
         }
@@ -284,7 +284,7 @@ namespace {
         } else {
             IntroStep(c);
         }
-        Calls(c, {0x016A3A, 0x016B78, 0x0178A8, 0x01495A});
+        Calls(c, {At(0x016A3A), At(0x016B78), At(0x0178A8), At(0x01495A)});
     }
 
     // --- after a match ---
@@ -357,7 +357,7 @@ namespace {
     }
     // 00B4D0. The totals and the characters are taken off.
     void ClearTotals(M68K &c) {
-        c.a[0] = 0x0A0BE0;
+        c.a[0] = At(0x0A0BE0);
         c.a[1] = 0x90C0E0;
         c.d[7] = 0;
         Call(c, kCopyColours);
@@ -380,11 +380,11 @@ namespace {
         c.a[1] = Ram8(character + kPlayerNumber) ? 0x90C200 : 0x90C180;
         c.d[7] = 3;
         Call(c, kCopyColours);
-        c.a[0] = 0x0A0BE0;
+        c.a[0] = At(0x0A0BE0);
         c.a[1] = 0x90C140;
         c.d[7] = 0;
         Call(c, kCopyColours);
-        c.a[0] = 0x0A0C20;
+        c.a[0] = At(0x0A0C20);
         c.d[7] = 0;
         Call(c, kCopyColours);
     }
@@ -407,7 +407,7 @@ namespace {
         }
         SetRam8(kVars + 0xD0, static_cast<uint8_t>(Ram8(kVars + 0xD0) + 1));
         SetRam16(kVars + 0x136, 0x31);
-        Calls(c, {0x01E33C, 0x01F18C});
+        Calls(c, {At(0x01E33C), At(0x01F18C)});
     }
     // 00ADB0. Away from the match's screens: the next match is set up.
     void LeaveMatch() {
@@ -455,7 +455,7 @@ namespace {
             SetRam8(kHeld1, 1);
             SetRam8(kHeld2, 0xFF);
             SetRam8(kVars + 0x10D, 3);
-            Call(c, 0x02BCA8);
+            Call(c, At(0x02BCA8));
             c.a[6] = kCharacters[Ram8(kWinners) & 1 ? 1 : 0];
             c.d[0] = 0x1E;
             Call(c, kSetActNow);
@@ -475,7 +475,7 @@ namespace {
             MaybeAward(c);
             if (const uint32_t task = NewTask(c, 0x0000, kNewTaskBehind)) {
                 SetRam16(task + 0x1A, Ram16(kVars + 0x136));
-                Call(c, 0x029DDA);
+                Call(c, At(0x029DDA));
             }
             ShowTotals(c);
             break;
@@ -514,13 +514,13 @@ namespace {
             }
             break;
         }
-        Calls(c, {0x016A3A, 0x016B78, 0x016BCA, 0x0178A8, 0x01495A});
+        Calls(c, {At(0x016A3A), At(0x016B78), At(0x016BCA), At(0x0178A8), At(0x01495A)});
     }
 
     // 00ADD2. After the fourth stage (once a game, and not on the short ladder) a scene is shown; any
     // other time this goes straight on.
     void StageInterlude(M68K &c) {
-        constexpr uint32_t kShowScene = 0x0210C0, kSceneKinds = 0x00AE7A;
+        constexpr uint32_t kShowScene = At(0x0210C0), kSceneKinds = At(0x00AE7A);
         Spend(c, kStepTime);
         switch (Ram16(kRoundStep)) {
         case 0:
@@ -544,15 +544,15 @@ namespace {
             SetRam8(kVars + 0x12A, 0);
             Call(c, kRandom);
             SetRam8(kVars + 0x120, Code8(c, kSceneKinds + (c.d[0] & 0x0F))); // (one of six scenes, by chance)
-            Calls(c, {kNextRoundPicture, 0x020E18, 0x0214A6, 0x020DE2, 0x02BCC8});
+            Calls(c, {kNextRoundPicture, At(0x020E18), At(0x0214A6), At(0x020DE2), At(0x02BCC8)});
             break;
         case 2:
             if (Below(kStepTimer)) {
                 NextStep();
                 SetRam16(kStepTimer, 0x1B);
-                Calls(c, {0x01788C, 0x0178A8, 0x01674E, 0x020ECC, 0x020EFC});
+                Calls(c, {At(0x01788C), At(0x0178A8), At(0x01674E), At(0x020ECC), At(0x020EFC)});
                 c.d[0] = Ram16(kOtherLanguage) ? 1 : 0;
-                Call(c, 0x0057A4);
+                Call(c, At(0x0057A4));
             }
             Call(c, kShowScene);
             break;
@@ -586,7 +586,7 @@ namespace {
             }
             break;
         }
-        Calls(c, {0x016A3A, 0x016B78, 0x01495A});
+        Calls(c, {At(0x016A3A), At(0x016B78), At(0x01495A)});
     }
 
     // 00AF50. The ladder after a match: the opponent just beaten is marked, and the next stage's place runs
@@ -636,7 +636,7 @@ namespace {
             }
             Call(c, kNextRoundPicture);
             SetRam16(kVars + 0x128, 2);
-            Call(c, 0x020D86);
+            Call(c, At(0x020D86));
             Call(c, kBringBackAfterMatch);
             c.a[1] = 0x902000;
             c.d[0] = 4;
@@ -656,7 +656,7 @@ namespace {
                 SetLow16(c.d[0], c.d[0] + 1);
                 Call(c, kShowStageNumber);
             }
-            Call(c, 0x02525C);
+            Call(c, At(0x02525C));
             break;
         }
         case 8:
@@ -771,7 +771,7 @@ namespace {
             }
             break;
         }
-        Calls(c, {kShowCharacters, 0x016A3A, 0x016B78, 0x016BCA, 0x01495A});
+        Calls(c, {kShowCharacters, At(0x016A3A), At(0x016B78), At(0x016BCA), At(0x01495A)});
     }
     // --- after the game ---
 
@@ -805,7 +805,7 @@ namespace {
             SetRam8(kHeld1, 1);
             SetRam8(kHeld2, 0xFF);
             NoteWhoContinues(c);
-            Calls(c, {kClearText, 0x020DAE});
+            Calls(c, {kClearText, At(0x020DAE)});
             if (!Ram8(kVars + 0x11F)) {
                 break;
             }
@@ -815,8 +815,8 @@ namespace {
                     SetRam8(kVars + 0x144, static_cast<uint8_t>(c.d[0]));
                 }
             }
-            Calls(c, {0x02B900, 0x02BCE8, 0x020E18});
-            c.a[0] = 0x0AB880;
+            Calls(c, {At(0x02B900), At(0x02BCE8), At(0x020E18)});
+            c.a[0] = At(0x0AB880);
             c.a[1] = 0x90C160;
             c.d[7] = 0;
             Call(c, kCopyColours);
@@ -876,7 +876,7 @@ namespace {
             }
             break;
         }
-        Calls(c, {0x016A3A, 0x016BCA, 0x0178A8, 0x01495A});
+        Calls(c, {At(0x016A3A), At(0x016BCA), At(0x0178A8), At(0x01495A)});
     }
 
     // 00B846. Game over: the words come on (four tasks), and after three seconds, or a button, the game
@@ -892,8 +892,8 @@ namespace {
             SetRam8(kScreenPhase, 0);
             SetRam8(kVars + 0x10F, 0);
             SetRam8(kVars + 0x10D, 4);
-            Calls(c, {kClearText, 0x02BD28, 0x020DA6});
-            c.a[0] = 0x0AB8A0;
+            Calls(c, {kClearText, At(0x02BD28), At(0x020DA6)});
+            c.a[0] = At(0x0AB8A0);
             c.a[1] = 0x90C160;
             c.d[7] = 0;
             Call(c, kCopyColours);
@@ -910,7 +910,7 @@ namespace {
             if (Below(kMatchTimer)) {
                 Add16(kMatchStep, 2);
                 SetRam16(kMatchTimer, 0x2F);
-                Call(c, 0x02B7D2);
+                Call(c, At(0x02B7D2));
             }
             break;
         case 4:
@@ -926,7 +926,7 @@ namespace {
             }
             break;
         }
-        Calls(c, {0x016A3A, 0x01495A});
+        Calls(c, {At(0x016A3A), At(0x01495A)});
     }
     bool ContinueDoesNotWait(M68K &) {
         return !(Ram16(kMatchStep) == 4 && (Ram8(kGameEndsHere) & 0x80));
@@ -941,14 +941,14 @@ void RegisterScreens() {
     // (the last number is the time a call is charged)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeD7 | kFreeA0 | kFreeA1 |
                                   kFreeA2 | kFreeA3 | kFreeA4 | kFreeA6 | kFreeFlags;
-    AddRewrite(0x00A3A2, "MatchIntro", MatchIntro, kScratch, 1);
-    AddRewrite(0x00ABCC, "AfterMatch", AfterMatch, kScratch, 1);
-    AddRewrite(0x00ADD2, "StageInterlude", StageInterlude, kScratch, 1);
-    AddRewrite(0x00AF50, "LadderAfterMatch", LadderAfterMatch, kScratch, 1);
-    AddRewrite(0x00B636, "ContinueScreen", ContinueScreen, kScratch, 1);
-    RewriteWhen(0x00B636, ContinueDoesNotWait);
-    AddRewrite(0x00B846, "GameOver", GameOver, kScratch, 1);
-    RewriteWhen(0x00B846, GameOverDoesNotWait);
+    AddRewrite(At(0x00A3A2), "MatchIntro", MatchIntro, kScratch, 1);
+    AddRewrite(At(0x00ABCC), "AfterMatch", AfterMatch, kScratch, 1);
+    AddRewrite(At(0x00ADD2), "StageInterlude", StageInterlude, kScratch, 1);
+    AddRewrite(At(0x00AF50), "LadderAfterMatch", LadderAfterMatch, kScratch, 1);
+    AddRewrite(At(0x00B636), "ContinueScreen", ContinueScreen, kScratch, 1);
+    RewriteWhen(At(0x00B636), ContinueDoesNotWait);
+    AddRewrite(At(0x00B846), "GameOver", GameOver, kScratch, 1);
+    RewriteWhen(At(0x00B846), GameOverDoesNotWait);
 }
 
 } // namespace cps2recomp

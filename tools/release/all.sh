@@ -130,6 +130,8 @@ if has_target sums || { has_target macos && has_target linux-x86_64 && has_targe
     for f in $ARCHIVES $MANIFESTS; do
         [ -f "$f" ] || { echo "error: no build/release/$f" >&2; exit 1; }
     done
+    # (the CSL patcher's page, a download of its own: not in the archives)
+    cp "$ROOT/utils/csl-patcher/site/index.html" csl-patcher.html
     shasum -a 256 $ARCHIVES > SHA256SUMS.txt
     cat SHA256SUMS.txt
     # (each manifest is this version's and names its system's archive as it is)

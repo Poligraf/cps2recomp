@@ -56,6 +56,8 @@ for this project, not an emulator.
   stick's click alone still opens the menu, when it is let go.
 - **Rapid fire** (Game page): a button held down is pressed again and again, fifteen times a second, for the first
   button or for all of them; the first press is seen at once.
+- **One frame less** (experimental, Game page, Input latency): the picture the game holds back a frame shown at once,
+  16 ms less lag with the game exactly the same ([how it is measured](../../docs/LATENCY.md)).
 - **Pure** plays exactly as the board does. **Enhanced** (the default) adds free play and your own
   character colours. Every other feature is a switch of its own.
 - The board's operator settings (difficulty, attack power, timer speed, game speed and the rest) on
@@ -157,6 +159,37 @@ Vampire Savior 2 comes with [CPS-2 Recomp](../../README.md#getting-started): ope
 (drop `vsav2.zip` or its folder on the window, or choose the folder you keep your sets in), then press **Play**
 beside Vampire Savior 2. From a terminal, `cps2recomp-launcher --play vsav2` starts it straight away; the game's own
 program (`vsav2`, beside the launcher) runs by itself too: `vsav2 --help` lists what it takes.
+
+### In English
+
+The [English Translation](https://arcadepatches.com/vsav2-english/) by Steve Gordon (strygo) is the whole game in English, its 241 win quotes, endings and dialogue included. The patch is not included: get its kit
+there, make the set from your own `vsav2.zip` as its readme says, and show the launcher the `vsav2s04.zip` it makes (in
+`out/hbmame`), with `vsav2.zip` beside it. It is then in the launcher's Version list on this game, with everything this port
+adds. Version rc3 is the one supported.
+
+### Vampire Savior 2 Arrange
+
+[Vampire Savior 2 Arrange](https://arcadepatches.com/vsav2-arrange/) by Steve Gordon (strygo) is the arranged Vampire Savior 2
+of the PlayStation 2 collection as an arcade set: Gallon, Aulbath, Sasquatch and Dee join the character screen, in English. The patch is not included: its kit makes the set from your own
+*Vampire: Darkstalkers Collection* disc (Japan) and your `vhunt2.zip`, `vsav2.zip` and `vsavj.zip`, as its readme says. Show
+the launcher the `vsav2s05.zip` it makes in `out/hbmame` (`vsav2s06.zip` is the same in Japanese). It is then in the launcher's
+Version list on this game, with everything this port adds. Version rc5 is the one supported. The music is the arcade
+game's (the disc's plays on MiSTer only).
+
+![Vampire Savior 2 Arrange's character screen](../../docs/screenshots/vsav2/arrange-select.png)
+
+### Darkstalkers Chronicle EX
+
+[Darkstalkers Chronicle EX](https://arcadepatches.com/darkstalkers-chronicle-ex/) by Steve Gordon (strygo) puts
+Darkstalkers, Night Warriors, Vampire Savior, Vampire Savior 2 and Vampire Hunter 2 in one game, as five modes, with all
+19 fighters to choose in each. The patch is not included: its kit makes the set from your own `vsav2.zip`, `vsavj.zip`,
+`vsav.zip`, `vhunt2.zip`, `vhuntj.zip` and `vampj.zip`, *Vampire: Darkstalkers Collection* disc (PlayStation 2, Japan) and
+*Vampire Chronicle: The Chaos Tower* disc (PSP, Japan), as its readme says. Show the launcher the `dstlkcex.zip` it makes in
+`hbmame` (`dstlkcexj.zip` is *Vampire Chronicle EX*, the same in Japanese). It is then in the launcher's Version list on this
+game. Version rc1 is the one supported. The music is the arcade game's (the kit's music pack plays on MiSTer only), and One
+frame less is not offered with it.
+
+![Darkstalkers Chronicle EX's character screen, with each fighter's five versions](../../docs/screenshots/vsav2/chronicle-select.png)
 
 ## Building from source
 

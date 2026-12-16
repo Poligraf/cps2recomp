@@ -145,8 +145,8 @@ void RegisterBoard() {
                              "The blood: off, red as on a Japanese board; on, white, with a few animations and ending pictures "
                              "the censored ones (a board for elsewhere has it on).",
                              0, {kAsSet, "Off (red blood)", "On (white blood)"}});
-    AddHook(HookAt(0x0010DA), "SettingsRead", SettingsRead);
-    AddHook(HookAt(0x008CCE), "GameBegins", GameBegins);
+    AddHook(HookAt(sfa3::At(0x0010DA)), "SettingsRead", SettingsRead);
+    AddHook(HookAt(sfa3::At(0x008CCE)), "GameBegins", GameBegins);
 }
 
 } // namespace cps2recomp

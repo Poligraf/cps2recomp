@@ -42,7 +42,7 @@ namespace {
                 g_title.frames = 0;
             }
             const uint16_t mode = Ram16(kMode);
-            const bool there = mode != kModeWarning && mode != kModeLogos;
+            const bool there = !Starting() && mode != kModeLogos;
             if (g_title.skipping && (there || ++g_title.frames > 6000)) {
                 g_title.skipping = false;
             }
@@ -58,8 +58,9 @@ namespace {
             SetRam8(kFreePlay, 1);
             return;
         }
-        // (off: the game's own, from the coin mode, as its settings routine has it)
-        const uint8_t own = Ram8(kCoinMode) == kCoinModeFreePlay ? 1 : 0;
+        // (off: the game's own, from the coin mode, as its settings routine has it; none when the menu's Free play is the
+        // board's own, game.cfg's board_free_play: switched off here)
+        const uint8_t own = !BoardKeepsFreePlay() && Ram8(kCoinMode) == kCoinModeFreePlay ? 1 : 0;
         if ((Ram8(kFreePlay) != 0) != (own != 0)) {
             SetRam8(kFreePlay, own);
         }
@@ -105,6 +106,22 @@ namespace {
         return false;
     }
 
+    // 0A6E3C and 0A7D20: a voice is asked for; with Japanese voices on, past the test of the region that leaves it out
+    bool Voice(M68K &c) {
+        if (FeatureOn("japanese_voices")) {
+            c.pc = kVoicePlays;
+            return true;
+        }
+        return false;
+    }
+    bool VoiceSequence(M68K &c) {
+        if (FeatureOn("japanese_voices")) {
+            c.pc = kVoiceSequencePlays;
+            return true;
+        }
+        return false;
+    }
+
     // 00E9C2: Start is taken on the title, the stage still 0; the stage's tables are read with it (and its double and
     // quadruple) when it begins, after the choice of pilot and gunner
     bool GameBegins(M68K &) {
@@ -123,7 +140,7 @@ namespace {
     // (06C202: task 2 for player 1, 3 for player 2, a slot of 0x40 bytes each from FF2912, the second word the player),
     // and the ship put where that leaves it across.
     void StartShips() {
-        if (!g_shipsWanted || Ram16(kMode) != kModePlay) {
+        if (!g_shipsWanted || !Playing()) {
             return;
         }
         g_shipsWanted = false;
@@ -144,7 +161,7 @@ namespace {
     }
 
     void Cheats() {
-        if (Ram16(kMode) != kModePlay) {
+        if (!Playing()) {
             return;
         }
         for (int n = 0; n < kPlayers2; n++) {
@@ -180,9 +197,15 @@ void RegisterGame() {
     RegisterBoard();
     game.features.push_back({"free_play", "Game", "Free play", "Start works without a coin (the board's own free play).", kFeatureEnhanced});
     game.features.push_back({"skip_intro", "Game", "Straight to the title",
-                             "When the game starts, and when it is reset, goes straight to the title: the board's start, its warning and "
-                             "the logos are run unseen.",
+                             "Goes straight to the title when the game starts or resets.",
                              0});
+    // (on the Game page, not Sound: online, both machines' sound boards have to be asked for the same, so it is the host's)
+    if constexpr (family::kVoicesLeftOut) {
+        game.features.push_back({"japanese_voices", "Game", "Japanese voices",
+                                 "The characters speak, as in the Japanese version: their voices are in every version's ROMs, and the others "
+                                 "leave them out.",
+                                 0});
+    }
     game.features.push_back({"infinite_ships", "Cheats", "Infinite ships", "A player who loses a ship always has another."});
     game.features.push_back({"infinite_bombs", "Cheats", "Infinite bombs", "A bomb goes off without being used up."});
     game.features.push_back({"invincible", "Cheats", "Invincibility", "Player 1's ship is never hit."});
@@ -193,6 +216,10 @@ void RegisterGame() {
     AddHook(HookAt(kGameBegins), "GameBegins", GameBegins);
     AddHook(HookAt(kShipHitTaken), "ShipHit", ShipHit);
     AddHook(HookAt(kBombTaken), "BombTaken", BombTaken);
+    if constexpr (family::kVoicesLeftOut) {
+        AddHook(HookAt(kVoice), "Voice", Voice);
+        AddHook(HookAt(kVoiceSequence), "VoiceSequence", VoiceSequence);
+    }
     game.beforeFrame = ModesBeforeFrame;
     game.frame = Frame;
     game.state = State;

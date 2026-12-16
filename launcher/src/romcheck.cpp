@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 //
-// The check of the `roms` folder, as tools/validate_cps2_roms.py does it: every zip or 7z is read the way the games read
+// The check of the `roms` folder, as tools/validate_cps2_roms.py does it: every zip, 7z or rar is read the way the games read
 // a set (machine/romset.cpp), its files looked up by CRC32 in the zip chosen and then in the zips of the set, its
 // parent and its other regions beside it; the region read is the one the zip is named for, else the set's own,
 // else the first other region whose files are all there. Files of a zip that no region of its game uses are
@@ -33,14 +33,14 @@ std::string BaseName(const std::string& inside) {
     return slash == std::string::npos ? inside : inside.substr(slash + 1);
 }
 
-// A file's name without its folders and its .zip or .7z ("roms/msh.7z" is "msh")
+// A file's name without its folders and its .zip, .7z or .rar ("roms/msh.7z" is "msh")
 std::string Stem(const std::string& path) {
     return recomp::WithoutArchiveEnding(BaseName(path));
 }
 
 using Entry = recomp::Archive::Entry;
 
-// An archive (.zip or .7z): its list of files (read once) and, when a set needs one, the file unpacked
+// An archive (.zip, .7z or .rar): its list of files (read once) and, when a set needs one, the file unpacked
 struct Zip {
     std::string path, name;
     recomp::Archive archive;
@@ -58,7 +58,7 @@ struct Zip {
             return false;
         }
         if (!archive.Open(file)) {
-            error = "is not a zip or 7z file, or is damaged";
+            error = "is not a zip, 7z or rar file, or is damaged (or a rar with encrypted names, or in parts)";
             return false;
         }
         entries = archive.entries;
@@ -80,7 +80,7 @@ struct Zip {
     std::string Verify(const Entry& entry) const {
         std::vector<uint8_t> data;
         if (!archive.Read(entry, data)) {
-            return "cannot be unpacked, is corrupt, or uses a method the launcher cannot read (re-pack it as a zip or 7z with Deflate, Store or LZMA)";
+            return "cannot be unpacked, is corrupt, or uses a method the launcher cannot read (re-pack it as a zip or 7z with Deflate, Store or LZMA; a rar's file may be encrypted)";
         }
         if (data.size() != entry.size) {
             return "is corrupt (its size is not the archive's)";
@@ -311,7 +311,7 @@ void ScanInto(Report& report, const std::filesystem::path& folder, const std::ve
             add(Stem(one));
         }
         if (tried.empty()) {
-            result.problems.push_back("no " + game.set + ".zip or .7z in this folder");
+            result.problems.push_back("no " + game.set + ".zip, .7z or .rar in this folder");
         }
         for (const std::string& key : tried) {
             Candidate candidate = CheckCandidate(listing[key], game, listing, cache);

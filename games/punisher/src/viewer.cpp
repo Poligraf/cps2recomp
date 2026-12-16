@@ -30,8 +30,8 @@ namespace {
 
     constexpr uint32_t kCamera = kVars - 0xCAA;
     constexpr uint32_t kCameraStep = kCamera + 0x08, kCameraX = kCamera + 0x20, kCameraY = kCamera + 0x24;
-    constexpr uint32_t kCameraMoves = 0x0A84CC;
-    constexpr uint32_t kDrawLeft = 0x0A9006, kDrawRight = 0x0A9032, kDrawBelow = 0x0A8FAE, kDrawAbove = 0x0A8FDA;
+    constexpr uint32_t kCameraMoves = At(0x0A84CC);
+    constexpr uint32_t kDrawLeft = At(0x0A9006), kDrawRight = At(0x0A9032), kDrawBelow = At(0x0A8FAE), kDrawAbove = At(0x0A8FDA);
     constexpr int kMiddle = 0xC0; // (from the camera's place, the picture's left edge)
     constexpr int kMove = 4; // (pixels a frame, as the game moves it)
     constexpr uint32_t kX = 0x20; // a player's place across (word)
@@ -154,7 +154,7 @@ namespace {
     // take them from two tables each, of word offsets, as many as the first is twice), and its objects are in colours
     // 0 and 1 (found from the object list)
     constexpr const char *kCharacters[] = {"The Punisher", "Nick Fury"};
-    constexpr uint32_t kTables[2][2] = {{0x108C30, 0x109C10}, {0x111384, 0x1123FA}};
+    constexpr uint32_t kTables[2][2] = {{At(0x108C30), At(0x109C10)}, {At(0x111384), At(0x1123FA)}};
     constexpr uint16_t kColours[] = {0, 1};
 
     uint16_t Word(uint32_t address) {

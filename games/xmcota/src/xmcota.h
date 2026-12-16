@@ -30,6 +30,11 @@ constexpr uint32_t kPlaying = 0xFF4880, kPlayersIn = 0xFF4881;
 // Words, each a step of the one before (RAM traces through a game from Start): the game's (4 while the players choose
 // their characters, 8 in a match), and the match's
 constexpr uint32_t kGameStep = 0xFF4884, kMatchStep = 0xFF4886;
+// The X-Power gauge: a word, its bar (0x8E full), and a byte, its levels (two at most) (the MAME cheat collection's
+// "Always have Max Power": FF4195 = 8E and FF4198 = 02, player 2 FF4595 and FF4598)
+constexpr uint32_t kGaugeBar = 0x194, kGaugeLevel = 0x198;
+constexpr uint16_t kGaugeBarFull = 0x8E;
+constexpr uint8_t kGaugeLevelFull = 2;
 enum : uint16_t { kGameChoosing = 4, kGameMatch = 8 };
 
 // The round's clock: seconds left, a BCD byte (99 at a round's start, 00361E; a second off at 06CBC8, sbcd), and the

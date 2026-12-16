@@ -32,6 +32,14 @@ namespace {
         return Ram16(kMode) == 2 && Ram16(kGameStep) == kGameMatch && Ram16(kMatchStep) == kMatchRound;
     }
 
+    // The opponent's name, as the stages' lists name characters: the computer's, or player 2's in a two-player match
+    const char *OpponentName() {
+        const int against = Ram8(Player(0) + kComputer) ? 0 : 1;
+        // (another form: its first form's, whose stage it has)
+        const int character = FirstForm(Ram8(Player(against) + kCharacter));
+        return character >= 0 && character < kCharacters ? kCharacterNames[character] : nullptr;
+    }
+
     // The stage wanted now, 1 the guests' first (Darkstalkers' are first: game.cfg's guests); 0 this game's own
     int Wanted() {
         if (BattleMode()) {
@@ -46,6 +54,13 @@ namespace {
         }
         if (wanted >= 1 && wanted <= kStages) {
             return 0;
+        }
+        // (the opponent's own: one of its stages in every game, in turn)
+        if (FeatureOn(guest_stages::kOpponentsFeature) && InMatch()) {
+            const int stage = guest_stages::OpponentsStage(OpponentName());
+            if (stage >= 0) {
+                return stage;
+            }
         }
         if (!FeatureOn("other_stages") || !InMatch()) {
             return 0;
@@ -66,8 +81,9 @@ namespace {
 
 void RegisterStages() {
     Game &game = TheGame();
-    // (Display: it changes nothing of the game's play; online, each player sees the stage of their own choice)
-    game.features.push_back({"other_stages", "Display", "Other games' stages",
+    // (on the Stage page, after its Stage choice; it changes nothing of the game's play: online, each player sees
+    // the stage of their own choice, port/netplay.cpp)
+    game.features.push_back({"other_stages", "Stage", "Other games' stages",
                              "An arcade match is fought on a stage of another game's, as that game shows it, its music too: "
                              "the other fighting games in the collection, those whose ROM sets are there (beside this "
                              "game's, or chosen on their pages in the launcher). The menu's Stage page and the stage "
@@ -92,6 +108,7 @@ void RegisterStages() {
     host.stageTunes.assign(std::begin(kStageTunes), std::end(kStageTunes));
     host.wanted = Wanted;
     host.feature = "other_stages";
+    guest_stages::RegisterOpponentsStages();
     guest_stages::Register(host, guests::AllBut("sfa2"));
 }
 

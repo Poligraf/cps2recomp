@@ -36,6 +36,7 @@ inline constexpr Place kPlaceList[] = {
     {0x008FFC, 0x000000}, // none: the Board page is the DIP switches (game.cfg) by hand
     {0x00D69C, 0x007E60}, // addq.w #2,0x0(a5): a game begins (--watch FF8000 with Start pressed) by hand
     {0x00D714, 0x007F34}, // addq.w #2,0x8(a5): the match's first step (--watch FF8008) by hand
+    {0x00E316, 0x0077D2}, // the select opens: who has just joined is asked (addq.b #2; tst.b of the byte below) by hand
     {0x00E93A, 0x000000}, // none: no hidden characters to choose (choosing.cpp) by hand
     {0x00EA5C, 0x000000}, // none: as above by hand
     {0x00FCE2, 0x008F5A}, // Champion Edition's 0092DE, placed by portmap (an instruction) by hand
@@ -106,6 +107,7 @@ inline constexpr Place kPlaceList[] = {
     {0xFF8C56, 0xFF89D2}, // Champion Edition's FF89C6, placed by portmap (named so) by hand
     {0xFF8C58, 0xFF89D4}, // Champion Edition's FF89C8, placed by portmap (named so) by hand
     {0xFF8C5A, 0xFF89D6}, // Champion Edition's FF89CA, placed by portmap (named so) by hand
+    {0xFF8C5E, 0xFF89DA}, // who has just joined, a bit a player (the select's start reads it) by hand
     {0xFF8DCE, 0xFF8ACE}, // Champion Edition's FF8ABE, placed by portmap (named so) by hand
     {0xFF8DCF, 0xFF8ACF}, // Champion Edition's FF8ABF, placed by portmap (named so) by hand
     {0xFF8DD2, 0xFF8AD2}, // Champion Edition's FF8AC2, placed by portmap (named so) by hand
@@ -126,6 +128,9 @@ inline constexpr auto kPlaces = std::to_array(kPlaceList);
 
 // What Super Turbo has and this game has not: the super combo gauge, the hidden characters, the speeds, a fighter's reach
 inline constexpr bool kTurbo = false;
+
+// The guest whose stages are this game's own, left out of its list of other games' stages (fight/all_guests.h): World Warrior's: they are this game's own
+inline constexpr const char *kGuestId = "sf2";
 
 // The sound program (the classic board's, on its Z80 with the YM2151 and the OKI): its table of songs is at 1106, two
 // bytes a song (the place in the ROM, high byte first: 01EC and 002D read it so), 0x8E of them (the byte at 1100); a song
@@ -163,8 +168,8 @@ inline std::vector<cps2recomp::Song> Songs() {
     };
 }
 
-// The characters' colours: one set each (no mirror match here), one palette: the common block of object palettes the
-// game copies to the board as a round is set up (08ACBA, 001B44: set n+1 is character n's, as in Champion Edition).
+// The characters' colours: one set each (the board has no mirror match; src/mirror.cpp makes the other set), one
+// palette: the common block of object palettes the game copies to the board as a round is set up (08ACBA, 001B44: set n+1 is character n's, as in Champion Edition).
 // The program is pairs of byte-wide files, so no PalMod file.
 inline constexpr bool kColours = true;
 inline constexpr const char *kColourSetNames[] = {"Normal"};
@@ -199,6 +204,10 @@ inline constexpr uint32_t kPlayerSize = 0x300;
 inline constexpr uint32_t kChosen = 0x28F, kSide = 0x281, kPerson = 0x28E, kTagged = 0x290, kCharacter = 0x291,
                           kButtonsNow = 0x292, kButtonsBefore = 0x294, kOpponent = 0x29E, kOpponentCharacter = 0x2A2,
                           kColourChoice = 0x2B4;
+// (whether a player's record has a choice of colours, kColourChoice: one set a character here)
+inline constexpr bool kOtherColours = false;
+// A stage chosen at the character select by the game itself, apart from the stage word (modes.cpp, PutStage): none here
+inline constexpr uint32_t kStagePick = 0;
 // None of these here: one thing thrown at a time, no being seen from the other player, keeping in always (003224 has
 // no tests first); a round's start clears the records to +280 (0028C2, 0xA0 longs each)
 inline constexpr uint32_t kThrownToo = 0, kSeenAsOther = 0, kNotKeptIn = 0, kClearedTo = 0x280;
@@ -241,6 +250,23 @@ inline constexpr uint16_t kSoundEntry = 2, kSoundQueueMask = 0x7E, kTuneOff = 0x
 // The words holding the camera's place across (RAM dumps through a fight: the camera's own and one more)
 inline constexpr uint32_t kCameraCopies[] = {0xFF8BD8, 0xFF8CF4}; // (Champion Edition's, 0x14 on)
 
+// (none: this game's row scroll buffer is not moved in two steps; src/row_scroll.cpp)
+inline constexpr uint32_t kRowScrollStep = 0, kBlankInterrupt = 0;
+// One frame less (src/early_picture.cpp): the frame service the vertical blank's interrupt calls, whose first writes to the
+// video's registers are from values kept the vertical blank before; a watch (game.cfg's watches), not a hook
+inline constexpr uint32_t kEarlyFrameService = 0x001736;
+// ... the screen's flip byte the frame service turns the stars with (bit 7); the kept split's place (Dee Jay's stage's
+// raster split, 0: none); and on a CPS-1, the object base the vertical blank hands to the video (0: a CPS-2's bank)
+inline constexpr uint32_t kEarlyFlipScreen = 0xFF808D;
+inline constexpr uint32_t kEarlySplitShift = 0;
+inline constexpr uint32_t kEarlyListBase = 0xFF802A;
+// ... and how many bytes above Super Turbo's the cameras (FF8032) and the kept scroll values (FF805C) sit in this program
+inline constexpr uint32_t kEarlyShift = 4;
+
+// Dhalsim's stage's elephants (src/elephants.cpp): the two blocks that ask for their sound, 39 (move.w #$39,d0 and a jmp
+// to the sound routine), as an elephant's trumpeting starts, and the first elephant's again at its next step (cmpi.b #1,0x21(a6))
+inline constexpr uint32_t kElephantSound1 = 0x00D912, kElephantSound2 = 0x00D940, kElephantSoundSkip = 0;
+
 // The routines that have an object drawn only while it is near the board's picture (Super Turbo's 003036, 00306E and
 // 0030A6, and a fourth of the World Warrior's line: 0 where a game has none): where each tests the object's place
 // across, and where they all go on to have it drawn. src/widescreen.cpp widens them.
@@ -282,5 +308,9 @@ inline constexpr uint32_t kPlayerSets[2] = {1u << 1, 1u << 2};
 // The Ball battle's hit sounds (games/ssf2t/src/court.cpp): light, medium, hard, specials and supers as hard ones
 // (queued as the training's dummy was hit by each button, against the strength the hit leaves at the victim's +4C)
 #define SSF2T_FAMILY_HIT_SOUNDS {0x002B, 0x002C, 0x002A, 0x002A, 0x002A}
+
+// This game's own sources (games/sf2/src: mirror matches)
+#define SSF2T_FAMILY_OWN_SOURCES 1
+void RegisterOwnSources();
 
 } // namespace ssf2t::family

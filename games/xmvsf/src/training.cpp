@@ -74,7 +74,7 @@ void RegisterTraining() {
     Game &game = TheGame();
     game.features.push_back({"gauge_refill", modes::kTraining, "Gauge refills", "Both players' hyper combo gauge kept full."});
     session::Register(d);
-    AddHook(HookAt(0x00C0D8), "PlayerStep", marvel::PlayerStep);
+    AddHook(HookAt(At(0x00C0D8)), "PlayerStep", marvel::PlayerStep);
 }
 
 } // namespace cps2recomp

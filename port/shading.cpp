@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <type_traits>
 #include <vector>
 
@@ -252,6 +253,27 @@ namespace {
 
 bool Shading::Available(std::string &error) {
     return TheLibrary(error) != nullptr;
+}
+
+bool Shading::Beside() {
+#ifdef __ANDROID__
+    return true;
+#else
+#if defined(_WIN32)
+    const char *name = "librashader.dll";
+#elif defined(__APPLE__)
+    const char *name = "librashader.dylib";
+#else
+    const char *name = "librashader.so";
+#endif
+    const char *base = SDL_GetBasePath();
+    if (!base) {
+        return true; // (nowhere to look: not said to be missing)
+    }
+    std::error_code ignored;
+    return std::filesystem::exists(std::filesystem::path(base) / name, ignored) ||
+           std::filesystem::exists(std::filesystem::path(base) / ".." / "Frameworks" / name, ignored);
+#endif
 }
 
 Shading::~Shading() {

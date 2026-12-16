@@ -2,13 +2,17 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 // The in-game menu (menu.h).
 #include "menu.h"
+#include "menu_look.h"
 
 #include "i18n.h"
 #include "text.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 
 namespace recomp {
 
@@ -16,7 +20,7 @@ using namespace text;
 
 namespace {
     // (after MenuRow's kinds, which the first page's rows keep)
-    enum { kRowSave, kRowLoad, kRowSlot, kRowSpeed, kRowAction, kRowQuit, kRowResume, kRowCommand, kRowPage, kRowFeature, kRowBack, kRowMute, kRowFavourites, kRowReset, kRowResetOptions, kRowNo, kRowYes };
+    enum { kRowSave, kRowLoad, kRowSlot, kRowSpeed, kRowAction, kRowQuit, kRowResume, kRowCommand, kRowPage, kRowFeature, kRowBack, kRowMute, kRowFavourites, kRowReset, kRowResetOptions, kRowResetPage, kRowNo, kRowYes, kRowRestart, kRowShutdown };
     constexpr unsigned kArrows = kMenuUp | kMenuDown | kMenuLeft | kMenuRight;
     enum { kValuePlain, kValueDim, kValueOn }; // (how a row's value is shown: Menu::Describe)
 } // namespace
@@ -38,6 +42,25 @@ unsigned MenuRepeat::Step(unsigned held) {
     m_held = held;
     return pressed;
 }
+
+namespace {
+    // The file the launcher reads after the game quits, to restart or shut down the computer: set by the launcher
+    // only while its Start up card offers it (else empty, and the rows are left out)
+    const char *PowerFile() {
+        const char *file = std::getenv("RECOMP_POWER_FILE");
+        return file && *file ? file : nullptr;
+    }
+
+    bool AskPower(bool restart) {
+        const char *file = PowerFile();
+        if (!file) {
+            return false;
+        }
+        std::ofstream out(std::filesystem::u8path(file), std::ios::trunc);
+        out << (restart ? "restart" : "shutdown") << "\n";
+        return static_cast<bool>(out.flush());
+    }
+} // namespace
 
 bool Menu::Favourites(size_t feature) const {
     return m_config.features[feature].favourites && !m_config.features[feature].choices.empty() && m_config.favourite &&
@@ -119,6 +142,39 @@ void Menu::Enter(const std::string &page) {
 
 // A page's rows: its own Speed and Mute rows, its commands, the pages under it and its features (tabbed: the pages under
 // it last, but for those that are a tab's own)
+bool Menu::FeatureUnderPage(size_t feature, const std::string &page) const {
+    if (feature >= m_config.features.size()) {
+        return false;
+    }
+    std::string cat = m_config.features[feature].category;
+    for (int depth = 0; depth < 8 && !cat.empty(); depth++) {
+        if (cat == page) {
+            return true;
+        }
+        cat = Parent(cat);
+    }
+    return false;
+}
+
+bool Menu::PageHasFeatures(const std::string &page) const {
+    for (size_t i = 0; i < m_config.features.size(); i++) {
+        if (FeatureUnderPage(i, page)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int Menu::PageChanges(const std::string &page) const {
+    int changes = 0;
+    for (size_t i = 0; i < m_config.features.size(); i++) {
+        if (FeatureUnderPage(i, page) && Changed(i)) {
+            changes++;
+        }
+    }
+    return changes;
+}
+
 void Menu::PageRows(const std::string &name, bool tabbed) {
     for (const MenuPage &page : m_config.pages) {
         for (const MenuRow::Kind kind : page.name == name ? page.rows : std::vector<MenuRow::Kind>()) {
@@ -126,6 +182,8 @@ void Menu::PageRows(const std::string &name, bool tabbed) {
                 m_rows.push_back({kRowSpeed, 0, ""});
             } else if (kind == MenuRow::Mute && m_config.muted && m_config.setMuted) {
                 m_rows.push_back({kRowMute, 0, ""});
+            } else if (kind == MenuRow::ResetPage && m_config.setValue && PageHasFeatures(name)) {
+                m_rows.push_back({kRowResetPage, 0, name});
             }
         }
     }
@@ -216,6 +274,21 @@ void Menu::Fill() {
                 case MenuRow::Resume: add({kRowResume, index, ""}); break;
                 case MenuRow::Reset: add({kRowReset, index, ""}); break;
                 case MenuRow::ResetOptions: add({kRowResetOptions, index, ""}); break;
+            case MenuRow::ResetPage:
+                if (m_config.setValue && PageHasFeatures(row.title)) {
+                    add({kRowResetPage, index, row.title});
+                }
+                break;
+                case MenuRow::Restart:
+                    if (PowerFile()) {
+                        add({kRowRestart, index, ""});
+                    }
+                    break;
+                case MenuRow::Shutdown:
+                    if (PowerFile()) {
+                        add({kRowShutdown, index, ""});
+                    }
+                    break;
                 case MenuRow::Mute:
                     if (m_config.muted && m_config.setMuted) {
                         add({kRowMute, index, ""});
@@ -302,6 +375,7 @@ void Menu::Open() {
     m_listen = -1;
     m_slotEdit = false;
     m_confirm = false; // (asked again each time: never left open across a close)
+    m_powerArmed = -1;
     Fill(); // (on the page, and the row, it was closed on)
     m_open = true;
 }
@@ -314,6 +388,8 @@ Menu::Chosen Menu::Buttons(unsigned pressed) {
         return {};
     }
     m_note.clear();
+    m_powerWas = m_powerArmed; // (any other press puts Restart and Shut down down again)
+    m_powerArmed = -1;
     if (m_confirm && (pressed & (kMenuBack | kMenuLeft))) {
         EndConfirm(); // (Back and Left: No)
         return {};
@@ -428,6 +504,20 @@ Menu::Chosen Menu::RowButtons(unsigned pressed) {
     case kRowAction: return {Chosen::Action, m_first[row.index].id};
     case kRowQuit: return {Chosen::Quit, 0};
     case kRowReset: return {Chosen::Reset, 0};
+    case kRowRestart:
+    case kRowShutdown:
+        // (asked a second time, as Quit is: the game is closed, then the computer)
+        if (m_powerWas == row.kind) {
+            if (AskPower(row.kind == kRowRestart)) {
+                return {Chosen::Quit, 0};
+            }
+            m_note = Tr("The launcher could not be told. Quit the game and use the launcher's Start up card.");
+            break;
+        }
+        m_powerArmed = row.kind;
+        m_note = row.kind == kRowRestart ? i18n::TrFormat("{} again to quit the game and restart the computer.", {Tr(m_config.confirmName)})
+                                         : i18n::TrFormat("{} again to quit the game and shut down the computer.", {Tr(m_config.confirmName)});
+        break;
     case kRowResetOptions:
         // (asked first: a booby trap otherwise, next to Reset game)
         m_confirm = true;
@@ -435,6 +525,21 @@ Menu::Chosen Menu::RowButtons(unsigned pressed) {
         m_confirmFrom = m_selected;
         m_selected = 0; // (No)
         Fill();
+        break;
+    case kRowResetPage:
+        if (m_config.setValue) {
+            for (size_t i = 0; i < m_config.features.size(); i++) {
+                if (FeatureUnderPage(i, row.page)) {
+                    m_config.setValue(i, FeatureDefault(i));
+                }
+            }
+        }
+        if (const MenuPage *p = PageOf(row.page)) {
+            if (std::find(p->rows.begin(), p->rows.end(), MenuRow::Speed) != p->rows.end()) {
+                SetSpeed(m_config.normalSpeed);
+            }
+        }
+        m_note = Tr("Reset to defaults.");
         break;
     case kRowNo: EndConfirm(); break;
     case kRowYes:
@@ -521,6 +626,16 @@ void Menu::Describe(const Row &row, std::string &title, std::string &value, int 
         rowDescription = Tr(m_first[row.index].description.empty() ? "Puts every option back as it first was, and the speed to full."
                                                                     : m_first[row.index].description.c_str());
         break;
+    case kRowResetPage: {
+        title = Tr("Reset all");
+        const int changes = PageChanges(row.page);
+        if (changes > 0) {
+            value = i18n::TrFormat("{} changed", {std::to_string(changes)});
+            valueColor = kValueOn;
+        }
+        rowDescription = Tr("Puts every option on this page back to its default.");
+        break;
+    }
     case kRowNo:
         title = Tr("No");
         rowDescription = Tr("Keeps every option as it is.");
@@ -533,6 +648,14 @@ void Menu::Describe(const Row &row, std::string &title, std::string &value, int 
     case kRowQuit:
         title = Tr("Quit game");
         rowDescription = Tr("Closes the game.");
+        break;
+    case kRowRestart:
+        title = Tr("Restart the computer");
+        rowDescription = Tr("Closes the game, then the launcher restarts the computer. Asks for a second press.");
+        break;
+    case kRowShutdown:
+        title = Tr("Shut down the computer");
+        rowDescription = Tr("Closes the game, then the launcher shuts the computer down. Asks for a second press.");
         break;
     case kRowCommand: {
         const MenuCommand &command = m_config.commands[row.index];
@@ -709,6 +832,8 @@ void Menu::Draw(uint32_t *pixels, int width, int height) const {
             canvas.Fill(x, y + (kDivider * d - d) / 2, inner, d, {255, 255, 255, 70});
             y += kDivider * d;
         }
+        // (the computer's Restart and Shut down: their words red)
+        const bool power = m_rows[i].kind == kRowRestart || m_rows[i].kind == kRowShutdown;
         if (selected) {
             canvas.Fill(px + pad / 2, y, panelWidth - pad, rowHeight, {255, 255, 255, 40});
         }
@@ -722,7 +847,7 @@ void Menu::Draw(uint32_t *pixels, int width, int height) const {
         const float ty = y + (rowHeight - (m_compact ? 8 : 7) * big) / 2;
         // (a title too long for the panel even at the smallest dot, the window very narrow: in the small letters)
         const float titleDot = TextWidth(title.c_str(), big) <= inner ? big : d;
-        canvas.Text(x, titleDot < big ? ty + 4 * d : ty, titleDot, 0, white, title.c_str());
+        canvas.Text(x, titleDot < big ? ty + 4 * d : ty, titleDot, 0, power ? Color{255, 140, 128, 255} : white, title.c_str());
         if (!value.empty()) {
             // (a value too long for the room beside the title: in the small letters, and cut short if even
             // those do not fit)
@@ -847,6 +972,8 @@ void Menu::FillTabbed() {
         case MenuRow::Pages:
             return std::any_of(m_config.commands.begin(), m_config.commands.end(), [](const MenuCommand &c) { return c.category.empty(); });
         case MenuRow::Resume: return false; // (the command row's)
+        case MenuRow::Restart:
+        case MenuRow::Shutdown: return PowerFile() != nullptr;
         default: return true;
         }
     };
@@ -909,6 +1036,13 @@ void Menu::FillTabbed() {
             case MenuRow::Quit: add({kRowQuit, index, ""}); break;
             case MenuRow::Reset: add({kRowReset, index, ""}); break;
             case MenuRow::ResetOptions: add({kRowResetOptions, index, ""}); break;
+            case MenuRow::ResetPage:
+                if (m_config.setValue && PageHasFeatures(row.title)) {
+                    add({kRowResetPage, index, row.title});
+                }
+                break;
+            case MenuRow::Restart: add({kRowRestart, index, ""}); break;
+            case MenuRow::Shutdown: add({kRowShutdown, index, ""}); break;
             case MenuRow::Page: add({kRowPage, index, row.title}); break;
             case MenuRow::Pages:
                 for (size_t i = 0; i < m_config.commands.size(); i++) {
@@ -1012,6 +1146,8 @@ Menu::Chosen Menu::ButtonsTabbed(unsigned pressed) {
         return {};
     }
     m_note.clear();
+    m_powerWas = m_powerArmed; // (any other press puts Restart and Shut down down again)
+    m_powerArmed = -1;
     const int armed = m_armed;
     m_armed = -1;
     // (the command row's Slot taken up, its Confirm: Left and Right go through the slots, any other button puts it down)
@@ -1245,181 +1381,7 @@ Menu::Chosen Menu::MouseTabbed(MenuMouse what, float x, float y) {
     }
 }
 
-namespace {
-    using text::Canvas;
-    using text::Color;
-
-    uint32_t Packed(Color c) {
-        return static_cast<uint32_t>(c.a) << 24 | static_cast<uint32_t>(c.b) << 16 | static_cast<uint32_t>(c.g) << 8 | c.r;
-    }
-
-    // A rectangle with its corners rounded by r
-    void FillRound(const Canvas &canvas, float x, float y, float w, float h, float r, Color c) {
-        r = std::min({r, w / 2, h / 2});
-        if (r < 1) {
-            canvas.Fill(x, y, w, h, c);
-            return;
-        }
-        const int rows = static_cast<int>(std::ceil(r));
-        for (int i = 0; i < rows; i++) {
-            const float dy = r - (i + 0.5f);
-            const float inset = r - std::sqrt(std::max(r * r - dy * dy, 0.0f));
-            canvas.Fill(std::round(x + inset), y + i, std::round(w - 2 * inset), 1, c);
-            canvas.Fill(std::round(x + inset), y + h - i - 1, std::round(w - 2 * inset), 1, c);
-        }
-        canvas.Fill(x, y + rows, w, h - 2 * rows, c);
-    }
-
-    // A frame of thickness t inside the rectangle
-    void Ring(const Canvas &canvas, float x, float y, float w, float h, float t, Color c) {
-        canvas.Fill(x, y, w, t, c);
-        canvas.Fill(x, y + h - t, w, t, c);
-        canvas.Fill(x, y + t, t, h - 2 * t, c);
-        canvas.Fill(x + w - t, y + t, t, h - 2 * t, c);
-    }
-
-    // Text in the host's font or the dot font: sizes are the dot font's dots (a capital is 7 of them)
-    struct Type {
-        const Canvas &canvas;
-        const recomp::MenuFont *font;
-        float Width(const std::string &s, float dot) const {
-            return font ? font->Width(s.c_str(), 7 * dot) : text::TextWidth(s.c_str(), dot);
-        }
-        void Draw(float x, float y, float dot, Color c, const std::string &s) const {
-            if (font) {
-                font->Draw(canvas.pixels, canvas.width, canvas.height, x, y, 7 * dot, Packed(c), s.c_str());
-            } else {
-                canvas.Chars(std::round(x), std::round(y), dot, s.c_str(), s.size(), c);
-            }
-        }
-        // Lines of at most `width`, broken at spaces
-        std::vector<std::string> Wrap(const std::string &s, float dot, float width) const {
-            std::vector<std::string> lines;
-            std::string line;
-            size_t at = 0;
-            while (at < s.size()) {
-                size_t end = s.find(' ', at);
-                if (end == std::string::npos) {
-                    end = s.size();
-                }
-                const std::string word = s.substr(at, end - at);
-                const std::string longer = line.empty() ? word : line + " " + word;
-                if (!line.empty() && Width(longer, dot) > width) {
-                    lines.push_back(line);
-                    line = word;
-                } else {
-                    line = longer;
-                }
-                at = end + 1;
-            }
-            if (!line.empty()) {
-                lines.push_back(line);
-            }
-            return lines;
-        }
-        // Cut short with ".." to fit `width`
-        std::string Fit(std::string s, float dot, float width) const {
-            if (Width(s, dot) <= width) {
-                return s;
-            }
-            while (s.size() > 1 && Width(s + "..", dot) > width) {
-                s.pop_back();
-                while (s.size() > 1 && (static_cast<unsigned char>(s.back()) & 0xC0) == 0x80) {
-                    s.pop_back();
-                }
-            }
-            return s + "..";
-        }
-    };
-
-    // In capitals (the CRT look's): ASCII's letters and Latin-1's accented ones (UTF-8 C3 A0-BE, but for the sign of
-    // division, F7)
-    std::string Capitals(std::string s) {
-        for (size_t i = 0; i < s.size(); i++) {
-            const unsigned char c = static_cast<unsigned char>(s[i]);
-            if (c >= 'a' && c <= 'z') {
-                s[i] = static_cast<char>(c - 'a' + 'A');
-            } else if (c == 0xC3 && i + 1 < s.size()) {
-                const unsigned char next = static_cast<unsigned char>(s[i + 1]);
-                if (next >= 0xA0 && next <= 0xBE && next != 0xB7) {
-                    s[i + 1] = static_cast<char>(next - 0x20);
-                }
-                i++;
-            }
-        }
-        return s;
-    }
-
-    // A look: its sizes and colours. Everything else is the same in both.
-    struct Look {
-        bool crt;
-        float u;          // a unit: a pixel of the window look at 720 lines, a board pixel of the CRT look
-        float dot, small; // the dot font's dot for the rows and for the small text
-        float rowHeight, headingHeight, barHeight, tabsHeight, footHeight;
-        Color shade, panel, strip, line, textColor, dim, accent, onAccent, value, changed, danger, dangerFill, focusFill, pane;
-    };
-
-    Look WindowLook(int width, int height) {
-        // (as the height allows, and no larger than a narrow width allows: a stood-up picture's narrow one)
-        const float u = std::max(std::min(height / 720.0f, width / 800.0f), 0.5f);
-        Look look{};
-        look.crt = false;
-        look.u = u;
-        look.dot = std::max(1.0f, std::round(2 * u));
-        look.small = look.dot;
-        look.rowHeight = 38 * u;
-        look.headingHeight = 30 * u;
-        look.barHeight = 60 * u;
-        look.tabsHeight = 48 * u;
-        look.footHeight = 40 * u;
-        look.shade = {7, 9, 12, 170};
-        look.panel = {13, 16, 22, 246};
-        look.strip = {15, 19, 26, 255};
-        look.line = {37, 44, 56, 255};
-        look.textColor = {232, 236, 242, 255};
-        look.dim = {141, 151, 168, 255};
-        look.accent = {124, 196, 255, 255};
-        look.onAccent = {8, 17, 28, 255};
-        look.value = {159, 211, 255, 255};
-        look.changed = {124, 196, 255, 255};
-        look.danger = {240, 176, 168, 255};
-        look.dangerFill = {92, 38, 36, 255};
-        look.focusFill = {26, 36, 49, 255};
-        look.pane = {15, 19, 26, 255};
-        return look;
-    }
-
-    Look CrtLook(int width, int height) {
-        // (whole board pixels: a 224 or 240 line screen has 1, a picture made twice the board's 2; a stood-up
-        // picture's narrow width counts too)
-        const float u = std::max(1.0f, std::floor(std::min(height / 224.0f, width / 288.0f)));
-        Look look{};
-        look.crt = true;
-        look.u = u;
-        look.dot = u;
-        look.small = u;
-        look.rowHeight = 11 * u;
-        look.headingHeight = 9 * u;
-        look.barHeight = 14 * u;
-        look.tabsHeight = 16 * u;
-        look.footHeight = 13 * u;
-        look.shade = {0, 0, 0, 110};
-        look.panel = {16, 24, 74, 255}; // (navy: a white field blooms on a CRT)
-        look.strip = {27, 38, 104, 255};
-        look.line = {44, 58, 150, 255};
-        look.textColor = {244, 244, 244, 255};
-        look.dim = {143, 155, 214, 255};
-        look.accent = {255, 210, 63, 255};
-        look.onAccent = {16, 24, 74, 255};
-        look.value = {127, 227, 255, 255};
-        look.changed = {255, 210, 63, 255};
-        look.danger = {255, 154, 138, 255};
-        look.dangerFill = {150, 40, 32, 255};
-        look.focusFill = {255, 210, 63, 255};
-        look.pane = {16, 24, 74, 255};
-        return look;
-    }
-} // namespace
+using namespace menu_look;
 
 void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
     m_hits.clear();
@@ -1734,6 +1696,16 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         Describe(*chosen, title, value, valueKind, description);
     }
     const std::string note = Tr(m_note);
+    // Track how long the current row/value has stayed focused so ellipsed text and long descriptions pause before
+    // scrolling and reset cleanly whenever the selection or value changes
+    const std::string scrollKey = std::to_string(m_zone) + "|" + std::to_string(m_tab) + "|" + m_page + "|" + std::to_string(m_selected) + "|" +
+                                  title + "|" + value + "|" + (note.empty() ? description : note);
+    const auto scrollNow = std::chrono::steady_clock::now();
+    if (scrollKey != m_scrollKey) {
+        m_scrollKey = scrollKey;
+        m_scrollFrom = scrollNow;
+    }
+    const double scrollElapsed = std::chrono::duration<double>(scrollNow - m_scrollFrom).count();
     // (under the rows, the description's lines: three in the window look, two or three in the CRT look)
     const int belowLines = side ? 0 : crt ? (ph / u > 200 ? 3 : 2) : 3;
     const float belowHeight = belowLines ? belowLines * text::kLineHeight * look.small + (crt ? 6 * u : 16 * u) : 0;
@@ -1804,7 +1776,9 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         const bool changed = isFeature && Changed(row.index);
         const bool toggle = (isFeature && m_config.features[row.index].choices.empty()) || row.kind == kRowMute;
         const bool choice = (isFeature && !toggle) || row.kind == kRowSpeed || row.kind == kRowSlot || row.kind == kRowFavourites;
-        const bool danger = row.kind == kRowResetOptions || row.kind == kRowQuit || row.kind == kRowYes;
+        // (the computer's Restart and Shut down too: their words red, as Reset all options' are)
+        const bool danger = row.kind == kRowResetOptions || row.kind == kRowQuit || row.kind == kRowYes || row.kind == kRowRestart ||
+                            row.kind == kRowShutdown;
         Color ink = danger ? look.danger : look.textColor;
         if (focused && crt) {
             canvas.Fill(listX, y, listWidth, h, look.focusFill);
@@ -1845,25 +1819,28 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                 valueLeft = tX;
             }
             m_hits.push_back({kHitNext, i, valueLeft - 6 * u, y, right - valueLeft + 12 * u, h});
-        } else if (choice || row.kind == kRowPage) {
-            std::string said = rowValue;
+        } else if (choice || row.kind == kRowPage || row.kind == kRowResetPage) {
+            std::string fullSaid = rowValue;
             if (row.kind == kRowPage) {
                 // (a page's count: its features changed from their defaults)
-                int changes = 0;
-                for (size_t f = 0; f < m_config.features.size(); f++) {
-                    const std::string &category = m_config.features[f].category;
-                    changes += (category == row.page || Parent(category) == row.page) && Changed(f);
-                }
-                said = changes ? i18n::TrFormat("{} changed", {std::to_string(changes)}) : "";
+                const int changes = PageChanges(row.page);
+                fullSaid = changes ? i18n::TrFormat("{} changed", {std::to_string(changes)}) : "";
             }
-            said = words(said);
+            fullSaid = words(fullSaid);
             const float arrowWidth = type.Width(">", look.dot);
             const float boxWidth = crt ? 0 : 150 * u;
             const float room = std::max(listWidth * 0.55f, 40 * u);
-            said = type.Fit(said, look.dot, room - 2 * arrowWidth - (crt ? 8 * u : 24 * u));
+            const float maxValW = room - 2 * arrowWidth - (crt ? 8 * u : 24 * u);
+            const std::string said = type.Fit(fullSaid, look.dot, maxValW);
             const float vw = type.Width(said, look.dot);
             Color valueInk = focused && crt ? look.onAccent : (changed || kind == kValueOn) ? look.value : look.textColor;
-            if (row.kind == kRowPage) {
+            if (row.kind == kRowResetPage) {
+                if (!fullSaid.empty()) {
+                    const float rw = type.Width(said, look.small);
+                    type.Draw(right - rw, ty, look.small, focused && crt ? look.onAccent : look.value, said);
+                    valueLeft = right - rw - 8 * u;
+                }
+            } else if (row.kind == kRowPage) {
                 type.Draw(right - arrowWidth, ty, look.dot, focused && crt ? look.onAccent : look.dim, ">");
                 type.Draw(right - arrowWidth - (crt ? 6 : 12) * u - vw, ty, look.small, focused && crt ? look.onAccent : look.dim, said);
                 valueLeft = right - arrowWidth - 12 * u - vw;
@@ -1878,11 +1855,16 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                     }
                 }
                 const bool arrows = (!crt || focused) && !fixed;
-                const float inner = std::max(vw, boxWidth);
+                const bool overflows = type.Width(fullSaid, look.dot) > maxValW;
+                const float inner = overflows ? std::max(maxValW, boxWidth) : std::max(vw, boxWidth);
                 // (the CRT look's arrows only on the row chosen: the others' values at the edge, as a switch's are)
                 const float nextX = right - arrowWidth, valueX = arrows ? nextX - (crt ? 4 * u : 10 * u) - inner : right - inner;
                 const float prevX = valueX - (crt ? 4 * u : 10 * u) - arrowWidth;
-                type.Draw(valueX + (inner - vw) / 2, ty, look.dot, valueInk, said);
+                if (focused && overflows) {
+                    type.DrawMarquee(valueX, ty, inner, look.dot, valueInk, fullSaid, scrollElapsed);
+                } else {
+                    type.Draw(valueX + (inner - vw) / 2, ty, look.dot, valueInk, said);
+                }
                 if (arrows) {
                     const Color arrowInk = focused ? (crt ? look.onAccent : look.accent) : look.dim;
                     type.Draw(prevX, ty, look.dot, arrowInk, "<");
@@ -1912,7 +1894,12 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                 valueLeft = kx;
             }
         }
-        type.Draw(tx, ty, look.dot, ink, type.Fit(rowTitle, look.dot, valueLeft - tx - 8 * u));
+        const float titleRoom = valueLeft - tx - 8 * u;
+        if (focused && type.Width(rowTitle, look.dot) > titleRoom) {
+            type.DrawMarquee(tx, ty, titleRoom, look.dot, ink, rowTitle, scrollElapsed);
+        } else {
+            type.Draw(tx, ty, look.dot, ink, type.Fit(rowTitle, look.dot, titleRoom));
+        }
         y += h;
     }
     // (rows above or below those shown: a bar at the side, as long as the part shown)
@@ -1940,13 +1927,6 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
             }
             yy += 8 * u;
         }
-        for (const std::string &line : type.Wrap(said, look.small, inner)) {
-            if (yy + text::kLineHeight * look.small > bottom - 12 * u) {
-                break;
-            }
-            type.Draw(ix, yy, look.small, saidInk, line);
-            yy += text::kLineHeight * look.small + 2 * u;
-        }
         // (a choice's names, the one chosen marked, the default said; those about the chosen one where they are many)
         std::vector<std::string> names;
         int now = 0, byDefault = -1;
@@ -1960,16 +1940,42 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
             now = m_speed;
             byDefault = m_config.normalSpeed;
         }
-        if (!names.empty()) {
-            yy += 14 * u;
-            const float lineHeight = 32 * u;
-            const int fit = std::max(1, static_cast<int>((bottom - 16 * u - yy) / lineHeight));
-            std::vector<int> offered;
-            for (int c = 0; c < static_cast<int>(names.size()); c++) {
-                if (c == 0 || c == now || chosen->kind != kRowFeature || !m_config.offered || m_config.offered(chosen->index, c)) {
-                    offered.push_back(c);
-                }
+        std::vector<int> offered;
+        for (int c = 0; c < static_cast<int>(names.size()); c++) {
+            if (c == 0 || c == now || chosen->kind != kRowFeature || !m_config.offered || m_config.offered(chosen->index, c)) {
+                offered.push_back(c);
             }
+        }
+        // Reserve room at the bottom of the pane for the choices (so a long description scrolls cleanly above them
+        // instead of pushing the choices over the footer)
+        const float lineHeight = 32 * u;
+        const float descStep = text::kLineHeight * look.small + 2 * u;
+        const std::vector<std::string> descLines = type.Wrap(said, look.small, inner);
+        const float descFullH = descLines.empty() ? 0.0f : static_cast<float>(descLines.size() - 1) * descStep + text::kLineHeight * look.small;
+        const float paneAvail = std::max(0.0f, bottom - 12 * u - yy);
+        float descBoxH = paneAvail;
+        if (!offered.empty()) {
+            const int wantChoices = std::min<int>(static_cast<int>(offered.size()), 4);
+            const float minChoicesH = std::min(static_cast<float>(wantChoices) * lineHeight, paneAvail * 0.45f);
+            const float maxDescH = std::max(0.0f, paneAvail - minChoicesH - 14 * u);
+            descBoxH = std::min(descFullH, maxDescH);
+        }
+        if (type.DrawScrolledLines(ix, yy, inner, descBoxH, look.small, descStep, saidInk, descLines, scrollElapsed)) {
+            // (subtle scroll track along the right edge of the description when it overflows)
+            const float barX = sx + paneWidth - 10 * u, barW = 3 * u;
+            canvas.Fill(barX, yy, barW, descBoxH, {255, 255, 255, 20});
+            const float thumbH = std::max(12 * u, descBoxH * (descBoxH / std::max(descFullH, 1.0f)));
+            const float speed = std::max(14.0f, 10.0f * look.small);
+            const float overflow = descFullH - descBoxH;
+            const double travel = overflow / speed, cycle = 2.0 + travel + 1.5;
+            const double t = scrollElapsed > 0 ? std::fmod(scrollElapsed, cycle) : 0.0;
+            const float frac = t <= 2.0 ? 0.0f : t < 2.0 + travel ? static_cast<float>((t - 2.0) / travel) : 1.0f;
+            canvas.Fill(barX, yy + frac * (descBoxH - thumbH), barW, thumbH, look.dim);
+        }
+        yy += descBoxH;
+        if (!offered.empty()) {
+            yy += 14 * u;
+            const int fit = std::max(1, static_cast<int>((bottom - 12 * u - yy) / lineHeight));
             const int at = static_cast<int>(std::find(offered.begin(), offered.end(), now) - offered.begin());
             const int count2 = static_cast<int>(offered.size());
             const int first = std::clamp(at - fit / 2, 0, std::max(count2 - fit, 0));
@@ -1983,7 +1989,12 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                 const float my = middle(yy, lineHeight - 4 * u, look.small);
                 const std::string tag = c == byDefault ? std::string(Tr("default")) : "";
                 const float tagWidth = tag.empty() ? 0 : type.Width(tag, look.small) + 8 * u;
-                type.Draw(ix, my, look.small, is ? Color{255, 255, 255, 255} : Color{184, 194, 210, 255}, type.Fit(name, look.small, inner - tagWidth));
+                const Color choiceInk = is ? Color{255, 255, 255, 255} : Color{184, 194, 210, 255};
+                if (is && type.Width(name, look.small) > inner - tagWidth) {
+                    type.DrawMarquee(ix, my, inner - tagWidth, look.small, choiceInk, name, scrollElapsed);
+                } else {
+                    type.Draw(ix, my, look.small, choiceInk, type.Fit(name, look.small, inner - tagWidth));
+                }
                 if (!tag.empty()) {
                     type.Draw(ix + inner - tagWidth + 8 * u, my, look.small, look.dim, tag);
                 }

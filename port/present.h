@@ -110,9 +110,9 @@ public:
     // `height` pixels, red in the low byte, each colour already multiplied by its alpha; stretched to the window.
     // None (nullptr) draws nothing over it.
     void SetOverlay(const uint32_t *pixels, int width, int height);
-    // What is drawn under the picture, over the whole window (Side art: side_art.h), as the overlay is over it but
-    // opaque: `width` x `height` pixels, red in the low byte, stretched to the window. Through a shader preset too.
-    // None (nullptr): black there
+    // What is drawn under the picture, over the whole window (the bezels, bezel.h, and Side art, side_art.h), as the
+    // overlay is over it but opaque: `width` x `height` pixels, red in the low byte, stretched to the window. Through a
+    // shader preset too. None (nullptr): black there
     void SetBackdrop(const uint32_t *pixels, int width, int height);
     // Side art's Blurred game (backdrop.h): in place of the backdrop's pixels, the game's own picture, much smaller,
     // blurred, dimmed and stretched to cover the window, under the picture and what is over it, each frame, in every way
@@ -125,7 +125,8 @@ public:
     // as Show would draw it, and read back. False (with the reason) where there is no GPU device.
     static bool Render(const uint32_t *pixels, int width, int height, int outWidth, int outHeight, const SDL_FRect &where,
                        Scaling scaling, std::vector<uint32_t> &out, std::string &error, const Zoomed *zoomed = nullptr,
-                       int blur = -1); // (`blur`: over the blurred backdrop, this strong: SetBlurredBackdrop; -1: none)
+                       int blur = -1, // (`blur`: over the blurred backdrop, this strong: SetBlurredBackdrop; -1: none)
+                       const uint32_t *backdrop = nullptr, int backdropWidth = 0, int backdropHeight = 0); // (SetBackdrop's)
 
 private:
     // (the blurred backdrop, GPU: textures a quarter, an eighth and two the size it is blurred at (BackdropDivisor) of the

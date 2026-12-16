@@ -23,7 +23,7 @@ namespace {
     constexpr uint16_t kLastStageShown = 0x12;           // (what the last stage shows, whoever the opponent is)
     constexpr uint16_t kLastStageNumber = 8;
     constexpr uint32_t kOrderChosen = kVars + 0x122;     // byte: which of the orders this game has, times kOrderSize
-    constexpr uint32_t kOpponentOrders = 0x00BC78, kOrderSize = 16;
+    constexpr uint32_t kOpponentOrders = At(0x00BC78), kOrderSize = 16;
     constexpr uint32_t kOrder = kVars - 0x735A;          // the game's order, copied here: a character a stage
     constexpr uint32_t kChallengerIn = kVars + 0x139;    // byte: the hidden challenger has come in
     constexpr uint32_t kLastOpponentIn = kVars + 0x138;  // byte: the last opponent has come in
@@ -47,8 +47,8 @@ namespace {
     constexpr uint32_t kLostAtStage = 0xF8, kLostWith = 0xF7, kLostAfter = 0xF9, kLostChain = 0xFA, kLostBroken = 0xFB; // bytes
 
     // --- the game's routines used here that are not written again ---
-    constexpr uint32_t kNextRoundPicture = 0x02D7CC, kMeetLastOpponent = 0x00BDAC, kMeetChallenger = 0x00BD38; // (the two: round.cpp)
-    constexpr uint32_t kMatchSetUpWork[] = {0x02CF2E, 0x005AD2, 0x015676};
+    constexpr uint32_t kNextRoundPicture = At(0x02D7CC), kMeetLastOpponent = At(0x00BDAC), kMeetChallenger = At(0x00BD38); // (the two: round.cpp)
+    constexpr uint32_t kMatchSetUpWork[] = {At(0x02CF2E), At(0x005AD2), At(0x015676)};
 
     // 00BAB2. The game's order of opponents is copied out, with the challenger and the last opponent put in
     // their places once they have come in. A0: the player whose ladder it is.
@@ -252,11 +252,11 @@ namespace {
     constexpr uint32_t kWinner = kVars + 0x13A, kLoser = kVars + 0x13C; // words: the low halves of the two records' addresses
     constexpr uint32_t kWinQuote = kVars + 0x136;        // word: which of the winner's words are shown
     constexpr uint32_t kQuoteTurn = kVars + 0x153;       // byte: counts the matches, for the choice of words
-    constexpr uint32_t kQuoteChoices = 0x00BCF8;         // 64 bytes: a number 0 to 7, or kQuoteForOpponent
-    constexpr uint32_t kQuotesFirst = 0x00BC44;          // words: a character's first quote (19 each)
+    constexpr uint32_t kQuoteChoices = At(0x00BCF8);         // 64 bytes: a number 0 to 7, or kQuoteForOpponent
+    constexpr uint32_t kQuotesFirst = At(0x00BC44);          // words: a character's first quote (19 each)
     constexpr uint8_t kQuoteForOpponent = 8;             // the words kept for the character that was beaten
     constexpr uint32_t kShortQuotes = kVars + 0x92;      // word: not zero where the words are one of four, by chance
-    constexpr uint32_t kRandom = 0x02DB02;
+    constexpr uint32_t kRandom = At(0x02DB02);
 
     // 00BC02. The winner's words: each character has nineteen, eight for anyone and one for each opponent,
     // taken in a fixed round of 64 choices. (In this set kShortQuotes is always set, as far as the checks' runs
@@ -285,7 +285,7 @@ namespace {
     }
 
     // 00B576. The last stage has been won (A0: the winner): the game goes on to its ending.
-    constexpr uint32_t kNoteLost = 0x00B352; // (the part of KeepScores that notes where a game ended, A2 the record)
+    constexpr uint32_t kNoteLost = At(0x00B352); // (the part of KeepScores that notes where a game ended, A2 the record)
     constexpr uint16_t kGameEnding = 0x0A;
     void LadderWon(M68K &c) {
         const uint32_t winner = c.a[0] & 0xFFFFFF;
@@ -317,7 +317,7 @@ namespace {
     // beat the computer goes on to the next opponent (or to the ending); a person who beat a person plays
     // on against the computer in the loser's place; and when the computer has won, or the operator's
     // setting ends the game there, the loser's game is over.
-    constexpr uint32_t kMatchOverWork = 0x02D8C8, kGiveLadder = 0x01F2C2, kLadderWonRoutine = 0x00B576;
+    constexpr uint32_t kMatchOverWork = At(0x02D8C8), kGiveLadder = At(0x01F2C2), kLadderWonRoutine = At(0x00B576);
     constexpr uint32_t kLastStageWon = kVars + 0x14C;    // byte
     constexpr uint32_t kRoundHeld = kVars + 0x10F;       // byte (round.cpp)
     constexpr uint32_t kGameEndsHere = kVars + 0xB8;     // byte
@@ -379,16 +379,16 @@ void RegisterMatch() {
     // (the last number is the time a call is charged)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeD7 | kFreeA0 | kFreeA1 |
                                   kFreeA2 | kFreeA3 | kFreeA4 | kFreeA6 | kFreeFlags;
-    AddRewrite(0x00BAB2, "SetOpponentOrder", SetOpponentOrder, kFreeFlags, 210);
-    AddRewrite(0x00BA44, "SetOpponent", SetOpponent, kFreeFlags, 620);
-    AddRewrite(0x00BB16, "NextOpponent", NextOpponent, kFreeFlags, 800);
-    AddRewrite(0x00A378, "ClearForMatch", ClearForMatchRoutine, kFreeFlags, 127);
-    AddRewrite(0x00A262, "MatchSetUp", MatchSetUp, kScratch, 1060);
-    AddRewrite(0x00BC02, "ChooseWinQuote", ChooseWinQuote, kFreeFlags, 104);
-    AddRewrite(0x00B576, "LadderWon", LadderWon, kScratch, 382);
-    AddRewrite(0x00AAF6, "MatchOver", MatchOver, kScratch, 1800);
-    AddRewrite(0x00B2FC, "KeepGameBests", KeepGameBests, kFreeFlags, 170);
-    AddRewrite(0x00B32A, "KeepScores", KeepScores, kFreeFlags, 180);
+    AddRewrite(At(0x00BAB2), "SetOpponentOrder", SetOpponentOrder, kFreeFlags, 210);
+    AddRewrite(At(0x00BA44), "SetOpponent", SetOpponent, kFreeFlags, 620);
+    AddRewrite(At(0x00BB16), "NextOpponent", NextOpponent, kFreeFlags, 800);
+    AddRewrite(At(0x00A378), "ClearForMatch", ClearForMatchRoutine, kFreeFlags, 127);
+    AddRewrite(At(0x00A262), "MatchSetUp", MatchSetUp, kScratch, 1060);
+    AddRewrite(At(0x00BC02), "ChooseWinQuote", ChooseWinQuote, kFreeFlags, 104);
+    AddRewrite(At(0x00B576), "LadderWon", LadderWon, kScratch, 382);
+    AddRewrite(At(0x00AAF6), "MatchOver", MatchOver, kScratch, 1800);
+    AddRewrite(At(0x00B2FC), "KeepGameBests", KeepGameBests, kFreeFlags, 170);
+    AddRewrite(At(0x00B32A), "KeepScores", KeepScores, kFreeFlags, 180);
 }
 
 } // namespace cps2recomp

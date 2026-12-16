@@ -105,13 +105,14 @@ namespace {
     // 3, tiles family.h names, which nothing else on a stage uses.)
     bool CurtainDrawn(const Machine &machine) {
         const uint8_t *list = machine.ObjectsToCome();
+        const uint8_t *second = machine.SecondHalfToCome(); // (a CPS+'s: not the curtain's, whose tiles are the game's own)
         for (int n = 0; n < 0x400; n++, list += 8) {
             const unsigned y = (list[2] << 8) | list[3], attributes = (list[6] << 8) | list[7];
             if (y >= 0x8000 || attributes >= 0xFF00) {
                 break; // (the list's end)
             }
             const unsigned tile = ((list[4] << 8) | list[5]) + ((y & 0x6000) << 3);
-            if ((attributes & 0x1F) == 3 && tile >= family::kCurtainTiles[0] && tile < family::kCurtainTiles[1]) {
+            if (!(second && second[n]) && (attributes & 0x1F) == 3 && tile >= family::kCurtainTiles[0] && tile < family::kCurtainTiles[1]) {
                 return true;
             }
         }

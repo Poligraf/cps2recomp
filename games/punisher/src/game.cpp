@@ -74,8 +74,10 @@ namespace {
             SetRam8(kFreePlay, 1);
             return;
         }
-        // (off: the game's own, from the coin mode, as its coin set-up has it)
-        const uint8_t own = Ram8(kCoinMode) >= kCoinModeFreePlay ? 1 : 0;
+        // (off: the game's own, from the coin mode as its coin set-up has it; where the menu's Free play is the board's coin
+        // mode (game.cfg's board_free_play) it is the menu's alone: the coin mode in memory may still say free play from
+        // before the menu's choice, until the board is reset)
+        const uint8_t own = !BoardKeepsFreePlay() && Ram8(kCoinMode) >= kCoinModeFreePlay ? 1 : 0;
         if ((Ram8(kFreePlay) != 0) != (own != 0)) {
             SetRam8(kFreePlay, own);
         }
@@ -136,8 +138,7 @@ void RegisterGame() {
     RegisterModes();
     game.features.push_back({"free_play", "Game", "Free play", "Start works without a coin (the board's own free play).", kFeatureEnhanced});
     game.features.push_back({"skip_intro", "Game", "Straight to the title",
-                             "When the game starts, and when it is reset, goes straight to the title: the board's start, its version, "
-                             "its warning and the story are run unseen.",
+                             "Goes straight to the title when the game starts or resets.",
                              0});
     game.features.push_back({"start_stage", "Game", "Start at stage", "A new game starts at the beginning of the stage chosen.", 0,
                              {"Stage 1: Back to the War", "Stage 2: Raid on Pantaberde", "Stage 3: Waterfront Warfare",

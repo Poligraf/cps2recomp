@@ -41,6 +41,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: tools/audit.sh
       - run: tools/sync-common.sh --check
+      - run: tools/versions.py --check # (docs/VERSIONS.md lists the sets the games' files do)
+      - run: tools/romdat.py --check # (and dat/cps2recomp.dat, for ROM managers)
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -49,9 +51,11 @@ jobs:
       - name: Cross Fever reset and save-state regression (no game data)
         run: make check-crossfever-reset
       - name: First-to scoring and confirmation regressions (no game data)
-        run: make check-first-to check-movie check-auto-ahead
+        run: make check-first-to check-rom-sets check-movie check-auto-ahead check-early-frame check-m68k
       - name: A CPS-1's bus timing against a real board's numbers (no game data)
         run: make check-cps1-bus
+      - name: A CPS-2's bus timing against a real board's numbers (no game data)
+        run: make check-cps2-bus
 
   # Whether anything but words changed (the README, docs/, a changelog): the builds are skipped when not
   changes:
@@ -240,7 +244,8 @@ jobs:
       - name: Start the programs on Windows with no display
         shell: bash
         run: |
-          unzip -q CPS2Recomp-windows-x64.zip -d "$RUNNER_TEMP"
+          # (7z: the windows-2025 images from 20261207 have no unzip)
+          7z x -y -bso0 -bsp0 CPS2Recomp-windows-x64.zip -o"$RUNNER_TEMP"
           for game in $(cd games && ls); do
             "$RUNNER_TEMP/CPS2Recomp/$game.exe" --list-features | grep -q free_play
           done

@@ -196,7 +196,7 @@ namespace {
     // there, and the gem's four corners are marked in the second field (kBottomLeft ...). Both are worked
     // out again from the gems' numbers after every pass that makes or joins big gems.
     constexpr uint32_t kSecondField = 0x168;   // long: the second field's address, as kFieldBottom is the first's
-    constexpr uint32_t kCornerMarks = 0x00FFD8; // table of words: the mark, by which neighbours are the same gem
+    constexpr uint32_t kCornerMarks = At(0x00FFD8); // table of words: the mark, by which neighbours are the same gem
     // (the time the game's code takes to go through the field, and over each gem and each cell of a big gem, about)
     constexpr uint32_t kFieldTime = 8700, kCellTime = 50, kBigCellTime = 1100;
     struct Beside {
@@ -486,14 +486,14 @@ void RegisterBig() {
     // (the last number is the time a call is charged: the average the check measured for the game's own code)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeA0 | kFreeA1 | kFreeA2 |
                                   kFreeA3 | kFreeA4 | kFreeFlags;
-    AddRewrite(0x00D9AE, "MakePictureCodes", MakePictureCodes, kScratch, 0);
-    AddRewrite(0x00DAFA, "ShapeCode", ShapeCodeRoutine, kFreeD1 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeFlags, 390);
-    AddRewrite(0x00F060, "JoinUpwards", JoinUpwards, kScratch, 4700);
-    AddRewrite(0x00EEB0, "JoinUpwardsFromRight", JoinUpwardsFromRight, kScratch, 4700);
-    AddRewrite(0x00ECEC, "JoinSideways", JoinSideways, kScratch, 5800);
-    AddRewrite(0x00DCD6, "MakeBigGemsRightwards", MakeBigGemsRightwards, kScratch | kFreeD7, 9600);
-    AddRewrite(0x00E8BC, "MakeBigGemsLeftwards", MakeBigGemsLeftwards, kScratch | kFreeD7, 9600);
-    AddRewrite(0x00E0EE, "MakeBigGemsLeftwardsStrictly", MakeBigGemsLeftwardsStrictly, kScratch | kFreeD7, 9600);
+    AddRewrite(At(0x00D9AE), "MakePictureCodes", MakePictureCodes, kScratch, 0);
+    AddRewrite(At(0x00DAFA), "ShapeCode", ShapeCodeRoutine, kFreeD1 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeFlags, 390);
+    AddRewrite(At(0x00F060), "JoinUpwards", JoinUpwards, kScratch, 4700);
+    AddRewrite(At(0x00EEB0), "JoinUpwardsFromRight", JoinUpwardsFromRight, kScratch, 4700);
+    AddRewrite(At(0x00ECEC), "JoinSideways", JoinSideways, kScratch, 5800);
+    AddRewrite(At(0x00DCD6), "MakeBigGemsRightwards", MakeBigGemsRightwards, kScratch | kFreeD7, 9600);
+    AddRewrite(At(0x00E8BC), "MakeBigGemsLeftwards", MakeBigGemsLeftwards, kScratch | kFreeD7, 9600);
+    AddRewrite(At(0x00E0EE), "MakeBigGemsLeftwardsStrictly", MakeBigGemsLeftwardsStrictly, kScratch | kFreeD7, 9600);
 }
 
 } // namespace cps2recomp

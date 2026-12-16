@@ -62,7 +62,7 @@ bool AttackInRange(M68K &c, uint32_t player) {
     }
     // (02AC1A: the other's attack in this frame or the next of the move that has one; near enough by its reach and 0x58)
     uint32_t frame = Ram32(other + kFrame);
-    for (int n = 0; n < 64 && frame < 0x400000; n++) {
+    for (int n = 0; n < 64 && InProgram(frame); n++) {
         if (const uint8_t number = Mem8(c, frame + kFrameAttack)) {
             const uint32_t box = Ram32(other + kAttackBoxes) + static_cast<uint32_t>(static_cast<int8_t>(number)) * kAttackBoxSize;
             int across = static_cast<int16_t>(Mem16(c, box + kBoxX));
@@ -91,7 +91,7 @@ bool GuardStanding(M68K &c, uint32_t player) {
     player &= 0xFFFFFF;
     const uint32_t other = 0xFF0000u | Ram16(player + kOpponent);
     uint32_t frame = Ram32(other + kFrame);
-    for (int n = 0; n < 64 && frame < 0x400000; n++, frame += kFrameSize) {
+    for (int n = 0; n < 64 && InProgram(frame); n++, frame += kFrameSize) {
         if (const uint8_t number = Mem8(c, frame + kFrameAttack)) {
             const uint8_t bits = Mem8(c, Ram32(other + kAttackBoxes) + number * kAttackBoxSize + kAttackUnguardable);
             return !((bits & 1) && !(bits & 2));

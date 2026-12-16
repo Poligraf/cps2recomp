@@ -126,6 +126,13 @@ All in `src/hsf2.h` with the routine or the experiment each came from. A5 is FF8
   (0C3138: the attack's +0B through a row of four bytes for each pose, the rows at 0C31B4). An attack box here keeps
   those two at +0F and +0B (Super Turbo's +0B and +07).
 
+## The English Restoration (`patched/`)
+
+- `hsf2re` (rc3), of `hsf2j`: made from the Japanese set, whose code is this game's but for a few words.
+- No change is inside a rewritten routine or at an address the sources name.
+- Checked 2026-12-04: `--cpu native` and `--cpu blocks` the same over versus (12,000 frames) and the ladder (40,000);
+  `--video check` over versus; online's rollback.
+
 ## Checks
 
 Run on 2026-11-03, macOS (Apple silicon), each alone:

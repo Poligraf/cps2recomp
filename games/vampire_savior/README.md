@@ -15,7 +15,7 @@ recompilation, with a full training mode.
 > please [report what you find](#feedback-and-contributing).
 
 **No game files are included.** You need your own copy of the game: the arcade ROM set `vsavj`
-(Japan, 970519) with its key file, from a board you own. **Only that version works**: the sets of
+(Japan, 970519) with its key file, from a board you own. **Only that version works**, or its [English patch](#in-english): the sets of
 other regions and revisions (`vsav`, `vsavu`, `vsava`, `vsavh` and the rest) do not. This project
 cannot help you get one.
 
@@ -63,6 +63,8 @@ QSound chip, the sound CPU and its registers) is code written for this project, 
   stick's click alone still opens the menu, when it is let go.
 - **Rapid fire** (Game page): a button held down is pressed again and again, fifteen times a second, for the first
   button or for all of them; the first press is seen at once.
+- **One frame less** (experimental, Game page, Input latency): the picture the game holds back a frame shown at once,
+  16 ms less lag with the game exactly the same ([how it is measured](../../docs/LATENCY.md)).
 - **Pure** plays exactly as the board does. **Enhanced** (the default) adds free play and your own
   [character colours](#custom-colours). Every other feature is a switch of its own.
 - The board's operator settings (difficulty, attack power, timer speed, game speed and the rest) on
@@ -238,7 +240,8 @@ there are files), off in Pure.
 - The ROM set `vsavj` (*Vampire Savior: The Lord of Vampire*, Japan 970519): `vsavj.zip` (with
   `vsav.zip` beside it if your collection keeps the shared files there) or a folder with the set's
   files, including `vsavj.key`. The launcher checks every file by checksum and tells you which is
-  missing or different. Sets of other regions and revisions are refused: the port is made from this
+  missing or different. The USA's `vsavu` plays as [a version of its own](../vsavu/README.md), and with it the European,
+  Asian, Hispanic and Brazilian sets of the same date. Sets of other revisions are refused (but for the [English Restoration](#in-english)): the port is made from this
   one version's program, and its training features use addresses found in it.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11,
   64-bit.
@@ -258,6 +261,27 @@ game's own program (`vampire_savior`, beside the launcher) runs by itself too: `
 
 While playing, Esc or `F1` (on a gamepad, the left stick's click, or Start and Select together) opens the
 in-game menu. Only the menu's "Quit game" row (or closing the window) ends the game.
+
+### In English
+
+The [English Restoration](https://arcadepatches.com/vsav-restoration/) by Steve Gordon (strygo) is the Japanese game with
+all its win quotes, endings and dialogue in English. The patch is not included: get its kit there, make the set from your
+own `vsavj.zip` as its readme says, and show the launcher the `vsavru.zip` it makes (in `out/hbmame`), with `vsavj.zip`
+beside it. It is then in the launcher's Version list on Vampire Savior, with everything this port adds. Version rc2 is the
+one supported.
+
+![A win quote in the English Restoration](../../docs/screenshots/vampire_savior/english-quote.png)
+
+### Vampire Savior Arrange
+
+[Vampire Savior Arrange](https://arcadepatches.com/vsav-arrange/) by Steve Gordon (strygo) is the arranged Vampire Savior of
+the PlayStation 2 collection as an arcade set: Donovan, Huitzil, Pyron and Dee are on the character screen. The patch is
+not included: its kit makes the set from your own *Vampire: Darkstalkers Collection* disc (Japan), `vsavj.zip` and
+`vsav2.zip`, as its readme says. Show the launcher the `vsavs01.zip` it makes in `out/hbmame` (`vsavs02.zip` is the
+same in Japanese). It is then in the launcher's Version list on Vampire Savior. Version rc6 is the one supported. The music
+is the arcade game's (the disc's plays on MiSTer only).
+
+![Dee and Huitzil on Vampire Savior Arrange's character screen](../../docs/screenshots/vampire_savior/arrange-select.png)
 
 ## Building from source
 

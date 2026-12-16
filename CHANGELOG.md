@@ -1,6 +1,428 @@
 # Changelog
 
-## Unreleased
+## 2.6.0
+
+**Armored Warriors, Final Fight Anniversary Edition and Super Puzzle Fighter II X', four players in Alien vs. Predator
+and Cadillacs and Dinosaurs, and high scores that are kept.** Two new games join the collection, with KScl's X' as a mod
+of Super Puzzle Fighter II Turbo. Every game but Ring of Destruction keeps its ranking from one play to the next, and the
+menu's Free play is the board's own. Online, two players who invite each other at the same moment now connect, a first-to
+set is kept as one replay with its score, and the waiting room shows everyone's ping. **Online, both players need this
+version.**
+
+- **Armored Warriors** (beta: `games/armwar`, ROM set `armwar`, Europe 941024): Capcom's mech beat-'em-up, for up to
+  three players. The Board page has the board's settings (players and coin chutes, difficulty, extend, lives,
+  continue, demo sound); free play, straight to the title, a stage to start at, attract mode, score attack, the stage
+  and model viewers, infinite health, lives and time, and the music named for a custom soundtrack. Four players, apart: the
+  program has a fourth that none of the board's settings switch on, and the port switches it on and fills in what it
+  lacks (the enemies' choice of whom to go for, the scenes' places to walk to, the bonus counts, the ending, and every
+  panel and line of the screen laid out in four columns).
+- **Final Fight Anniversary Edition** (`games/ffightae`, set `ffightae_cps2`): Arcade Atavism's CPS-2 remake of Final
+  Fight ([patreon.com/arcade_atavism](https://www.patreon.com/arcade_atavism)), made by its installer from the player's
+  own `ffight` and `sfa3` sets. Three players, QSound, AE's settings screen; the port adds Final Fight's free play,
+  straight to the title, a stage to start at, attract mode show selection, score attack, the stage viewer, the Board
+  page (its settings over the EEPROM's), cheats, side art and a named custom soundtrack. The toolkit reads a "phoenix"
+  key as no cipher, and `board = cps2 output_mirror` gives the object registers at FFFFF0 as well as 400000, as AE
+  writes them.
+- **Super Puzzle Fighter II X'** (by KScl, v1): the X' balance of Super Puzzle Fighter II Turbo HD Remix on the arcade
+  game. The launcher lists it as a mod of Super Puzzle Fighter II Turbo. It has new drop patterns for five characters,
+  other attack strengths for Chun-Li, Devilot and Akuma, and a diamond that always sends 80%. You can choose Devilot,
+  Akuma and Dan on the character select without a code. To make the set, apply the patch's IPS files to your own
+  `spf2t` set. Then show the launcher the zip. With this set, the port's rewrites of the attack, the pair's landing and
+  the character select follow the patch. Training mode, the attack readout and the cheats work in X'.
+- **Online sets kept whole, with their score**: an online first-to set (FT3, FT5, FT10) is now one replay from its
+  first round to the last, instead of a file for each stretch of play, and its replay shows the set's score along the
+  top as online play does (names, FT5, the score as it stood at that moment). The Replays tab and the launcher's Tools
+  tab list it with the score it ended at ("FT5 5-3"). Casual play still keeps a file for each stretch of play, with its
+  score.
+- **Puzzle Fighter: Up drops the pair is off by default**, no longer on in Enhanced, and it never works in online play,
+  where both players play the board's game.
+- **Four players in Alien vs. Predator** (a three-player game): the Board page's Players has "Four, one chute" and
+  "Four, a chute each" (the board's test menu too, in System Configuration, but not in Pure). A fourth panel at the top of the screen,
+  a "4P" cursor at the character select, the fourth's own credits and place in the high scores; the four meet the
+  enemies three would.
+- **Four players in Cadillacs and Dinosaurs** (a three-player game; in `dino`): the Board page's Players has "Four, a
+  chute each" and "Four, one chute". The fourth's panel among the others', its score, lives, continues and place in
+  the best scores, the team attack with any of the others, its own cursor and box at the character select; enemies
+  go for it as for the others, and the four meet the enemies three would.
+- **Shaders beside a Windows build**: `make GAME=<id>` puts `librashader.dll` and `shaders/` beside the game when they
+  are missing, from `tools/librashader.sh`'s folder or another game's build (`tools/shaders_beside.sh`).
+- **Online: invitations made at the same moment connect** (asked on Discord): two players who press Invite on each
+  other at about the same time used to both host and each wait for the other. Now the second one's game joins the
+  first one's match, and Invite on someone who has already invited you joins theirs.
+- **Online: an invitation says Casual or first-to**: "Ann invites you to a first-to-3 set of Super Turbo".
+- **Online: the network stats show each player's Early frame**, and One frame less in the games that have it.
+- **Online: the spectators are counted** at the top right for the players while anyone watches.
+- **Online: widescreen only when both players have it on**; otherwise the match is 4:3, and the chat says why.
+  **Online, both players need this version.**
+- **The ranking is kept** (Game page, Keep the ranking: on in Enhanced, off in Pure): every game's high score table,
+  which the board makes anew at each power on, is now kept from one play to the next (`scores.bin` in the game's saves
+  folder) and shows in the attract and the name entry as you left it. A score made with a cheat on, in a training
+  session or in one of the menu's modes (Score attack aside), online, or in a replay is not kept. Every game but Ring of
+  Destruction.
+- **Online: every waiting room player's ping** (asked on Discord): each player in the waiting room shows "Ping ~38 ms"
+  beside their flag, the same guess as for a hosted match, so you can pick whom to invite.
+- **Free play is the board's own** (issue #712): the menu's Free play now sets the board's own free play, the coin mode
+  in its settings memory (or, on the older CPS-1 boards, its DIP switch), so the game's test menu shows FREE PLAY and the
+  title says FREE PLAY instead of counting credits. Free play chosen in the test menu turns the menu's Free play on too,
+  and a coin mode chosen there turns it off. Sets whose board has no free play (some Japanese ones) keep the old way.
+- **One frame less is each player's own online** (and in match replays): one player can play with it on and the other
+  with it off. It changes only values the game keeps for the picture, which the two machines no longer compare.
+- **Street Fighter Alpha 3 MAX rc2** (strygo, 2026-12-10): the set the kit makes now, in FBNeo's layout as before, its
+  files now named `sz3max` as the release names them. Its program (1,134 instructions of Alpha 3's own changed, from
+  1,037), graphics and sound program are new; the samples are the same. rc2 takes the tune of one fight from a table of
+  its own (B9A650): the stage viewer's tune is set there too. The rc1 set is no longer played.
+- **strygo's 2026-12-07 releases**: Vampire Savior Arrange rc7, Night Warriors 2 / Vampire Hunter 2 Arrange rc6, Vampire
+  Savior 2 Arrange rc6, Vampire Savior's English Restoration rc3, and Vampire Hunter 2's and Vampire Savior 2's English
+  Translation rc4, the versions the kits make now. Their program ROMs' checksums and the instructions they change are
+  updated (only the program changed); the sets of the releases before are no longer played.
+- **Full gauge in every fighting game with a super meter** (Cheats page, for either player): before, only the Alpha 2,
+  Alpha 3 and Vampire Savior games had it.
+- **Zoom shortcuts** (Display page, on in Enhanced, off in Pure; issue #711): switched off, L3 and Left Shift no longer
+  zoom or move the picture, and every button reaches the game while L3 is held.
+- **The speedrun timer** has a page of its own under Display. F4 and Shift+F4 work as before.
+- **The menu**: long names scroll on the row you are on, long descriptions scroll with a bar, and the Training and
+  Cheats tabs begin with Reset all.
+- **The launcher**: the library's tiles are laid out anew (versions and mods as badges, the favorite star a button, the
+  game's series under its name), the top bar marks its tab once, and clicking a game you share with another player in
+  the waiting room selects it for Invite.
+- **Free play with a new settings memory**: a blank (0xFF) coin setting is no longer taken as the one to go back to when
+  free play is switched off. It showed with sets whose default settings are free play, like X'.
+
+## 2.5.0
+
+**Mars Matrix, Street Fighter Alpha 3 MAX and Darkstalkers Chronicle EX, a frame less input lag in 40 fighting games,
+and each opponent's own stages.** Takumi's shoot-'em-up joins the collection with training mode, score attack and the
+rest, and strygo's Alpha 3 MAX and Darkstalkers Chronicle EX play as versions of Alpha 3 and Vampire Savior 2. One frame
+less (Game › Input latency, off by default) shows each frame a frame sooner than the board does, with the game running
+exactly the same. Online, spectating works through the relay and a relayed match keeps trying to connect directly. The
+launcher reads ROM sets kept as .rar and in folders inside the chosen one. **Online, both players need this version.**
+
+- **One frame less** (experimental, Game › Input latency, off by default): in 40 fighting games (the Street Fighter II,
+  Alpha, Darkstalkers and Marvel games, Gem Fighter and Cyberbots), each frame's sprites are shown as soon as the game
+  has made them instead of a frame later as the board does: one frame (16.7 ms) less input lag, the game running
+  byte for byte the same. Online the host's setting is used for both players.
+- **Darkstalkers Chronicle EX** (by strygo, rc1), USA and Japan, in Vampire Savior 2's Version list: Darkstalkers, Night
+  Warriors, Vampire Savior, Vampire Savior 2 and Vampire Hunter 2 as five modes of one game, all 19 fighters in each.
+  The toolkit now plays its 1 MB CPS+ sound program.
+- **Mars Matrix: the enemies' hit boxes**: the bodies of the enemies that hurt on touch as boxes, those a ship flies
+  through as light blue dots, and the point of every enemy shot, on the Cheats page beside the ship's true hit box.
+- **Mars Matrix** (Takumi, 2000): a new game, the USA set `mmatrix` (and the Asian and Japanese ones). Free play,
+  straight to the title, start at stage, invincibility and infinite ships, the Board page, and the shoot-'em-ups'
+  training mode (with the ship's true hit box), score attack, caravan, boss rush, stage viewer and attract mode.
+- **Street Fighter Alpha 3 MAX** (by strygo, rc1): the PSP's Alpha 3 MAX as an arcade set, in Alpha 3's Version list,
+  with Guile, Fei Long, Dee Jay, T. Hawk, Evil Ryu, Shin Akuma, Eagle, Maki, Yun and Ingrid. Show the launcher the
+  `sfa3max.zip` its kit makes. It runs on the CPS+ with its larger program (two more windows of it), which the toolkit
+  now has; the training mode and the Alternative modes have the new fighters.
+- **One online match at a time**: while one game hosts a match (or plays one it joined), the launcher's Host is off for
+  the others and says why, since a second hosted match could never be reached. To play while you wait, host one game
+  with Arcade while waiting on. A game started to host beside another now stops with a clear message instead of
+  hosting a match nobody can join.
+- **Japanese win pose** in Marvel vs. Capcom (Game page): Morrigan's and Lilith's win pose with the other let down tied
+  up, which only Japanese boards show, in any region's set: with its button held as the round is won, or one time in
+  four with none. Off by default, as the set's own region has it.
+- **The launcher says whose a setting is**: a game's pane in the Library has a THIS GAME ONLY box (Favorite, Cover,
+  ROM set, board and more) and an EVERY GAME box (Full screen, Widescreen: "Changes all N games"), and the Settings
+  page says at the top that it is for every game.
+- **Training with one set of controls chooses player 2's speed too** in Marvel vs. Capcom and Marvel Super Heroes vs.
+  Street Fighter: player 1's controls now pick Normal or Turbo for player 2, instead of the box waiting for player 2's
+  controls or running out.
+- **Other games' stages is on the Stage page**, under the Stage choice, instead of Display (Vampire Savior Definitive's
+  Darkstalkers' stages too). It is still each player's own online.
+- **Opponent's stages** (on the Stage page): with Stage on the game's choice, each match is fought on one of the
+  opponent's own stages from every fighting game in the collection whose ROM set you have, the game's own among them,
+  the next one each time that character comes up again. Fight Ryu in Alpha 3 and it goes through his Alpha 3, Alpha 2,
+  Alpha, Street Fighter II and Gem Fighter stages. In the Alpha games, Super Turbo, Hyper Street Fighter II, Gem
+  Fighter, Night Warriors, Darkstalkers and the Vampire Savior games. Online it is each player's own.
+- **ROM sets in .rar**: a set kept as a `.rar` (RAR 4 or RAR 5, solid or not) works as a `.zip` or `.7z` does, in the
+  games, the launcher's ROM check and **Add ROM sets…** (read with libarchive, recomp-common #169). Encrypted rars and
+  rars in parts are not read.
+
+- **Online: spectating works through the relay**, on a network where the match needs it. The spectator could not
+  reach the host there before.
+- **Online: a relayed match keeps trying the direct way**, and leaves the relay as soon as a packet gets through.
+- **Online: a connection report**: ten seconds into a match each side tells the service how it connected (no
+  addresses or names), to find out why matches go through the relay more than on Fightcade.
+  `CPS2RECOMP_NET_NO_REPORT=1` turns it off.
+- **Fix: online sets count rounds as the game does.** In Hyper Fighting a drawn round counted to both players, so a set
+  could be given to one while the game played on; the Street Fighter II games now count from their own rounds won.
+- **Match replays save without a message on the picture** after every match (recording a video by hand still says so).
+- **Look in a folder also looks in the folders inside it** (three levels down), for sets sorted into folders of their own.
+- **Shoulder buttons change tabs** (Controllers page, on by default): off, LB and RB no longer change tabs in the
+  launcher and the in-game menu, for sticks and cabinets with game buttons wired there. Q and E still do.
+- **The launcher rests** while a game runs and on the Controllers page, instead of drawing every frame (it took a third
+  of a GPU on Windows).
+- **Launcher**: the Settings page's search is at the top, Buttons comes right after Connected on the Controllers page,
+  and the long descriptions are a sentence or two. Fix: the fighting games' Slowdown could not be changed.
+- **68000**: a divide by zero takes the board's time, and ILLEGAL and privileged instructions in user mode take their
+  exceptions, as a real 68000 does.
+- **Fix: Android's Download covers** downloaded none ("Stopped: the answer was 0").
+- **Shaders in a build from source**: `make collection` builds librashader and puts it and the presets beside the
+  games, and the Display page's Shader says when a build has none.
+
+## 2.4.0
+
+**1941, 19XX, 1944 and Cyberbots EX, the CPS-2's timing matched to a real board, and the classic Street Fighter IIs'
+stages in the other fighting games.** Three Capcom vertical shoot-'em-ups join the collection with training mode, score
+attack and the rest, and strygo's Cyberbots EX plays as a set of Cyberbots. Every CPS-2 game's timing now matches a real
+board's measurements. The launcher has covers (each game's arcade flyer), searchable lists and an Export to MP4 for kept
+matches; buttons can be set up from the in-game menu on a picture of an arcade panel. Online, both players can reset the
+game (F3), the lobby shows each match's ping, and the board's settings can be changed in a match. **Online, both players
+need this version.**
+
+- **Online: a won FT3/FT5/FT10 set stays on the screen for ten seconds** before the game closes, with CLOSING IN 10...
+  counted down under the winner, so the players have time to say good games in the chat. It was two seconds.
+- **Cyberbots EX**, strygo's patch from [arcadepatches.com](https://arcadepatches.com/cybots-ex/), USA and Japan: the arcade game with
+  what the Saturn and PlayStation versions added (Devilotte, Chiyomaru & Tessan, Shade and Zero Akuma to play, a console mode), with
+  everything this port adds. Its kit makes `cybotsex.zip` and `cybotsexj.zip` from your own `cybotsj` set and the two Japanese discs.
+- **Hyper Fighting CSL and CSL Remix: a stage chosen on the Stage page no longer breaks one picked at the character
+  select.** CSL lets a player pick a stage with a button on a character's portrait; with a stage also set on the Stage
+  page, the match was set up as the picked stage and then run as the chosen one, so parts of the stage were missing
+  or wrong (the sky gone and the select screen's portraits in its place, black bars across Honda's bathhouse). The
+  Stage page's stage is now the one used, all through.
+- **Online: no more fast-forwarded intro after a reset or when a match begins.** Straight to the title used to run over
+  the network, as fast as the ping allowed, so after Reset game (or joining) the intro and its demo fights played at two
+  to four times their speed for up to 20 seconds. Each machine now goes to the title on its own at once, as offline,
+  and anything else the game runs unseen online shows a black screen saying STARTING. Online play needs this version on
+  both sides.
+- **The CPS-2's timing matched to a real board's**: every CPS-2 game's 68000 now gets the time a real board gives it
+  (Coin-Op Collection's measurements of a Super Street Fighter II X board), where it had about 2.6% a frame too much,
+  sped through the QSound's shared memory (up to 90%) and never waited for the sprite chip's hold on the object RAM. All
+  40 of their test loops are within 0.5% of the board (7.7% before, on average). Super Street Fighter II Turbo with Turbo
+  on was about 5% fast on every stage and now plays at the board's speed. Online play needs this version on both sides.
+- **The classic Street Fighter IIs' stages in the other fighting games**: *The World Warrior*'s, *Champion Edition*'s
+  and *Hyper Fighting*'s twelve each, as each of them draws them (World Warrior's sunset castle, Hyper Fighting's own
+  colours), with their own music from their own sound chips, on the Stage page, in training and in the stage viewer.
+  Each is run on a classic CPS-1 board of its own beside the game's. The Street Fighter II games now offer Super Turbo's
+  stages too, which they had loaded and left out of their lists.
+- **A ROM manager's list of every set** ([`dat/cps2recomp.dat`](dat/cps2recomp.dat)): clrmamepro or ROMVault can check
+  your sets against what the games read (each file's size, CRC32 and SHA-1; clones with their parents, so split, merged
+  and non-merged sets all check) or rebuild them, the patched sets included.
+- **Online: the lobby shows each open match's ping** ("Ping ~38 ms"), a guess from how far apart you and the host are,
+  so you can pick a host near you before joining. Nobody's location is ever shown.
+- **1941: Counter Attack** (`1941u`, USA 900227; Capcom's 1990 vertical shoot-'em-up on the CPS-1) joins the collection with
+  the shoot-'em-ups' features: training mode (any of the six stages, or straight at its boss), true hit boxes, score attack,
+  caravan, boss rush, the stage viewer, attract mode, start at stage, free play, cheats, the board's settings and a custom
+  soundtrack.
+- **19XX: The War Against Destiny** (`19xxu`, USA 951207; the Asian and Japanese sets of the same release play too): the
+  vertical shoot-'em-up, picture upright, with free play, training mode, score attack, caravan, boss rush, the stage
+  viewer, attract mode, true hit boxes, the board's settings and cheats.
+- **1944: The Loop Master** (`1944u`, USA 000620; the European `1944` and Japanese `1944j` sets of the same date play
+  too), Raizing's vertical shoot-'em-up, on the toolkit's `shmup/` as Giga Wing is: free play (the board's own), straight
+  to the title, the board's settings (difficulty, vitality, bombs, endless play, stage select, invincible, continue, demo
+  sound), training mode, score attack, caravan, boss rush, stage viewer, attract mode, start at stage (all sixteen
+  stages), true hit boxes, infinite bombs and invincibility, a custom soundtrack and online play.
+- **Quiet elephants** (issue #554): a Sound switch that stops Dhalsim's stage's elephants trumpeting, the music and
+  every other sound left as they are, in The World Warrior, Champion Edition (all three sets), Hyper Fighting, Super,
+  Super Turbo and Hyper Street Fighter II (Corner Store Legends' are quiet already). Off by default; online, the
+  host's choice holds for both.
+- **Set up buttons from the in-game menu** (Game > Set up buttons): a picture of an arcade panel lights each button in
+  turn and the player presses the one they want on their own stick or pad, so a stick with no labels or odd directions
+  can be set up at any time. A test shows each press afterwards; it is saved for every game that shares the layout.
+- **Covers in the launcher** (Filter & Sort > Pictures > Cover): each game's arcade flyer, downloaded from libretro's
+  thumbnails the first time, with a choice of the regions' flyers for most games (**Cover < 2 of 4 >**). None is in the
+  release; a player's own picture always wins. The launcher also opens larger on a big screen.
+- **Export a kept match as an MP4** from the launcher's Tools tab, next to Watch: the game's picture and sound alone,
+  made as fast as the computer can.
+- **Long lists in the launcher can be searched** (the Online page's game lists, now A to Z, among them), by words or
+  initials (`ssf2t`, `xmvsf`). Favourites, a random game at start up, Shut down in the top bar and a game's own controls
+  come with it.
+- **Fix: the launcher was slow to open and froze with a full ROM collection** (thousands of sets in the ROM folder): it
+  now checks each game's set from the zip's list of files, on its own thread.
+- **Online: Reset game for both players** (the match menu's Online tab, or F3 as in Fightcade), keeping the set's
+  score.
+- **Online: the board's settings in the match menu**, the host's for both, with Restart the board; each player's own
+  input lag, display and sound options there too. The win streak counts matches won (from the set's score), a draw
+  counts for both, and Enter after a chat line no longer presses Start.
+- **Fix: a challenger coming in during a Street Fighter II bonus stage** left it with no car, no clock and no end when a
+  stage was chosen on the Stage page.
+- **The plain CRT shader is named CRT Geom**, after the shader it is; saved settings keep it.
+
+## 2.3.1
+
+**Fixes for Android and Windows.** On Android, 2.3.0's launcher closed as soon as it opened, on every phone and
+handheld. On Windows the game could not find the player's folder, so the Replays tab said "No folder to keep matches
+in" and kept no matches, and save states, screenshots and videos went to the wrong folder. Hyper Fighting and
+Champion Edition also get the board's one-frame background glitch, with an option that fixes it. **Online, both players need this version.**
+
+- **Fix: the Android launcher closed as it opened**: Vampire Savior (Japan) and its mods share one program, and asking it
+  for its features from two threads at once broke it. Each program is now asked once.
+- **Fix: on Windows, the player's folder was not found**: matches were not kept for the Replays tab, and save states,
+  screenshots, videos and side art went to the folder the game was started in. Extra sets and guest games beside the
+  ROM set are found on Windows too.
+- **Hyper Fighting's and Champion Edition's one-frame background glitch, as the board has it**: now and then, when the game
+  is still busy as a frame ends, the whole stage background jumps to another view for one frame. The port never showed it.
+  **Fix the one-frame background glitch**, in the game's new **Advanced** section in the launcher, stops it: on in
+  Enhanced, off in Pure.
+
+## 2.3.0
+
+**Captain Commando, the Slam Masters games, strygo's EX patches and English Restorations, and the Japanese and other
+regions' versions.** Captain Commando and Saturday Night Slam Masters join the collection, with early versions of Muscle
+Bomber Duo and Ring of Destruction. The EX patches and English Restorations from arcadepatches.com play as sets of the
+games they patch, and many more Japanese, USA and other regions' versions are in their games' tiles, chosen in the
+launcher. The launcher has a Tools tab, a Start up card for a computer that only plays, card sizes and a banner for a new
+version; the picture can have bezels beside it and go full screen as a borderless window. Matches connect more often
+when either player hosts, and the waiting room shows everyone. **Online, both players need this version.**
+
+- **A mod's or another version's own page opens in the launcher** (**ROM set, board and more**), where its custom
+  soundtrack's folder and its board's settings are: for the CSL editions and the others, the button did nothing when
+  the game they belong to was set up too.
+- **Darkstalkers EX**, strygo's patch from [arcadepatches.com](https://arcadepatches.com/dstlk-ex/), USA and Japan: Huitzil and Pyron
+  on the character screen with Arcade runs of their own, a console mode, restored moves and the Night Warriors colours, with
+  everything this port adds. Its kit makes `dstlkex.zip` and `dstlkexj.zip` from your own `vampj` set.
+- **Three USA versions**, in their games' tiles, in the **Version** list, with what those games have: *Vampire Savior* (`vsavu`,
+  970519, with the names the game has outside Japan; Europe's, Asia's, Hispanic America's and Brazil's sets in its **Region**
+  list), *Super Street Fighter II Turbo* (`ssf2tur1`, 940223, with the World set) and *Super Puzzle Fighter II Turbo*
+  (`spf2tu`, 960620).
+- **Thirteen more regions' sets**, in their games' **Region** lists: *Progear* (Europe), *Marvel Super Heroes* (Hispanic, Brazil),
+  *X-Men vs. Street Fighter* (Europe and USA of 960910), *Ring of Destruction* (Hispanic, Brazil), *Cyberbots* (USA), *Street
+  Fighter II* (USA 910522), *Champion Edition* (USA 920513), *Hyper Fighting* (USA), and *Slam Masters* (World) with Japan's
+  *Muscle Bomber*. Each plays online against the game's own set.
+- **Start up** (the launcher's Settings tab): open the launcher with the computer, open it full screen (with a close button
+  while it is full screen), and start a game full screen as soon as it opens; quitting the game comes back to the launcher.
+  With Restart and shut down on, the game's menu has a System tab with Restart the computer and Shut down the computer, in
+  red, each asking for a second press, and the launcher has the same buttons.
+- **Card size** (the launcher's Filter & Sort): Small, as the game cards were, Medium or Large.
+- **Borderless full screen** (Display > **Full screen as**): **Borderless window** makes full screen a window with no edges as
+  large as the screen, for HDR made by the graphics card, overlays and recorders (the launcher's Full screen, F11 and Alt+Enter).
+- **Touch controls: 3P and 3K buttons**, all three punches or all three kicks at once, above the punches,
+  in every game with the six buttons, for moves that take more than one (ES and EX moves).
+- **Nine more Japanese versions**, in their games' tiles, in the **Version** or **Region** list, with what those games have: *Cadillacs: Kyouryuu
+  Shin Seiki* (`dinoj`, 930201), *The Punisher* (`punisherj`, 930422), *Daimakaimura* (`daimakair`, the resale version, with a stage
+  to start at), *Street Fighter II′* (`sf2cejc`, 920803), *X-Men vs. Street Fighter* (`xmvsfjr3`, 960910), *Street Fighter Zero 2 Alpha*
+  (`sfz2alj`, 960805), *Street Fighter Zero 3* (`sfz3jr1`, 980727), *Captain Commando* (`captcommj`, 911202) and *Giga Wing* (`gigawingj`,
+  990223). [All the versions](docs/VERSIONS.md) this plays.
+- **Giga Wing online** between two regions' sets no longer comes apart.
+- **Akishop PS360+ arcade sticks on Windows** work without Set up buttons, with the lever as the d-pad or the left stick:
+  the layout they had gave no directions with the left stick, and Down and Right for Down. A stick set up before needs
+  **Reset to default** (launcher > Controllers) to use it.
+- **Super Street Fighter II EX**, strygo's patch from [arcadepatches.com](https://arcadepatches.com/ssf2-ex/), USA and Japan: *Super
+  Street Fighter II Turbo* with Akuma on the character screen, the three bonus stages, two more colours a fighter and a console
+  mode, with everything this port adds. Its kit makes `ssf2tuc.zip` and `ssf2xuc.zip` from your own `ssf2xj` set.
+- **Street Fighter Zero 2**, the Japanese version of *Street Fighter Alpha 2* (`games/sfz2j`, `sfz2j`, 960430), with what the USA
+  release has, in that game's tile, in the **Version** list. And **its English Restoration**, strygo's patch from
+  [arcadepatches.com](https://arcadepatches.com/sfa2-restoration/): every win quote, story and ending page in English, and Evil Ryu,
+  EX Zangief and EX Dhalsim. Its kit makes `sfa2ru.zip`, `sfz2ra.zip` and `sfz2rj.zip` from your own `sfz2j` set.
+- **The Japanese Cyberbots** (`games/cybotsj`, `cybotsj`, 950420), with what the European release has, in that game's tile, in the
+  **Version** list. And **its English Restoration**, strygo's patch from [arcadepatches.com](https://arcadepatches.com/cybots-restoration/):
+  every story scene, ending and victory quote in English, and the chapter titles the English release never showed. Its kit makes
+  `cybotsru.zip` from your own `cybotsj` set.
+- **Zero 2 Alpha's tag team battle** shows the right name under the bar when a fighter tags in.
+- **Darkstalkers and Night Warriors no longer freeze after a throw** with No damage on, or in training and the other modes without knockouts.
+- **Vampire and Vampire Hunter**, the Japanese versions of *Darkstalkers* and *Night Warriors* (`games/vampj`, `vampj`, 940705, and
+  `games/vhuntj`, `vhuntj`, 950316), with everything the European releases have, in those games' tiles, in the **Version** list. And
+  **their English Restorations**, strygo's patches from [arcadepatches.com](https://arcadepatches.com/): the Japanese win quotes,
+  endings and epilogues in English. Their kits make `vamprest.zip` and `nwarrru.zip` from your own Japanese sets.
+- **More English Restorations** from [arcadepatches.com](https://arcadepatches.com/), by strygo: the Japanese releases of *Super Street Fighter II*, *Super
+  Street Fighter II X* (as *Grand Master Challenge*), *Hyper Street Fighter II*, *Street Fighter Zero* and *Street Fighter Zero 3*
+  in English. Each kit makes its set from your own Japanese one; the games' READMEs say which.
+- **The Marvel games' English Restorations**, strygo's patches from [arcadepatches.com](https://arcadepatches.com/): the last
+  Japanese releases of *Marvel Super Heroes*, *X-Men vs. Street Fighter* and *Marvel Super Heroes vs. Street Fighter* with their
+  win quotes and endings in English. Their kits make `mshrest.zip`, `xmvsfre.zip` and `mshvsfru.zip` from your own sets.
+- **Marvel Super Heroes EX**, strygo's patch from [arcadepatches.com](https://arcadepatches.com/msh-ex/), USA and Japan: Anita,
+  Dr. Doom and Thanos on the character screen, a console mode and four colours a fighter, with everything this port adds. Its
+  kit makes `mshexu.zip` and `mshexj.zip` from your own `mshj` set.
+- **Marvel Super Heroes from Japan's last ROM set** (`games/mshj`, `mshj`, 951117), with everything the European release has, in
+  that game's tile, in the **Version** list.
+- **X-Men vs. Street Fighter EX**, strygo's patch from [arcadepatches.com](https://arcadepatches.com/xmvsf-ex/), USA and
+  Japan: Apocalypse and Akuma on the character screen, a console mode, two more colours a fighter and eight turbo speeds,
+  with everything this port adds. Its kit makes `xmvsfex.zip` and `xmvsfexj.zip` from your own `xmvsfj` set.
+- **X-Men vs. Street Fighter from Japan's last ROM set** (`games/xmvsfj`, `xmvsfj`, 970113), with everything the European
+  release has, in that game's tile, in the **Version** list.
+- **Online: players see each other in the waiting room.** Minimizing the launcher no longer takes you out of it, you are
+  shown from the moment you open the Online page, and one slow or lost check-in no longer hides you.
+- **Online: the waiting room shows each player's version**, and the players on another version too, last, with why they can't
+  be invited. They were not shown at all.
+- **Marvel Super Heroes vs. Street Fighter EX**, strygo's patch from [arcadepatches.com](https://arcadepatches.com/mshvsf-ex/),
+  USA and Japan: Norimaro, Cyber-Akuma and Apocalypse on the character screen, a console mode, two more colours a fighter
+  and eight speeds, with everything this port adds. Its kit makes `mshvsfex.zip` and `mshvsfej.zip` from your own `mshvsfj` set.
+- **Marvel Super Heroes vs. Street Fighter from Japan's last ROM set** (`games/mshvsfj`, `mshvsfj`, 970707), with Norimaro and
+  everything the European release has, in that game's tile, in the **Version** list.
+- **Open a saved scene from the game**: the in-game menu's **Capture > Saved scenes** lists the game's saved scenes, clips and
+  whole stages. Choose one and it opens in your browser, in the scene viewer. The game waits in its menu.
+- **A Tools tab in the launcher**, in place of the Library's Tools drawer: every game's saved scenes, each with its picture,
+  to open in the scene viewer, and every game's kept matches: **Watch** starts that game with the replay playing. Find your
+  games, Side art, the scene viewer by itself and Your files are there too.
+- **Arcade sticks whose directions stopped working while the buttons still did**: **Set up buttons** (launcher >
+  Controllers) could miss the lever's directions or save them wrong, and kept only the d-pad or only the left stick, so a
+  stick whose lever went back to its other mode lost its directions. It hears them now, and keeps both. A stick set up
+  before needs **Set up** once more.
+- **Muscle Bomber Duo: Ultimate Team Battle**, an early version (issue #427, `games/mbombrd`, set `mbombrd`, World 931206): up to four
+  players, here or online, with free play, straight to the title and three cheats.
+- **Ring of Destruction: Slammasters II**, an early version (issue #427, `games/ringdest`, set `ringdest`, Europe 940902): two players, here or
+  online, with free play, straight to the title and four cheats. Training mode, the other modes and widescreen are to come.
+- **Saturday Night Slam Masters**, an early version (issue #427, `games/slammast`, set `slammastu`, USA 930713): up to four players,
+  here or online, with free play, straight to the title and three cheats. The modes, widescreen and the Board page are to come.
+- **Captain Commando** (issue #309, `games/captcomm`, set `captcomm`, World 911202): four players at once, on one machine or
+  online, with widescreen stages, free play, a start at any stage, score attack, a stage viewer, a custom soundtrack, side art,
+  the board's settings and cheats.
+- **Street Fighter II: Champion Edition from Japan's ROM set** (`games/sf2cej`, `sf2cejb`), with everything the World
+  release has. Its program is laid out differently, so it is a port of its own: in Champion Edition's tile, in the
+  **Version** list.
+- **Progear from Japan's ROM set** (`games/progearj`, `progearj`: *Progear no Arashi*), with everything the USA release has, in
+  Progear's tile, in the **Version** list.
+- **Progear with two players**, or player 2 alone: a game started at a later stage has its ships, infinite ships works and
+  the hit boxes are drawn.
+- **Hyper Fighting and Final Fight from Japan's ROM sets**: `sf2hfj` (*Street Fighter II′ Turbo*, with the Japanese board's
+  versus on 1 credit on the Board page) and `ffightj` (the Japanese story and introduction).
+- **An unpacked ROM set's files are found by their checksums** too, whatever they are called, as a zip's are.
+- **Bezels** (Display > Bezels and side art; issue #519): something beside a 4:3 picture on a wider window or screen, in
+  every game, off unless chosen. Black or White, four patterns the game draws itself (Dusk, Carbon, Neon grid, Brushed
+  metal), or **Your own**: the first .png or .bmp in a `bezels` folder beside the game's settings. The window opens 16:9
+  with them and the picture keeps its shape in the middle. Side art's pictures go over them, and Blurred game takes their
+  place. The Side art page is now called **Bezels and side art**, and a window takes its new shape as soon as either is
+  turned on or off.
+- **Choose the region in the launcher**: with several regions' ROM sets of a game (Marvel vs. Capcom's Europe and Japan,
+  say), in one zip or side by side, its page has a **Region** list.
+- **Online: fewer matches that connect only when the other player hosts.** A player joining a host on a strict network now
+  answers the address the host is really heard from. A host that has waited a while stays reachable: its port on the
+  router, and the relay's, are kept open.
+- **A new version is said in a pink banner under the launcher's tabs**, on every page, with Update and What's new, in place of
+  the Update drawer opening by itself in the Library.
+- **Street Fighter II games: Both players pick again** (Game page, off unless chosen). With two players, both choose a
+  character at every character select; on the board the winner keeps theirs. In every one from World Warrior to
+  Super Turbo, Champion Edition from Japan's set too, but not in Super Street Fighter II EX.
+- **World Warrior: Mirror matches** (Game page, off unless chosen). Both players can choose the same character, player 2's
+  in other colours.
+- **Progear: Japanese voices.** A switch on the Game page: the characters speak, as in the Japanese version. The voices are
+  in every version's ROMs, and the USA and Asian versions leave them out. Off unless chosen; online, the host's choice.
+- **The list of every game's songs** (docs/SONGS.md), for a custom soundtrack, now has Cyberbots, Dimahoo, Final Fight,
+  Progear and the two CSL editions of Hyper Fighting.
+- **Vampire Savior's English Restoration** (by Steve Gordon, strygo), a mod of Vampire Savior in the launcher: the
+  Japanese game with every win quote, ending and line of dialogue in English. Make it from your own `vsavj` set with the
+  kit at [arcadepatches.com](https://arcadepatches.com/vsav-restoration/) and show the launcher `vsavru.zip`, with
+  `vsavj.zip` beside it. Training, the modes, widescreen and online play work as in Vampire Savior; online, both players
+  need the same one of the two.
+- **Three more of strygo's English patches**, the same way: **Vampire Savior 2** (`vsav2s04.zip`, from `vsav2`), **Vampire
+  Hunter 2** as Night Warriors 2 (`vhunt2s01.zip`, from `vhunt2`), and **Street Fighter Zero 2 Alpha** with the Japanese
+  version's whole script (`sfz2alr.zip`, from `sfz2al`).
+- **Street Fighter Alpha 2 Gold** (by strygo too): the home version's Cammy and the rest in Zero 2 Alpha. The kit at
+  [arcadepatches.com](https://arcadepatches.com/sfa2-gold/) makes it from your own `sfz2al` set and *Street Fighter Alpha
+  Anthology* disc; show the launcher `sfa2g.zip`, with `sfz2al.zip` beside it.
+- **Street Fighter Alpha 2 EX** (by strygo too), the same way: Gold with a console mode, its own training mode, and more.
+  Its [kit](https://arcadepatches.com/sfa2-ex/) makes `sfa2ex.zip`.
+- **Street Fighter Alpha EX** (by strygo too): the first Alpha with a console mode, its own training mode, Akuma, Dan and
+  M. Bison on the character screen, and six colours a fighter. Its [kit](https://arcadepatches.com/sfa-ex/) makes
+  `sfaexu.zip` from your own `sfzj` set.
+- **Vampire Savior Arrange** (by strygo too): the PlayStation 2 collection's Vampire Savior as an arcade set, with Donovan,
+  Huitzil, Pyron and Dee to choose, in training and the modes too. Its [kit](https://arcadepatches.com/vsav-arrange/) makes
+  `vsavs01.zip` from your own `vsavj` and `vsav2` sets and *Vampire: Darkstalkers Collection* disc. It is the first game here
+  for the CPS+, strygo's extension of the CPS-2.
+- **Vampire Savior 2 Arrange** and **Night Warriors 2 Arrange** (by strygo too), the collection's other two: Gallon, Aulbath,
+  Sasquatch and Dee in the first; Jedah, Lilith, Q-Bee, B.B. Hood, Dee and new fight rules in the second. Their kits
+  ([Savior 2](https://arcadepatches.com/vsav2-arrange/), [Hunter 2](https://arcadepatches.com/vhunt2-arrange/)) make
+  `vsav2s05.zip` and `vhunt2s02.zip`. All three Arranges play in Japanese as well.
+- Vampire Savior 2 and Vampire Hunter 2: a fighter standing through a hit while flashing another colour keeps that colour,
+  as on the board.
+
+## 2.2.0
+
+**Match replays, side art, less input lag, and the CPS-1 games timed to a real board.** Every fighting game now keeps
+your matches, with a viewer to study them and take over from any frame. Side art fills the room beside the picture with
+the game's own art or a blurred copy of the game. Run-ahead has an Auto setting and never goes past the game's own lag,
+the controls are read later on every system, and Early frame (experimental) shows a press sooner still. The CPS-1 games
+run at the speed measured on a real board. Online names and chat are smaller, and spectators' chat can be hidden or muted.
+**Online, both players need this version.**
 
 - **Online, the menu opens on the second press**: the first press of Esc (or the gamepad's menu button) in a match says
   "Press again for the menu", so one by mistake no longer opens it. One press still closes it.
@@ -72,11 +494,13 @@
   dizzy mashed out of) could make it 1 frame, and run-ahead then ran none. Each try is also split over two frames.
 - **Training: Health refills on by default.** A training session's health comes back after a moment without a hit
   (the Enhanced preset, a new install's), unless you turn it off: Training → Health refills. A setting already chosen is kept.
-- **Early frame: less input lag than the board's next frame.** Game → Early frame (off by default): a press or a
-  release starts the game's next frame at once, instead of waiting for the board's next one. The frames after it keep
+- **Early frame (experimental): less input lag than the board's next frame.** Game → Early frame (off by default, and
+  marked experimental in the menu and the launcher): a press or a release starts the game's next frame at once, instead of waiting for the board's next one. The frames after it keep
   the board's pace, so the game's speed is the same. Measured in a window at 120 Hz with VSync off: 17 ms from a press
-  to the screen without it, 10.5 ms with it, and the slowest press 19 ms instead of 30. Online too, each player's own
-  (the other player gets the press sooner); with VSync off only.
+  to the screen without it, 10.5 ms with it, and the slowest press 19 ms instead of 30. With VSync off only;
+  online, each player's own, where the input delay is 0.
+  What is pressed together is read together: a button or direction that follows the first press before the board would
+  have read the controls is added to that frame, which is run again and shown in place of the first.
 - **The frame delay on macOS, Linux and the Steam Deck, and in a window.** With VSync on, the controls are read as
   late before each refresh as the frame still makes it, on every computer now, not only Windows full screen. In a
   window the picture is handed over a little earlier, for the system's compositor.
@@ -88,6 +512,10 @@
   fight. So a press shows in the very next picture and none of what it does is
   skipped (until the lag is found Auto runs 1 at most); the readout
   shows `RUN-AHEAD AUTO -N`. Works online too.
+
+- **A speedrun timer** (Display tab, off by default): a stopwatch at the top right of the picture, in real time or in
+  game time (the frames the game has run, the same on any machine). F4 starts and stops it, Shift+F4 sets it back to
+  0:00.00, and the Display page has rows for both. It is in screenshots and recorded videos too.
 
 - **ROM sets kept as .7z** work as well as .zip (solid or not): the launcher's folder check, Add ROM sets…, the games,
   and a set and its parent in either form beside each other.

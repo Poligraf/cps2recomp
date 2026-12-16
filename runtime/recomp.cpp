@@ -57,6 +57,20 @@ namespace {
     }
 } // namespace
 
+void RunPatched(M68K &c, uint32_t address) {
+#ifdef CPS2RECOMP_CHECK
+    if (check::side) {
+        check::handed = true; // (there is nothing of the translation's left to compare: the interpreter runs the block)
+        return;
+    }
+#endif
+    c.pc = address;
+    do {
+        c.Interpret(c.pc);
+        c.interpreted++;
+    } while (!c.stopped && GetTables().Inside(c.pc));
+}
+
 namespace native {
     void NotHere(M68K &c, uint32_t routine) {
         fprintf(stderr, "translated routine %06X entered at %06X, where it has no block\n", routine, c.pc);
@@ -207,7 +221,8 @@ namespace {
         const Regs before = save();
         memcpy(ramBefore.data(), c.ram, 0x10000);
         static std::vector<uint8_t> videoBefore, videoRewrite;
-        const bool video = (hook.free & kChecksVideo) && c.video;
+        // (a patched set may keep variables of its own in video RAM: Alpha 2 EX's training does)
+        const bool video = ((hook.free & kChecksVideo) || c.patched) && c.video;
         if (video) {
             videoBefore.assign(c.video, c.video + c.videoSize);
         }
@@ -362,6 +377,17 @@ void AddRewrite(uint32_t address, const char *name, RewriteFn fn, uint32_t free,
     Hooks().back().cycles = cycles;
 }
 
+namespace {
+    std::string &LeftOut() {
+        static std::string names = ",";
+        return names;
+    }
+} // namespace
+
+void LeaveOutRewrites(const char *names) {
+    LeftOut() += std::string(names) + ",";
+}
+
 void RewriteWhen(uint32_t address, RewriteWhenFn when) {
     if (address == kNoPlace) {
         return;
@@ -421,6 +447,9 @@ bool RunHook(M68K &c, uint32_t address) {
         // would have used directly get called, and checked, on their own
         static const std::string skip = std::string(",") + (getenv("CPS2RECOMP_SKIP_REWRITES") ? getenv("CPS2RECOMP_SKIP_REWRITES") : "") + ",";
         if (skip.size() > 2 && skip.find(std::string(",") + hook.name + ",") != std::string::npos) {
+            return false;
+        }
+        if (LeftOut().size() > 1 && LeftOut().find(std::string(",") + hook.name + ",") != std::string::npos) {
             return false;
         }
     }
@@ -550,13 +579,19 @@ void M68K::Run(uint64_t until, Mode mode) {
                 depth = 0;
                 fn(*this); // (which stops by at hooks itself)
                 Record(pc); // (where translated code came out, if no block starts there)
-                continue;
+                // (a patched set's code can have called it from where the game's own has the middle of a block: that block
+                // goes on to its end before the time is looked at, as it does in Mode::Blocks)
+                if (!patched || stopped || !tables.Inside(pc)) {
+                    continue;
+                }
+                goto inside;
             }
         }
         if (ownHooked ? OwnHook(pc) : !g_hooked.empty() && RunHook(*this, pc)) {
             continue;
         }
         // The interpreter: one instruction; on through the rest of a block when inside one
+    inside:
         do {
             m_cycles = 0;
             m_jumped = false;
@@ -605,6 +640,9 @@ namespace {
 
     // The bytes of the side run's own writes that cover a read
     uint32_t Overlay(M68K &c, uint32_t address, unsigned size, uint32_t value) {
+        if ((address & 0xFFFFF8) == 0xF1C000) {
+            return value; // (a QSound CPS-1's ports: what is read there is not what was written)
+        }
         const uint32_t bytes = M68K::kBytes[size];
         for (const Access &w : g_nativeWrites) {
             const uint32_t wBytes = M68K::kBytes[w.size];
@@ -639,7 +677,7 @@ namespace native {
 // (doing a rare instruction for translated code) reads and writes as translated code does; during the real
 // run its writes are noted as well as done
 namespace check {
-    bool side = false, noting = false;
+    bool side = false, noting = false, handed = false;
     void Note(uint32_t address, unsigned size, uint32_t value) {
         if (size == 2) {
             g_interpreterWrites.push_back({address & 0xFFFFFE, 1, value >> 16});
@@ -705,6 +743,7 @@ void M68K::RunChecked(uint64_t until) {
         }
         const NativeFn fn = tables.At(pc);
         Regs before = save(), native;
+        check::handed = false;
         if (fn) {
             // The translated block on the side: its writes go to a list, nothing else changes
             g_nativeWrites.clear();
@@ -723,9 +762,11 @@ void M68K::RunChecked(uint64_t until) {
             m_cycles = 0;
             ExecuteOne();
             cycles += m_cycles;
-        } while (!stopped && tables.Inside(pc));
+            // (a patched set's call over the game's code can come back inside one of its instructions: a place no block
+            // starts at, where the translated code leaves off all the same. What follows is the interpreter's alone.)
+        } while (!stopped && tables.Inside(pc) && !(patched && fn && !check::handed && pc == native.pc && cycles == native.cycles));
         check::noting = false;
-        if (!fn) {
+        if (!fn || check::handed) {
             continue;
         }
         g_blocksChecked++;

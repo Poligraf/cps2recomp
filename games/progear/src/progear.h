@@ -10,6 +10,7 @@
 #include "game.h"
 #include "lift.h"
 #include "machine.h"
+#include "places.h"
 
 namespace cps2recomp::progear {
 
@@ -45,15 +46,16 @@ constexpr uint32_t kSetContinue = 0xFF28EF, kSetDemoSound = 0xFF28ED, kSetDiffic
 // The mode (word; the jump table at 00DE28 runs on it). Found by tracing it through the board's start, the show and a
 // game:
 //   00 the warning, 0E the logos, 01 the title in the show, 05 a demonstration, 0D the title with credits or free play
-//   (then 04: Start is taken there, 00E90E), 0B the choice of pilot and gunner and the stage's start, 07 a stage played,
-//   08 continue and game over, 0C the ranking.
+//   (then 04: Start is taken there, 00E90E), 0B the choice of pilot and gunner and the stage's start, then a stage
+//   played: 07 by player 1 alone, 06 by player 2 alone, 00 by both (00F760), 08 continue and game over, 0C the ranking.
 constexpr uint32_t kMode = 0xFF3ECE;
 enum : uint16_t {
     kModeWarning = 0x00,
     kModeShowTitle = 0x01,
     kModeTitleStart = 0x04,
     kModeDemo = 0x05,
-    kModePlay = 0x07,
+    kModePlay2 = 0x06, // (player 2 alone)
+    kModePlay = 0x07,  // (player 1 alone; both: 0, kModeWarning's number)
     kModeContinue = 0x08,
     kModeChoose = 0x0B,
     kModeTitle = 0x0D,
@@ -66,13 +68,24 @@ enum : uint16_t {
 constexpr uint32_t kPlayers = 0xFF3ED0;
 constexpr uint16_t kPlayer1Out = 0x10, kPlayer2Out = 0x20;
 
+// A stage is being played: the mode then says by whom (00F760: 7 player 1 alone, 6 player 2 alone, 0 both), and 0 is the
+// board's warning too, when nobody plays
+inline bool Playing() {
+    const uint16_t mode = Ram16(kMode);
+    return mode == kModePlay || mode == kModePlay2 || (mode == kModeWarning && Ram16(kPlayers) != 0);
+}
+// The board's start and its warning
+inline bool Starting() {
+    return Ram16(kMode) == kModeWarning && Ram16(kPlayers) == 0;
+}
+
 // The stage (word, 0 the first of five): 07CDCA counts it on at a stage's end, with its double and its quadruple beside
 // it (FF3FA4, FF3FA6: the indexes the stage's tables are read with); a 5 is the ending (07CDE6). Found from a trace
 // through stages 1 to 3.
 constexpr uint32_t kStage = 0xFF3FA2, kStage2 = 0xFF3FA4, kStage4 = 0xFF3FA6;
 constexpr int kStages = 5;
 // 00E9C2: Start is taken on the title (the mode becomes 0B, the choice of pilot); the stage is 0, and is read from here
-constexpr uint32_t kGameBegins = 0x00E9C2;
+constexpr uint32_t kGameBegins = At(0x00E9C2);
 
 // The boss (byte): the stage's controller (a record at FF2952) sets +09 when the stage's scroll reaches its boss's place
 // (06AC5A; the table at 06ABC6 has, for each stage, where the music turns and where the boss comes), and the stage's end
@@ -114,7 +127,7 @@ constexpr int kMostPower = 4; // (levels 1 to 5)
 constexpr int kUnit = 64; // (64ths of a pixel)
 constexpr int kMostBombs = 9;
 // 0393DC: `bclr #4,(a6)` then `bne` to the ship's blast (039FAA): a ship (A6) hit this frame. 0393E4 goes on unhurt.
-constexpr uint32_t kShipHitTaken = 0x0393DC, kShipUnhurt = 0x0393E4;
+constexpr uint32_t kShipHitTaken = At(0x0393DC), kShipUnhurt = At(0x0393E4);
 // The game's tasks: slots of 0x40 bytes from FF2912, a task's number times 0x40 in (0092F0 starts one: the word its number
 // with bit 15 set, then a word 0 and three longs, D1-D3). Task 2 is player 1's ship (038FAC: 005464 in the table of
 // tasks at 005454) and 3 player 2's; the take-off of the first stage starts 2 (05C5BA), and the change of stage starts
@@ -127,7 +140,17 @@ constexpr uint32_t kTasks = 0xFF2912, kTaskSize = 0x40;
 constexpr int kShipTask = 2;
 constexpr uint16_t kShipStartX = 0x0C00;
 // 0396FA: `subq.w #1,0x22(a6)`, a bomb taken as it goes off
-constexpr uint32_t kBombTaken = 0x0396FA;
+constexpr uint32_t kBombTaken = At(0x0396FA);
+
+// --- the voices ---
+
+// The region (word, from the program's header at 0000C2: 0 Japan, 2 USA), read all through for the words and pictures.
+// Every region's set has the same samples and sound program, but the two routines the characters' voices are asked for
+// with return at once outside Japan: 0A6E3C (sound D1) tests it first and goes on at 0A6E46, and 0A7D20 (a sequence of
+// sounds, D0) tests it for those below 98 and goes on at 0A7D30. Japan's program has the same two (0A5B3E, 0A6A22).
+// (the Japanese game, games/progearj, speaks as it is: family::kVoicesLeftOut is false there and these are 0)
+constexpr uint32_t kVoice = At(0x0A6E3C), kVoicePlays = At(0x0A6E46);
+constexpr uint32_t kVoiceSequence = At(0x0A7D20), kVoiceSequencePlays = At(0x0A7D30);
 
 // The enemies' bodies: 0x50 records of 0x20 bytes from FF5C50 (07CD84 clears them up to FF6650), as many in use as FF38E4
 // and FF38E6 together (04DFC4); in use when bit 15 of the first word is set, and hitting when bit 14 is too; +02 up, +04
@@ -138,7 +161,7 @@ constexpr uint32_t kBodySize = 0x20;
 constexpr int kBodyRecords = 0x50;
 // 04DF7A: the hit test of a ship (A4) against the bodies and the shots, once a frame (0057E4: both ships in turn when
 // both play). The bodies' list is made during the frame and cleared before it ends.
-constexpr uint32_t kHitTest = 0x04DF7A;
+constexpr uint32_t kHitTest = At(0x04DF7A);
 // The enemies' shots: records of 0x40 bytes from FF7A90 (040A0A walks them each frame, at most 0x104 by FFFF38): in use
 // when bit 15 of the first word is set and none of 5180 (040ABA: a shot going or gone), +02 up and +04 across. Each is a
 // point: 040B02 tests it against the box FFFF7C holds for the ship (its +10-+16 round its middle: 2 pixels each way), and

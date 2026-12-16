@@ -67,8 +67,9 @@ void RegisterMusic() {
         {0x23, "ryu_ending", "Ryu's ending"},
         {0x3C, "staff_roll", "Staff roll"},
     };
-    if (ssf2t::family::kTuneBonus) { // (Super Street Fighter II's bonus stages: Super Turbo has none)
-        TheGame().songs.push_back({ssf2t::family::kTuneBonus, "bonus", "A bonus stage"});
+    // Super Street Fighter II's bonus stages: Super Turbo has none, and EX brings them back with their tune
+    if (const uint16_t bonus = ssf2t::IsEx() ? 0x3B : ssf2t::family::kTuneBonus) {
+        TheGame().songs.push_back({bonus, "bonus", "A bonus stage"});
     }
     if (ssf2t::family::kTuneFinal) { // (after the stages': Super Street Fighter II's last fight has M. Bison's stage's tune)
         auto &songs = TheGame().songs;

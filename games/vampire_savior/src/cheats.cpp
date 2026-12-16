@@ -10,8 +10,6 @@
 
 namespace cps2recomp {
 
-bool AttractMode(); // modes.cpp
-
 namespace {
     using namespace vsav;
 
@@ -28,9 +26,20 @@ namespace {
     }
 
     void Frame(Machine &) {
-        // (not in attract mode: with a coin in, the game waits for Start and shows nothing else)
-        if (FeatureOn("free_play") && !AttractMode() && Ram8(kCredits) < 2) {
-            SetRam8(kCredits, 2); // (two: a second player can always join)
+        // The game has free play of its own (vsav.h): the feature sets what the board's start sets for it, and Start
+        // lets a player in without a coin. Off, the operator's own free play stays, unless the menu's Free play is the
+        // board's (game.cfg's board_free_play): then it was switched off here
+        static bool forced = false;
+        if (FeatureOn("free_play")) {
+            if (!Ram8(kFreePlay)) {
+                SetRam8(kFreePlay, 1);
+                SetRam16(kCoinsPerCredit1, kFreePlayCoins);
+                SetRam16(kCoinsPerCredit2, kFreePlayCoins);
+                forced = true;
+            }
+        } else if (forced || (BoardKeepsFreePlay() && Ram8(kFreePlay))) {
+            SetRam8(kFreePlay, !BoardKeepsFreePlay() && Ram8(kCoinMode) == kCoinFreePlay);
+            forced = false;
         }
         if (!Fighting()) {
             return;

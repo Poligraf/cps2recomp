@@ -144,7 +144,7 @@ namespace {
             SetRam8(Var(c, kShakeLeft), static_cast<uint8_t>(c.Sub(Ram8(Var(c, kShakeLeft)), 1, 0, false, false))); // (subq.b: flags too)
         }
         Call(c, At(0x010352)); // AllHitTests (collision.cpp)
-        Call(c, At(0x0197CC)); // (nothing: an empty routine)
+        CallFrom(c, At(0x005632), At(0x0197CC)); // (nothing: an empty routine; a patched set may have its own there)
         Call(c, At(0x0127A4)); // (the score, and messages such as "First attack")
     }
 
@@ -188,6 +188,11 @@ namespace {
 
 void RegisterFight() {
     AddRewrite(At(0x005820), "RoundFighting", RoundFighting, kFreeFlags, 129);
+    // (Alpha 2 EX's rounds without a time limit, its A5+FD: at 0 its own routine sets the clock going again. The game's
+    // code does that frame)
+    RewriteWhen(At(0x005820), [](M68K &c) {
+        return !(c.patched && Ram8(Var(c, 0xFD)) && Ram8(Var(c, kRoundClock)) == 0 && Ram8(Var(c, kRoundClockPart)) == 1);
+    });
     AddRewrite(At(0x00559C), "RoundFrame", RoundFrame, kFreeFlags, 600);
     AddHook(At(0x026518), "ThrowDamage", ThrowDamage);
 }

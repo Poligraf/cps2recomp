@@ -15,8 +15,8 @@ a training mode.
 > please [report what you find](#feedback-and-contributing).
 
 **No game files are included.** You need your own copy of the game: the arcade ROM set `spf2t`
-(Europe, 960529) with its key file, from a board you own. **Only `spf2t` and `spf2ta` (Asia,
-960529) work**: the other revisions (`spf2tu`, `spf2xj`, `spf2th` and the rest) do not. This
+(Europe, 960529) with its key file, from a board you own. `spf2ta` (Asia, 960529) works too, and the USA's `spf2tu`
+(960620) as [a version of its own](../spf2tu/README.md); the other revisions (`spf2xj`, `spf2th` and the rest) do not. This
 project cannot help you get one.
 
 This project is not affiliated with, endorsed by, or sponsored by Capcom. *Super Puzzle Fighter II
@@ -52,8 +52,7 @@ the settings memory) is code written for this project, not an emulator
   every feature, and a Reset all options row.
 - **Rapid fire** (Game page): a button held down is pressed again and again, fifteen times a second, for the first
   button or for all of them; the first press is seen at once.
-- **Pure** plays exactly as the board does. **Enhanced** (the default) adds free play, pushing up to
-  drop the pair and custom colours. Every other feature is a switch of its own
+- **Pure** plays exactly as the board does. **Enhanced** (the default) adds free play and custom colours. Every other feature is a switch of its own
   ([the full list](docs/FEATURES.md)).
 - **Straight to the title** (on the Game page): at a start or a reset, everything before the title (the
   board's memory test, the notices, the introduction and its demonstration match) runs unseen, in a second
@@ -103,7 +102,7 @@ holds the aids below.
 | Start over | The round as it began (Backspace, or a gamepad's left shoulder) |
 | Stop, step, slow | Stop the game, go on one frame at a time, or play at a half, a quarter or an eighth of the speed (anywhere, not only in training) |
 
-Also: save states in nine slots, free play, pushing up to drop the pair at once, and a few cheats
+Also: save states in nine slots, free play, pushing up to drop the pair at once (off unless chosen, and never online), and a few cheats
 (either player cannot attack, player 1 wins quickly, the hidden challenger comes at the seventh
 stage). [docs/FEATURES.md](docs/FEATURES.md) has the whole list.
 
@@ -126,6 +125,31 @@ The game has three characters you only get with a code at the character choice: 
 With **Hidden characters** on (Game page; for player 1, player 2 or both) a kick chooses one outright:
 light kick Devilot, medium kick Akuma, hard kick Dan. The board's own codes still work, and a person
 playing one of them sends three quarters of the usual attack, as on the board.
+
+## X' (X Prime)
+
+[Super Puzzle Fighter II X'](https://github.com/KScl/puzzle-fighter-x-prime) by KScl puts the X' balance of *Super
+Puzzle Fighter II Turbo HD Remix* on the arcade game. The patch makes these changes:
+
+- Ryu, Sakura, Morrigan, Hsien-Ko and Felicia have new drop patterns.
+- Chun-Li sends 120% of the usual attack.
+- Devilot sends 85% of the usual attack. In the original game, she sends 75%.
+- Akuma sends 100% of the usual attack and takes 120% of each attack sent to him. In the original game, he sends 75%.
+- A diamond always sends 80% of the usual attack. X' removes the diamond trick.
+- To choose Devilot, Akuma or Dan, move the cursor down from the bottom row of the character select. You do not need
+  a code.
+- The board's settings have free play on by default. In this port, the Free play option decides, as in the original
+  game.
+- Handicaps are off by default, as in HD Remix. To use them, set Handicap to On on the Board page.
+- The screen shows an X' mark during a match, and "X' BALANCE PATCH" on the title screen.
+
+[Sirlin's write-up](https://www.sirlin.net/articles/balancing-puzzle-fighter) gives the reasons for the changes.
+
+This repository does not include the patch. To make the set, apply the IPS files from the patch's
+[release](https://github.com/KScl/puzzle-fighter-x-prime/releases) to your own `spf2t` set. The patch's readme gives
+the steps. Then show the launcher the zip, with `spf2t.zip` beside it. The launcher then lists X' as a mod of Super
+Puzzle Fighter II Turbo, with its own settings and saves. All of this port's features work with X'. The port supports
+only v1 of the patch. To play X' online, both players need the X' set.
 
 ## The picture
 
@@ -221,7 +245,7 @@ nothing until there are files), off in Pure.
 - The ROM set `spf2t` (*Super Puzzle Fighter II Turbo*, Europe 960529): `spf2t.zip` or a folder with
   the set's files, including `spf2t.key`. The launcher checks every file by checksum and tells you
   which is missing or different. The same release's other sets work too, each as the board plays in
-  its region: `spf2ta` (Asia 960529). Other revisions are refused: the port is made from this
+  its region: `spf2ta` (Asia 960529). The USA's `spf2tu` (960620) plays as [a version of its own](../spf2tu/README.md). Other revisions are refused: the port is made from this
   program, and its features use addresses found in it.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11,
   64-bit.

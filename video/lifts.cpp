@@ -206,7 +206,7 @@ namespace {
     bool VideoWrite(M68K &c) {
         const MoveTable &table = c.watchContext ? *static_cast<const MoveTable *>(c.watchContext) : g_moves;
         const auto found = table.moves.find(c.pc);
-        if (found == table.moves.end() || !c.nativeVideo) {
+        if (found == table.moves.end() || !c.nativeVideo || c.patched) { // (patched: Machine::TellVideo)
             return false;
         }
         const Move &move = found->second;

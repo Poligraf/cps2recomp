@@ -29,6 +29,26 @@ inline constexpr const char *kCharacterNames[kCharacters] = {
 // form's)
 inline constexpr uint8_t kFormOf[kCharacters - 18] = {0x04, 0x11, 0x02, 0x10, 0x0F, 0x00};
 
+// A character a patched set of the game adds (docs/TOOLKIT.md, "Patched sets"): the set, the number, the name, and the
+// character it is another form of (-1: none)
+struct PatchedCharacter {
+    const char *set;
+    int number;
+    const char *name;
+    int first;
+};
+inline constexpr std::array<PatchedCharacter, 0> kPatchedCharacters = {};
+
+// The names under the health bars are in rows, a word a character: a row's bytes (src/livetag.cpp)
+inline constexpr uint32_t kPanelRow = 0x30;
+
+// Where a patched set that has moved the characters' colours has them (sfa2.h: kColourSets, kEffectColours)
+struct PatchedColours {
+    const char *set;
+    uint32_t sets, effects;
+};
+inline constexpr std::array<PatchedColours, 0> kPatchedColours = {};
+
 // The hidden characters the "Hidden characters" feature gives for one who chooses the first form (src/training.cpp),
 // and what it says. (Gen's other form is left out: it is the style he changes to in a fight.)
 struct HiddenForm {
@@ -54,6 +74,9 @@ inline constexpr bool kGuardBothHelpers = true;
 // A stun's length: by chance and by character (a row of the table at 09814C for each, the row from the character's
 // own routine, 09AE84), src/player.cpp (022A12)
 inline constexpr bool kStunByCharacter = true;
+
+// A stunned player's every step clears the mark of a hit that knocks down (+134), src/player.cpp, Stunned (022036)
+inline constexpr bool kStunClearsKnockDown = true;
 
 // How much the super combo gauge of a player knocked down by a hit goes up, after a hit taken in the air (src/player.cpp,
 // ReelDown) (0227F2)
@@ -96,6 +119,9 @@ inline constexpr uint32_t kThrowTurnedInModes = 0;
 // The board's damage levels, as its test menu names them (src/board.cpp)
 inline constexpr const char *kDamageLevels[4] = {"Low", "Medium", "Normal", "High"};
 inline constexpr bool kDamageLevelsOwn = false; // (Alpha 2's own names, which the collection's other games share)
+
+// One frame less (src/early_picture.cpp, game.cfg's watches): this game's program has the scheme at the places it names
+inline constexpr bool kOneFrameLess = true;
 
 // The ROM file whose colours PalMod changes, and which set it is (src/colours.cpp)
 inline constexpr const char *kColoursFile = "sz2u.07", *kColoursFileWhose = "the USA set's, 960430";

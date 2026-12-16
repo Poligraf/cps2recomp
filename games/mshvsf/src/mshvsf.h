@@ -10,6 +10,7 @@
 #include "game.h"
 #include "lift.h"
 #include "machine.h"
+#include "places.h"
 
 #include <cstdint>
 
@@ -120,10 +121,22 @@ enum : uint16_t {
     kAkuma = 0x1E, kSakura = 0x20, kNorimaro = 0x22, kDan = 0x24, kCyberAkuma = 0x26, kMechZangief = 0x28,
     kDarkSakura = 0x2A, kShadow = 0x2C, kUSAgent = 0x2E, kMephisto = 0x30, kArmoredSpiderMan = 0x32
 };
-// The ones a player chooses on the board, with or without a code (not the last opponents, nor another release's)
+// Marvel Super Heroes vs. Street Fighter EX is being played (a patched set): Cyber-Akuma and Apocalypse are on the select
+// screen, and every character has four sets of colours
+inline bool Ex() {
+    for (const char *set : family::kExSets) {
+        if (cps2recomp::PatchedSet() == set) {
+            return true;
+        }
+    }
+    return false;
+}
+// The ones a player chooses on the board, with or without a code (not the last opponents, nor another release's). In EX
+// Cyber-Akuma too; Apocalypse is left out there as well, for the modes that choose for the player: his fight is his own
+// stage's alone.
 inline bool Choosable(int number) {
-    return (number & 1) == 0 && number >= kCyclops && number <= kArmoredSpiderMan && number != kNorimaro &&
-           number != kCyberAkuma;
+    return (number & 1) == 0 && number >= kCyclops && number <= kArmoredSpiderMan &&
+           (number != kNorimaro || family::kNorimaroPlays) && (number != kCyberAkuma || Ex());
 }
 // A word: who is in charge of the character, 0 itself (the player)
 constexpr uint32_t kControl = 0x06;
@@ -142,7 +155,7 @@ constexpr uint32_t kHitStop = 0x85;     // byte: steps both players stay frozen 
 // only while kCanBeHit is not 0.
 constexpr uint32_t kBoxTable = 0x6C, kAttackBoxes = 0x70, kHurtBoxes = 0x74, kThrowableBox = 0x7C, kPushBox = 0xA4;
 constexpr uint32_t kCanHit = 0x82, kCanBeHit = 0x83;
-constexpr uint32_t kPushTable = 0x137EE2;
+constexpr uint32_t kPushTable = At(0x137EE2);
 // What they throw: for each player a list of the records (longs, the newest last) ending at kThrownList (player 2's
 // 0x150 on)
 constexpr uint32_t kThrownList = 0xFFE32E, kThrownListSpace = 0x150;
@@ -174,12 +187,12 @@ struct KeptAt {
     uint32_t at, after;
 };
 inline constexpr KeptAt kCameraKept[] = {
-    {cps2recomp::HookAt(0x0A2F46), 0x0A2F5E}, {cps2recomp::HookAt(0x0A35A0), 0x0A35B8},
-    {cps2recomp::HookAt(0x0A36F0), 0x0A3708}, {cps2recomp::HookAt(0x0A3912), 0x0A392A},
-    {cps2recomp::HookAt(0x0A3A0A), 0x0A3A22}, {cps2recomp::HookAt(0x0A3BB4), 0x0A3BCC},
-    {cps2recomp::HookAt(0x0A40F6), 0x0A410E}, {cps2recomp::HookAt(0x0A44EE), 0x0A4506},
-    {cps2recomp::HookAt(0x0A5790), 0x0A57A8}, {cps2recomp::HookAt(0x0A58EA), 0x0A5902},
-    {cps2recomp::HookAt(0x0A5B64), 0x0A5B7C}, {cps2recomp::HookAt(0x0A5EDA), 0x0A5EF2}};
+    {cps2recomp::HookAt(At(0x0A2F46)), At(0x0A2F5E)}, {cps2recomp::HookAt(At(0x0A35A0)), At(0x0A35B8)},
+    {cps2recomp::HookAt(At(0x0A36F0)), At(0x0A3708)}, {cps2recomp::HookAt(At(0x0A3912)), At(0x0A392A)},
+    {cps2recomp::HookAt(At(0x0A3A0A)), At(0x0A3A22)}, {cps2recomp::HookAt(At(0x0A3BB4)), At(0x0A3BCC)},
+    {cps2recomp::HookAt(At(0x0A40F6)), At(0x0A410E)}, {cps2recomp::HookAt(At(0x0A44EE)), At(0x0A4506)},
+    {cps2recomp::HookAt(At(0x0A5790)), At(0x0A57A8)}, {cps2recomp::HookAt(At(0x0A58EA)), At(0x0A5902)},
+    {cps2recomp::HookAt(At(0x0A5B64)), At(0x0A5B7C)}, {cps2recomp::HookAt(At(0x0A5EDA)), At(0x0A5EF2)}};
 constexpr uint32_t kCameraLeft = 0x68, kCameraRight = 0x6A, kCameraTop = 0x6C;
 // How the camera moves, a byte (0A1C94 goes by it, or by the one two after it when a point character's +207 says): 0
 // after both players, 4 after player 1 alone; the game sets it every frame
@@ -203,6 +216,8 @@ constexpr int kWall = 0x15; // how near the picture's edge a player can go (011B
 // has chosen both characters
 constexpr uint32_t kChoosing = 0xFF4980, kChoosingSize = 0x20;
 constexpr uint8_t kChoosingDone = 7;
+// ... and on: 8 the speed box (Normal or Turbo, 00A9F2: skipped in some modes), 9 a wait, 10 the player all done
+constexpr uint8_t kChoosingFinished = 10;
 // The players' picks: words, player 1's first and second character, then player 2's (a round's records are made from
 // them, 0113D6 on: the record's byte +260 says which of the two it is); then a byte each, the colour each was chosen in
 constexpr uint32_t kPicks = 0xFF48B0;
@@ -223,8 +238,13 @@ constexpr uint16_t kSoundQueueMask = 0x3F0;
 // X-Men vs. Street Fighter's does). The record's byte kColourChoice picks the set; its long kPalette is where its
 // palettes are in the buffer the board shows from: player 1's first character's at set 0C, player 2's at 0F, their
 // second characters' at 12 and 15 (0113E6 on).
-constexpr uint32_t kColourTable = 0x1F172E;
-constexpr int kColourSetsEach = 2, kPalettesInSet = 3, kColoursInPalette = 16;
+constexpr uint32_t kColourTable = At(0x1F172E);
+// EX has four sets each (light or medium punch, kick, heavy punch, heavy kick), one character after another from Cyclops on
+// at the end of the program; its Apocalypse has the board's.
+inline int ColourSetsEach() {
+    return Ex() ? 4 : 2;
+}
+constexpr int kPalettesInSet = 3, kColoursInPalette = 16;
 constexpr uint32_t kColourSetSize = 0x60;
 constexpr uint32_t kColourChoice = 0x257, kPalette = 0x268;
 constexpr uint32_t kPaletteBuffer = 0x914000;

@@ -123,8 +123,8 @@ void RegisterBoard() {
     game.features.push_back({"board_handicap", kPage, "Handicap", "Whether two players choose handicap levels.", 0, {kAsSet, "Off", "On"}});
     game.features.push_back({"board_continue", kPage, "Continue", "Whether a game over can be continued.", 0, {kAsSet, "Off", "On"}});
     game.features.push_back({"board_demo_sound", kPage, "Demo sound", "Whether the attract mode plays sound.", 0, {kAsSet, "Off", "On"}});
-    AddHook(HookAt(0x001076), "SettingsRead", SettingsRead);
-    AddHook(HookAt(0x00A046), "GameBegins", GameBegins);
+    AddHook(HookAt(At(0x001076)), "SettingsRead", SettingsRead);
+    AddHook(HookAt(At(0x00A046)), "GameBegins", GameBegins);
 }
 
 } // namespace cps2recomp

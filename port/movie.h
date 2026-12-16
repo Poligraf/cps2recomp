@@ -16,6 +16,9 @@ struct Movie {
     using Pads = std::array<uint16_t, cps2recomp::Machine::kMaxPlayers>;
     std::map<uint64_t, Pads> changes;
     uint64_t lastConfirmedFrame = 0;
+    // (an online match's: begun at the title, the board's reset taken there first with nobody's controls, as
+    // Port::OnlineSkipIntro does; played back the same, before its first frame. "# start: title" in the file)
+    bool fromTitle = false;
     void BeginRecording();
     void RecordConfirmed(uint64_t frame, const Pads &pads);
     bool Load(const std::string &path);

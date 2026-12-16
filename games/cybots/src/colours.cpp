@@ -61,11 +61,11 @@ void RegisterColours() {
     d.ranges = Ranges;
     // The second of the set's program files has every machine's colours; PalMod never changes its first part, which
     // is the game's code
-    d.romFile = "cybe.04";
+    d.romFile = family::kColourFile;
     d.romFileAt = 0x080000;
     d.romFileSize = 0x80000;
     d.same = {0x080000, 0x090000};
-    d.romFileWhose = "Cyberbots' Europe 950424";
+    d.romFileWhose = family::kColourFileWhose;
     d.featureDescription = "Machines in the colours of the files in the \"palettes\" folder in the game's data folder: a "
                            "cybe.04 changed with PalMod, and text files, one a machine (Blodia.txt), which go before it. "
                            "With no files the game's own colours. They are taken when a player is coloured: at the next round.";

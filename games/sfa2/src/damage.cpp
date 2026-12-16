@@ -297,7 +297,7 @@ namespace {
             Call(c, At(0x010C76)); // (stunned)
         }
         // What the victim's character takes: a row by its character, a column by its own setting
-        c.a[0] = Mem8(c, victim + 0xA5) ? kTakesTableAuto : kTakesTable;
+        c.a[0] = Mem8(c, victim + 0xA5) ? TableNamedAt(c, At(0x010A0E), kTakesTableAuto) : TableNamedAt(c, At(0x010A02), kTakesTable);
         SetLow8(c.d[0], Mem8(c, victim + kCharacter));
         SetLow16(c.d[0], static_cast<uint16_t>((c.d[0] & 0x1F) << 5));
         SetLow16(c.d[4], c.d[0]);
@@ -342,7 +342,7 @@ namespace {
         }
         // A victim low on health: a random part more
         if (Ram16(victim + kHealth) < kLowHealth) {
-            c.a[0] = kLowHealthTable + static_cast<uint32_t>(static_cast<int16_t>(c.d[4]));
+            c.a[0] = TableNamedAt(c, At(0x010AAE), kLowHealthTable) + static_cast<uint32_t>(static_cast<int16_t>(c.d[4]));
             SetLow8(c.d[4], RandomPart(c));
             SetLow8(c.d[3], static_cast<uint8_t>((c.d[3] & 0xFF) + (c.d[4] & 0xFF)));
         }
@@ -357,7 +357,7 @@ namespace {
         // ... and a part more by the victim's character
         c.d[4] = 0;
         SetLow8(c.d[4], Mem8(c, victim + kCharacter));
-        c.a[0] = kCharacterRows;
+        c.a[0] = TableNamedAt(c, At(0x010AEE), kCharacterRows);
         SetLow8(c.d[4], Mem8(c, c.a[0] + (c.d[4] & 0xFFFF)));
         SetLow16(c.d[4], static_cast<uint16_t>((c.d[4] & 0xFFFF) << 7));
         c.a[0] = kCharacterTable + static_cast<uint32_t>(static_cast<int16_t>(c.d[4]));
@@ -385,6 +385,11 @@ void RegisterDamage() {
     game.features.push_back({"no_stun", "Cheats", "No stun", "Player 1 is never stunned (no stun builds up)."});
     game.features.push_back({"no_stun_2", "Cheats", "No stun, player 2", "Player 2 is never stunned (no stun builds up)."});
     AddRewrite(At(0x0108E2), "TakeDamage", TakeDamage, kFreeFlags, 1320);
+    // (Alpha 2 EX's own training mode has its damage, stun and health by changes inside this routine: the game's code
+    // does it there. Its sign is in video RAM: "TRNG", and then not 0 while it is on)
+    RewriteWhen(At(0x0108E2), [](M68K &c) {
+        return !(c.patched && Mem32(c, 0x92F9F8) == 0x54524E47 && Mem8(c, 0x92F9FC));
+    });
 }
 
 } // namespace cps2recomp

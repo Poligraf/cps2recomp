@@ -51,7 +51,7 @@ namespace {
         }
         const MatchWanted &wanted = modes::Wanted();
         for (int n = 0; n < 2; n++) {
-            if (wanted.characters[n] >= 0 && wanted.characters[n] < 2 * kCharacters) {
+            if (wanted.characters[n] >= 0 && wanted.characters[n] < 2 * Characters()) {
                 SetRam16(Player(n) + kCharacter, static_cast<uint16_t>(wanted.characters[n]));
             }
             if (wanted.colours[n] >= 0) {
@@ -107,7 +107,7 @@ void RegisterModes() {
     d.wideForSpare = marvel::WideForSpare;
     d.wideForPort = marvel::WideForPort;
     modes::Register(d);
-    AddHook(HookAt(0x008C4E), "StageChosen", StageChosen);
+    AddHook(HookAt(At(0x008C4E)), "StageChosen", StageChosen);
 }
 
 } // namespace cps2recomp

@@ -75,17 +75,18 @@ translate_games() {
     export TRANSLATED
 }
 
-# Every game's program, in $1/game-<id>/, and the collection's launcher, in $1/launcher/ (the rest: more
-# arguments for CMake)
+# Every game's program, in $1/games/ (one build of them all: the toolkit compiled once, then each game's own files), and
+# the collection's launcher, in $1/launcher/ (the rest: more arguments for CMake)
 build_programs() {
     build=$1; shift
     setup_ccache "$(basename "$build")"
     translate_games
     list=""
+    work="$ROOT/work"
+    [ "${NO_GAME_CODE:-}" = 1 ] && work="$build/no-game-code"
     for game in $GAMES; do
-        generated="$ROOT/work/$game"
+        generated="$work/$game"
         if [ "${NO_GAME_CODE:-}" = 1 ]; then
-            generated="$build/no-game-code-$game"
             mkdir -p "$generated/gen"
             (cd "$ROOT" && python3 tools/gamecfg.py --header "$generated/gen/game_info.h" "$game")
         elif ! ls "$generated"/gen/native_*.cpp >/dev/null 2>&1; then
@@ -99,11 +100,11 @@ build_programs() {
             echo "error: $game's graft is missing or made from an old map: run 'make GAME=$game' again first" >&2
             exit 1
         fi
-        cmake -S "$ROOT" -B "$build/game-$game" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME="$game" \
-            -DGAME_DIR="$ROOT/games/$game" -DWORK_DIR="$generated" $CCACHE_ARGS "$@" | grep "cps2recomp:"
-        cmake --build "$build/game-$game" --target "$game"
         list="$list${list:+;}$game"
     done
+    cmake -S "$ROOT" -B "$build/games" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAMES="$list" \
+        -DGAMES_ROOT="$ROOT/games" -DWORK_ROOT="$work" $CCACHE_ARGS "$@" | grep "cps2recomp:"
+    cmake --build "$build/games"
     cmake -S "$ROOT/launcher" -B "$build/launcher" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCOLLECTION=ON -DGAMES="$list" \
         -DGAME_NAME="$NAME" -DGAME_EXE="$EXE" -DAPP_ID="$APP_ID" -DHOME_ENV=CPS2RECOMP_HOME \
         -DDISCLAIMER="Not affiliated with Capcom." -DCOLLECTION_VERSION="$VERSION" $CCACHE_ARGS "$@" >/dev/null
@@ -113,7 +114,7 @@ build_programs() {
 copy_programs() {
     cp "$1/launcher/$EXE-launcher$3" "$2/"
     for game in $GAMES; do
-        cp "$1/game-$game/$game$3" "$2/"
+        cp "$1/games/$game$3" "$2/"
     done
 }
 check_archive() { # the archive
@@ -149,11 +150,15 @@ add_notices() {
     cp "$2/_deps/imgui-src/LICENSE.txt" "$1/licenses/DearImGui.txt"
     cp "$(find "$2/_deps/inter-src" -iname 'LICENSE*' | head -1)" "$1/licenses/Inter-OFL.txt"
     cp "$ROOT/recomp-common/launcher/flags-LICENSE.txt" "$1/licenses/flag-icons-MIT.txt"
-    # (the video recording's AAC encoder, FAAC, downloaded into each game's build: its licence, from the first; and the
-    # licence statements of minih264 and minimp4, CC0, from the ends of their files)
-    faac="$(ls "$(dirname "$2")"/game-*/_deps/faac-src/COPYING 2>/dev/null | head -1)"
-    [ -n "$faac" ] || { echo "error: no FAAC licence in $(dirname "$2")/game-*/_deps/faac-src" >&2; exit 1; }
+    # (the video recording's AAC encoder, FAAC, downloaded into the games' build: its licence; and the licence
+    # statements of minih264 and minimp4, CC0, from the ends of their files)
+    faac="$(dirname "$2")/games/_deps/faac-src/COPYING"
+    [ -f "$faac" ] || { echo "error: no FAAC licence in $(dirname "$2")/games/_deps/faac-src" >&2; exit 1; }
     cp "$faac" "$1/licenses/FAAC-LGPL-2.1.txt"
+    # (the .rar reader, libarchive, downloaded into the launcher's and the games' builds by recomp-common/archive.cmake)
+    libarchive="$2/_deps/libarchive-src/COPYING"
+    [ -f "$libarchive" ] || { echo "error: no libarchive licence in $2/_deps/libarchive-src" >&2; exit 1; }
+    cp "$libarchive" "$1/licenses/libarchive-BSD-2-Clause.txt"
     { for f in minih264e minimp4; do echo "$f (third_party/$f.h):"; awk 'NR > 3 && /^\*\//{exit} NR > 3' "$ROOT/third_party/$f.h" | tr -d '\r'; echo; done
     } > "$1/licenses/video-encoders.txt"
     # (the sound file decoders of the custom soundtrack: their licence statements, from the end of each file)

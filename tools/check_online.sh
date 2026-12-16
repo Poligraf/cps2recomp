@@ -52,8 +52,8 @@
 # The court (in the host's widescreen) must be the same on every machine and no wider than the board places its objects
 # in (a CPS-1's 512 columns). STAGE=N plays on the menu's stage N (2 unless said); SHOTS=N and PRESENTS=N write each
 # machine's picture (--shot-every) and window's frame (--present-every) every N frames into work/<id>/check, to look at.
-# WIDESCREEN=H:J (each 0 or 1; 1:0 unless said) gives the host and the joining side their own Widescreen: the match takes the
-# host's (netplay.cpp, Shared), so 0:1 is a 4:3 host with a joining side that likes widescreen, and 1:0 the reverse. A 4:3
+# WIDESCREEN=H:J (each 0 or 1; 1:1 unless said, 1:0 with BALL) gives the host and the joining side their own Widescreen:
+# the match is widescreen only when both have it (netplay.cpp), so 0:1 and 1:0 are 4:3 matches. A 4:3
 # Ball battle is looked at through a frame of the wider court (Port::Framed), made from the picture without the game's panel,
 # and a fighter the panel's test takes for the panel is missing from it (the Street Fighter II games' fighters, whose colour
 # sets vary): the court's log then says how many pixels that picture has different from the game's, and a fighter is
@@ -65,6 +65,9 @@
 # Its packets are later than the others' (90 ms, give or take 30), so that the mode's first frames are run again: FRAME in a
 # fight (3000: Alpha 3's) with the match's Widescreen not the Ball battle's own (as here) is where settings the mode
 # changes, kept outside the save state, bring the two games apart.
+# EARLY=1: what is pressed together on each machine is first run with a part of it, then again with all, before they are
+# sent, as Early frame does (--early-test); each machine must have done so. With NET_DELAY=0 the host runs its frames again.
+# FRAMES long enough to reach a fight (6000 for Super Turbo: none is run again in its first 3000).
 # SEATS=FRAME:LAYOUT (a match of four, or of two): the host changes the seats at FRAME (issue #448: --net-command
 # FRAME:seats=LAYOUT, e.g. 1200:1.0.3.2 swaps the sides at four machines, 1200:1.0 at two); every machine must make it, the same frame, and the logs and the
 # replay of the host's record still be the same.
@@ -152,7 +155,7 @@ done
 play=$("build/$GAME/$GAME" --list-features 2>&1 | awk -F'\t' '($2=="Game"||$2=="Cheats"||$2=="Display") && NF==5 &&
     $1 !~ /^(display_|window_size|run_ahead|custom_soundtrack|widescreen_walls|custom_colours)/ {print $1}' | paste -sd, -)
 # (WIDESCREEN=H:J, each 0 or 1: the host's and the joining side's own widescreen; the match takes the host's)
-wide=${WIDESCREEN:-1:0}
+wide=${WIDESCREEN:-$([ -n "${BALL:-}" ] && echo 1:0 || echo 1:1)}
 case "$wide" in [01]:[01]) ;; *) echo "WIDESCREEN: HOST:JOIN, each 0 or 1"; exit 1 ;; esac
 [ "${wide%%:*}" = 1 ] && play="${play:+$play,}widescreen"
 [ "${wide#*:}" = 1 ] && guest_set="${guest_set:+$guest_set,}widescreen"
@@ -245,9 +248,14 @@ if [ -n "$team_order" ]; then
     play="$play,tag_team_order=$team_order"
     guest_set="${guest_set:+$guest_set,}tag_team_order=$((1 - team_order))"
 fi
-# (the match has them but for the cheats, which are off on all sides: the replay is given the same)
-cheats=$("build/$GAME/$GAME" --list-features 2>&1 | awk -F'\t' '$2=="Cheats" {print $1}')
+# (the match has them but for the cheats and those never online (kFeatureNotOnline, 2048 in the flags), which are off
+# on all sides: the replay is given the same)
+cheats=$("build/$GAME/$GAME" --list-features 2>&1 | awk -F'\t' '$2=="Cheats" || int($3 / 2048) % 2 == 1 {print $1}')
 match=$(printf '%s\n' "$play" | tr ',' '\n' | grep -vxF "$cheats" | paste -sd, -)
+# (a match is widescreen only when it is of two players and both have it on: port/netplay.cpp)
+if [ "$wide" != 1:1 ] || [ $(( $(printf '%s+' "${counts[@]}") 0 )) -gt 2 ]; then
+    match=$(printf '%s\n' "$match" | tr ',' '\n' | grep -vx 'widescreen' | paste -sd, -)
+fi
 port=$((7900 + RANDOM % 1000))
 side() { # host | join..., then the program's arguments
     name=$1; shift
@@ -259,7 +267,7 @@ side() { # host | join..., then the program's arguments
     echo "$name sending with $profile ms:jitter:loss" >&2
     exec "build/$GAME/$GAME" --rom "$rom" --headless --frames "$frames" --settings "$work/online-$name.ini" \
         --eeprom "$work/online-$name.eeprom" --hash-log "$work/online-$name.txt" --net-service off \
-        --net-fake "$profile" ${SHOTS:+--shot-every "$SHOTS:$work/shot-$name-"} ${PRESENTS:+--present-every "$PRESENTS:$work/present-$name-"} "$@" 2> "$work/online-$name.err"
+        --net-fake "$profile" ${EARLY:+--early-test} ${SHOTS:+--shot-every "$SHOTS:$work/shot-$name-"} ${PRESENTS:+--present-every "$PRESENTS:$work/present-$name-"} "$@" 2> "$work/online-$name.err"
 }
 named() { # host | join... -> its name
     case "$1" in host) echo "Host P1" ;; join) echo "Joiner" ;; *) echo "Joiner ${1#join}" ;; esac
@@ -318,6 +326,11 @@ if [ -n "$first_to" ]; then
         fi
     done
     [ "$status" = 0 ] && echo "ok: all $machines playing machines took the host's $format choice"
+fi
+if [ -n "${EARLY:-}" ]; then
+    for name in host $joiners; do
+        grep -h '^early frame: ' "$work/online-$name.err" | sed "s/^/$name: /" | grep . || { echo "FAILED: $name ran no frame again"; status=1; }
+    done
 fi
 # (each machine's log ends where it last had every other's controls: the shortest is what all have)
 lines=$frames

@@ -85,6 +85,7 @@ namespace {
         out[29] = (o.markObjects && o.panelObject ? 1u : 0u) | (o.markFront ? 2u : 0u) | (overStage ? 8u : 0u) | ((o.frontLevel & 7u) << 4);
         // (bits 16-23: the stage's line under this one, Machine::guestShift)
         out[29] |= static_cast<uint32_t>(std::clamp(line - stageShift, 0, kHeight - 1)) << 16;
+        out[30] = raster.Plus() ? 1 : 0;
         if (raster.Cps1()) {
             out[21] = 1;
             out[22] = raster.Enable()[0] | (static_cast<uint32_t>(raster.Enable()[1]) << 8) | (static_cast<uint32_t>(raster.Enable()[2]) << 16);

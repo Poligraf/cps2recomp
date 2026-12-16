@@ -64,7 +64,9 @@ first *Darkstalkers*' twelve (`dstlk`), *Street Fighter Alpha*'s thirteen (`sfa`
 (`ssf2xjr1`), *Night Warriors*' fourteen (`nwarr`), *Marvel Super Heroes*' twelve (`msh`), *X-Men vs. Street
 Fighter*'s eleven (`xmvsf`), *Marvel Super Heroes vs. Street Fighter*'s twelve (`mshvsf`), *Marvel vs.
 Capcom*'s ten (`mvsc`), *X-Men: Children of the Atom*'s twelve (`xmcota`), *Super Gem Fighter*'s eight
-(`sgemf`) and *Cyberbots*' fourteen (`cybots`). The
+(`sgemf`), *Cyberbots*' fourteen (`cybots`), and the twelve of each classic *Street Fighter II* on the CPS-1
+board, as each of them draws them: *The World Warrior*'s (`sf2`), *Champion Edition*'s (`sf2ce`) and *Hyper
+Fighting*'s (`sf2hf`). The
 **Darkstalkers' stages** option (Display) puts each match on the opponent's stage in Darkstalkers, where it has one:
 twelve of the eighteen characters have (not Lilith, Q-Bee, B.B. Hood, Jedah, Lei-Lei or Donovan, who keep Vampire
 Savior's). Training's stage, the stage viewer and the endless and team battles have all of them by name. Each is run from that game's own stage code alone,

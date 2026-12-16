@@ -16,6 +16,7 @@ namespace cps2recomp {
 void DescribeEngine(); // engine.cpp
 void RegisterCoins(); // coins.cpp
 void CoinsFrame(Machine &machine);
+void CheatsFrame(Machine &machine); // cheats.cpp
 void RegisterCheats(); // cheats.cpp
 void RegisterTitle(); // title.cpp
 void TitleFrame(Machine &machine);
@@ -31,6 +32,7 @@ void RegisterColours(); // colours.cpp
 void RegisterBattle(); // battle.cpp
 void ChoosingBeforeFrame(Machine &machine);
 void RegisterTag(); // tag.cpp
+void RegisterEarlyPicture(); // early_picture.cpp
 void TagState(Archive &ar);
 
 // 00192C, the game's random number: a long divs (001938), then the number kept (00193E), as in X-Men vs. Street
@@ -38,7 +40,7 @@ void TagState(Archive &ar);
 // random number of its own: a block starting after the divs (where nothing is done) lets translated code take it where
 // the board does, or the game's numbers part from the board's.
 static void RandomNumberAsTheBoardDoes() {
-    AddHook(HookAt(0x00193C), "AfterRandomDivide", [](M68K &) { return false; });
+    AddHook(HookAt(mshvsf::At(0x00193C)), "AfterRandomDivide", [](M68K &) { return false; });
 }
 
 void RegisterStages(); // stages.cpp
@@ -51,21 +53,22 @@ void RegisterGame() {
     RegisterChoosing();
     // (the model viewer: the camera's way across chosen at 0A1C64, down at 0A1EEA; the characters are about twice as tall
     // as the Alpha games')
-    marvel::RegisterModel(HookAt(0x0A1C64), 80, HookAt(0x0A1EEA));
+    marvel::RegisterModel(HookAt(mshvsf::At(0x0A1C64)), 80, HookAt(mshvsf::At(0x0A1EEA)));
     RegisterColours();
     RegisterBattle();
     // (widescreen: the camera kept between its ends at 0A55AC, a character kept inside the picture at 011BB8)
-    marvel::RegisterWidescreen(HookAt(0x0A55AC), HookAt(0x011BB8));
+    marvel::RegisterWidescreen(HookAt(mshvsf::At(0x0A55AC)), HookAt(mshvsf::At(0x011BB8)));
     // (the routine that says whether an object is in the picture, at its test across: played wide, the wide picture's)
-    AddHook(HookAt(0x0021F0), "InPictureLoading", marvel::InPictureLoading);
-    AddHook(HookAt(0x002268), "InPicture", marvel::InPicture);
-    AddHook(HookAt(0x0022DA), "InPicture", marvel::InPicture);
+    AddHook(HookAt(mshvsf::At(0x0021F0)), "InPictureLoading", marvel::InPictureLoading);
+    AddHook(HookAt(mshvsf::At(0x002268)), "InPicture", marvel::InPicture);
+    AddHook(HookAt(mshvsf::At(0x0022DA)), "InPicture", marvel::InPicture);
     RegisterTag();
     RegisterCoins();
     RegisterCheats();
     RegisterTitle();
     RegisterBoard();
     RegisterMusic();
+    RegisterEarlyPicture();
     TheGame().beforeFrame = [](Machine &machine) {
         tag::BeforeFrame(machine);
         BoardBeforeFrame(machine);
@@ -86,6 +89,7 @@ void RegisterGame() {
         TitleFrame(machine);
         CoinsFrame(machine);
         tag::Frame(machine);
+        CheatsFrame(machine);
     };
     // (what the sources keep between frames, with save states and run-ahead's frames taken back)
     TheGame().state = [](Archive &ar) {

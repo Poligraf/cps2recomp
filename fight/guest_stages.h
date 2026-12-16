@@ -124,8 +124,9 @@ struct Guest {
     std::vector<uint32_t> fightersDrawn;
     int listRegister = 2;
     unsigned frontLevel = 0;
+    // (`soundEntry` 2: a ring of words instead, the tune's number a word, as the classic CPS-1 games keep it)
     uint32_t soundQueue = 0, soundQueueEnd = 0;
-    uint16_t soundQueueMask = 0xFFF;
+    uint16_t soundQueueMask = 0xFFF, soundEntry = 0x10;
     std::vector<uint16_t> stageTunes;
     bool StageAlone() const {
         return mainLoop != 0;
@@ -163,6 +164,16 @@ void LookFrame(Machine &machine);
 int Stages();
 const char *StageName(int stage); // (1 the first)
 bool Available(int stage);
+// The "Opponent's stages" feature (on the Stage page, each player's own online; each game that has it registers it with RegisterOpponentsStages): a match
+// is fought on one of the opponent's own stages, from every game in the collection whose set is here, and the game's
+// own stage for the match among them. A guest's stage is the character's where its list names it so ("Alpha 2: Ryu's
+// (moonlit snow)", "Gem Fighter: Chun-Li's and Sakura's (the elephant)"). Each match takes one of them (1 the guests'
+// first, 0 the game's own; -1: the character has none of the guests'), the next in turn each time the character is met
+// again: the same all through the match, whatever is run again (run-ahead, rollback), as long as the character fought
+// stays the same. It changes nothing of the game's play (online, each player sees their own).
+inline constexpr const char *kOpponentsFeature = "opponent_stages";
+void RegisterOpponentsStages();
+int OpponentsStage(const char *character);
 // The game's sources describe themselves and their guests, after the rest of their registering (this goes around the
 // frame's callbacks and the state's)
 void Register(const Host &host, std::vector<Guest> guests);

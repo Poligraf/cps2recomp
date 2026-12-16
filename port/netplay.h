@@ -88,6 +88,8 @@ public:
     int LocalPort() const { return raw.LocalPort(); }
     bool Six() const { return raw.Six(); }
     void Send(const NetAddress &to, const uint8_t *data, size_t size);
+    // ... through the relay, though the peer was not heard through it (nothing, when it can't be reached that way)
+    void SendRelayed(const NetAddress &to, const uint8_t *data, size_t size);
     int Receive(uint8_t *data, size_t size, NetAddress &from);
     // (the servers, as UdpSocket::Resolve gave them: the next tried when one says nothing for a moment (its port blocked,
     // say); the username and password; every packet through it, or not)
@@ -100,6 +102,9 @@ public:
     void Permit(const NetAddress &peer); // (a peer's address: its IP let through the relay)
     bool Through(const NetAddress &peer) const; // (whether a packet to it goes through the relay)
     bool HeardThrough(const NetAddress &peer) const; // (whether its packets came through the relay)
+    bool HeardDirectly(const NetAddress &peer) const; // (whether any packet from its IP came straight to this socket)
+    // A packet straight to it, never through the relay (nothing in `only`): a try at a direct way during a relayed match
+    void SendDirect(const NetAddress &to, const uint8_t *data, size_t size);
 
 private:
     UdpSocket raw;
@@ -121,7 +126,7 @@ public:
     static constexpr int kDefaultPort = 7845;
     // The packets' layout (2: the host's state sent at the start); two copies must have the same to play, and the
     // lobby shows only matches of this one (the launcher asks with it too)
-    static constexpr int kProtocol = 24; // (3: the version said in the hello and to the service; 4: the welcome's flags;
+    static constexpr int kProtocol = 30; // (3: the version said in the hello and to the service; 4: the welcome's flags;
                                         // 5: the welcome's program words, so two regions' sets play together;
                                         // 6: each player's name in the hello and the welcome, and the chat;
                                         // 7: two players at each machine, as the welcome says, and each one's controls;
@@ -143,7 +148,17 @@ public:
                                         // 22: no Ready: either player's pause in the menu, the host's "set" options of
                                         // the modes' pages and "again"; the training page all the host's;
                                         // 23: a CPS-1's timing as a board's is measured: not with the timing before;
-                                        // 24: and its QSound board's bus and raster counters)
+                                        // 24: and its QSound board's bus and raster counters;
+                                        // 25: either player's Reset game, "reset", the board started again for both;
+                                        // 26: the host's board settings ("set" of the Board page) and Restart the
+                                        // board, "reboot";
+                                        // 27: a CPS-2's timing as a board's is measured: not with the timing before;
+                                        // 28: Straight to the title from the board's reset run at once on each
+                                        // machine, the match begun at the title: Port::OnlineSkipIntro;
+                                        // 29: the set's score in the welcome with the game's own rounds won;
+                                        // 30: each machine's Early frame, One frame less and widescreen in the
+                                        // hello, its Early frame and One frame less in the start; the host's
+                                        // spectators counted in its controls)
     static constexpr int kMostSeats = 2;    // players at one machine
     static constexpr int kMostMachines = 4; // machines in a match: the host's, and up to three joining
     static constexpr int kMostAhead = 8;    // frames run on guessed controls at most
@@ -175,6 +190,10 @@ public:
         bool forward = true;
         int delay = kDefaultDelay;
         int runAhead = 0; // (this machine's run-ahead, as the others' network readout shows it: its own)
+        bool earlyFrame = false; // (... and its Early frame)
+        bool oneFrameLess = false; // (... and its One frame less, in the games that have it)
+        int widescreen = 0;      // (this machine's widescreen setting, 0 off: the match is widescreen only when all have it on)
+        std::string set;         // (hosting: the match's set, as the Set format's choice says it, "Casual", "FT3"...: for an invitation)
         std::string service = Service(); // (--net-service URL; "off": none, the host's address only)
         std::string renewCode, renewSecret; // (hosting again after a player left: the code they know, kept)
         bool listed = false;  // (--net-list) the match in the lobby: on the Online card's list of open matches
@@ -230,6 +249,11 @@ public:
     const std::string &Invitation() const {
         return invitation;
     }
+    // (hosting, --net-invite) the invited player had invited this one to the same game at about the same moment: the
+    // code of their match, which this side joins instead of hosting its own (Port::Tick); "" otherwise
+    const std::string &Crossed() const {
+        return crossed;
+    }
     bool Arcade() const {
         return settings.hosting && settings.arcade;
     }
@@ -258,6 +282,23 @@ public:
     // ... and a machine's run-ahead, as it said as the match began (-1: not known)
     int AheadOf(int machine) const {
         return machine >= 0 && machine < kMostMachines ? aheads[machine] : -1;
+    }
+    // ... and whether it has Early frame on, as it said as the match began (-1: not known)
+    int EarlyOf(int machine) const {
+        return machine >= 0 && machine < kMostMachines ? earlies[machine] : -1;
+    }
+    // ... and its One frame less (each player's own: port/netplay.cpp's Shared), -1: not known
+    int OneLessOf(int machine) const {
+        return machine >= 0 && machine < kMostMachines ? lesses[machine] : -1;
+    }
+    // The spectators watching the match: the host's own count, or as the host last said it
+    int SpectatorCount() const {
+        return settings.hosting ? static_cast<int>(viewers.size()) : spectatorsSaid;
+    }
+    // Whether widescreen was turned off for the match because another player has it off (each must have it on for
+    // the match to be widescreen: it changes where the fighters can go in some games)
+    bool WidescreenOff() const {
+        return widescreenOff;
     }
     // How steady the packets' time there and back is (ms: how far each differs from the usual, on average; the most of
     // any machine this one plays with); and the rollbacks of the last whole second: how many, and the most frames one
@@ -291,10 +332,18 @@ public:
     bool Ready(uint64_t frame);
     // The frame, with this machine's players' controls (People(Local()) of them, its first player's first): rollback
     // first if a guess was wrong, then the frame itself
-    void Frame(Port &port, const uint16_t *controls);
+    // (`hold`, Early frame's: its controls are not sent until SendHeld, Amend may change them until then)
+    void Frame(Port &port, const uint16_t *controls, bool hold = false);
+    // The frame just run, with other controls for this machine's players: run again, if it was run with them (no input delay)
+    void Amend(Port &port, const uint16_t *controls);
+    void SendHeld(); // (the controls held are sent)
     void BeginSet();
     const FirstTo &Set() const { return set; }
     bool SetFinished() const { return setFinished; }
+    // A set won and agreed on: the seconds left before the match closes (counted down on the screen, time for the
+    // players to say their good games in the chat); 0 until then
+    int SetClosingIn() const;
+    static constexpr uint64_t kSetShownMs = 10000; // (how long the game stands still on the set's result)
     // Why the match is over ("" while it goes on); and whether that is a failure (a desync, a machine lost)
     std::string ended;
     bool failed = false;
@@ -387,6 +436,13 @@ private:
     void WatchSend();
     void WatchCapture(Port &port);
     void WatchService();
+    // How this machine connected, told to the online service once, 10 seconds into the match (no addresses, no names):
+    // for finding out why matches go through the relay (the service's stats page)
+    void Report(uint64_t now);
+    // A relayed match keeps trying the direct way, as the two routers may let it through once both have sent: a probe
+    // to the other side's told addresses every second, straight from the game's socket. The first that comes back moves
+    // the match off the relay (RelaySocket::Through then sends straight to it)
+    void TryDirect(uint64_t now);
     RelaySocket socket;
     // (the handshake: the hello or the welcome, sent again until answered)
     std::vector<uint8_t> greeting;
@@ -444,11 +500,14 @@ private:
     uint64_t stunFirst = 0;
     int strict = -1; // (1: the servers saw two ports, 0: the same, -1: not known)
     bool stunSaid = false; // (the check's end said in the log)
-    std::future<HttpAnswer> asking, watchAsking;
+    std::future<HttpAnswer> asking, watchAsking, reportAsking;
+    uint64_t reportAt = 0;
+    bool reported = false;
     uint64_t askedAt = 0;
     uint64_t codeAt = 0; // (hosting: when the code was had, for how often it is asked about: Introduce)
     std::string secret;
     std::string invitation; // (hosting, --net-invite) what the service said came of it: Invitation()
+    std::string crossed;    // (... "crossed": the code of the invited player's match to join instead: Crossed())
     std::vector<NetAddress> candidates; // (joining: the host's addresses; hosting: those of each who joined by the code)
     std::vector<std::string> told;      // (hosting: the addresses of those, as the service said them)
     // (hosting: the service's numbers for those who joined by the code, and when each was first said, or that it came
@@ -460,6 +519,21 @@ private:
     std::vector<uint32_t> polledGone; // departures in the outstanding poll; retained in gone until acknowledged
     int toldPlayers = 0, toldHere = 0; // (hosting: the match's players and the host's, as the service was told them)
     uint64_t punchedAt = 0;
+    uint64_t candidatesAt = 0; // (hosting: when the last of them was told)
+    static constexpr uint64_t kRelayAfter = 3000; // (ms the direct ways are given before the relay's is tried for them)
+    void Punch(uint64_t now);  // (hosting: packets to those who joined by the code, which open the way for their hellos)
+    // (joining by a code) the host's packet came from an address the service didn't say: a strict router gives each
+    // place it sends to a port of its own, so this is the port that reaches the host from here. The hello goes there too
+    static constexpr size_t kMostLearned = 8;
+    size_t learned = 0;
+    void Punched(const NetAddress &from);
+    // (hosting, waiting: a STUN server asked every 15 seconds, or the router forgets the port the others were told; and
+    // when the answer is another address, `moved`: the service is told it, with the same code)
+    static constexpr uint64_t kKeepOpen = 15000;
+    NetAddress seenBy; // (the server seenAs is from)
+    bool keeping = false, moved = false;
+    void AskStun(uint64_t now);
+    void KeepOpen(uint64_t now);
     bool Introduce(uint64_t now, std::string &error);
     bool TakeStun(const uint8_t *data, int size, const NetAddress &from);
     std::string Addresses() const; // (this side's, as JSON)
@@ -488,6 +562,10 @@ private:
     int delay = kDefaultDelay;
     std::array<int, kMostMachines> delays{}; // (each machine's input delay: DelayOf)
     std::array<int, kMostMachines> aheads{}; // (each machine's run-ahead: AheadOf)
+    std::array<int, kMostMachines> earlies{}; // (... and its Early frame: EarlyOf)
+    std::array<int, kMostMachines> lesses{};  // (... and its One frame less: OneLessOf)
+    int spectatorsSaid = 0;     // (joining: the host's spectators, as its controls last said: SpectatorCount)
+    bool widescreenOff = false; // (hosting: widescreen off for the match, a joining machine having it off: WidescreenOff)
     uint64_t rollbackSecond = 0;              // (Rollbacks: the second counted, its rollbacks and their most frames,
     int rollbackCount = 0, rollbackMost = 0;  //  and the last whole second's)
     int rollbackLastCount = 0, rollbackLastMost = 0;
@@ -497,6 +575,7 @@ private:
     using Controls = std::array<uint16_t, kMostSeats>;
     std::array<std::array<Controls, kInputs>, kMostMachines> inputs{};
     std::array<uint64_t, kMostMachines> upTo{}; // each machine's controls are known for the frames before this
+    bool holding = false;     // (Frame's `hold`: upTo[local] a frame short of the controls there are)
     uint64_t Slowest() const; // (the least of the other machines')
     // A machine this one talks to: for the host, each joining machine; for a joining machine, the host
     struct Link {
@@ -507,6 +586,8 @@ private:
         uint32_t ticket = 0;
         int delay = kDefaultDelay; // (its input delay, as its hello said)
         int runAhead = -1;         // (... and its run-ahead)
+        int early = -1;            // (... and its Early frame)
+        int oneLess = -1;          // (... and its One frame less)
         uint64_t lastHeard = 0, greeted = 0;
         uint32_t chunksHad = 0;  // (hosting: the pieces of the state it has)
         int setTarget = 0;
@@ -521,6 +602,9 @@ private:
         uint64_t echoAt = 0;     // ... and when it came, ours
         double ping = -1;
         uint64_t relayNoted = 0, relayHeard = 0; // (the last "through a relay" said to it, and heard from it: kRelay)
+        uint64_t madeAt = 0; // (when its first packet made the link: the connection report)
+        uint64_t triedDirect = 0, offRelayAt = 0; // (the last try at a direct way, and when one was found: Netplay::TryDirect)
+        bool wasRelayed = false;
         double jitter = 0;       // (how far its times there and back differ from `ping`, on average)
         int farthest = 0;        // (from the host) the longest ping of the other joining machines to it, ms
         // (the chat to it: the lines it hasn't said it has, and when they were last sent; and the lines from it, all
@@ -529,6 +613,7 @@ private:
         uint32_t said = 0, heardUpTo = 0;
         uint64_t saidAt = 0;
     };
+    bool LinkRelayed(const Link &link, uint64_t now) const; // (its packets go, or come, through a relay)
     std::vector<Link> links;
     Link *LinkFrom(const NetAddress &from);
     int LinkPing(const Link &link) const;

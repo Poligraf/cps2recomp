@@ -9,6 +9,7 @@
 #include "game.h"
 #include "lift.h"
 #include "machine.h"
+#include "places.h"
 
 #include <cstdint>
 
@@ -121,7 +122,7 @@ constexpr uint32_t kHitStop = 0x85;     // byte: steps both players stay frozen 
 // says a throw. Bytes: attacks hit only while kCanHit is not 0, and it is hit only while kCanBeHit is not 0.
 constexpr uint32_t kBoxTable = 0x6C, kAttackBoxes = 0x70, kHurtBoxes = 0x74, kThrowableBox = 0x7C, kPushBox = 0xA4;
 constexpr uint32_t kCanHit = 0x82, kCanBeHit = 0x83;
-constexpr uint32_t kPushTable = 0x08B022;
+constexpr uint32_t kPushTable = At(0x08B022);
 // What they throw: for each player a list of the records (longs, the newest last) ending at kThrownList (player 2's
 // 0x150 on), the list's end where a long is a player's record or less (the hitbox script)
 constexpr uint32_t kThrownList = 0xFFE3D8, kThrownListSpace = 0x150;
@@ -153,12 +154,12 @@ struct KeptAt {
     uint32_t at, after;
 };
 inline constexpr KeptAt kCameraKept[] = {
-    {cps2recomp::HookAt(0x0712D2), 0x071302}, {cps2recomp::HookAt(0x07185C), 0}, {cps2recomp::HookAt(0x071994), 0},
-    {cps2recomp::HookAt(0x071B9E), 0}, {cps2recomp::HookAt(0x071C7E), 0}, {cps2recomp::HookAt(0x071E54), 0},
-    {cps2recomp::HookAt(0x071EDC), 0}, {cps2recomp::HookAt(0x072496), 0x0724C6}, {cps2recomp::HookAt(0x072B0A), 0},
-    {cps2recomp::HookAt(0x072B90), 0}, {cps2recomp::HookAt(0x072C96), 0}, {cps2recomp::HookAt(0x072D26), 0},
-    {cps2recomp::HookAt(0x072E16), 0}, {cps2recomp::HookAt(0x072E8E), 0}, {cps2recomp::HookAt(0x07460A), 0},
-    {cps2recomp::HookAt(0x074752), 0}};
+    {cps2recomp::HookAt(At(0x0712D2)), At(0x071302)}, {cps2recomp::HookAt(At(0x07185C)), 0}, {cps2recomp::HookAt(At(0x071994)), 0},
+    {cps2recomp::HookAt(At(0x071B9E)), 0}, {cps2recomp::HookAt(At(0x071C7E)), 0}, {cps2recomp::HookAt(At(0x071E54)), 0},
+    {cps2recomp::HookAt(At(0x071EDC)), 0}, {cps2recomp::HookAt(At(0x072496)), At(0x0724C6)}, {cps2recomp::HookAt(At(0x072B0A)), 0},
+    {cps2recomp::HookAt(At(0x072B90)), 0}, {cps2recomp::HookAt(At(0x072C96)), 0}, {cps2recomp::HookAt(At(0x072D26)), 0},
+    {cps2recomp::HookAt(At(0x072E16)), 0}, {cps2recomp::HookAt(At(0x072E8E)), 0}, {cps2recomp::HookAt(At(0x07460A)), 0},
+    {cps2recomp::HookAt(At(0x074752)), 0}};
 // How the camera moves, a byte (070232 goes by it, or by the one two after it when a player's +257 says): 0 after both
 // players, 4 after player 1 alone (070320: its middle 0x100 on from the camera's word); the game sets it every frame
 constexpr uint32_t kCameraWay = 0xFF53E8;
@@ -192,14 +193,27 @@ constexpr uint16_t kSoundQueueMask = 0x3F0;
 // --- the characters' colours ---
 
 // A character's colours, in the ROM: a long a character (by its word kCharacter) at kColourTable, the first of its sets,
-// kColourSetsEach of them kColourSetSize apart, each kPalettesInSet palettes of 16 colours (words, 4 bits each of red,
+// two of them kColourSetSize apart, each kPalettesInSet palettes of 16 colours (words, 4 bits each of red,
 // green and blue; the game keeps the brightness the palette buffer had). The round's start copies the player's set to
 // its colour sets in the buffer (009F64: kColourTable, then + 0x60 for the kick's; Rogue's has one palette). The
 // player's byte kColourChoice picks the set: 0 a punch chose the character, 1 a kick. The record's long kPalette is
 // where its palettes are in the buffer the board shows from (914000, 0x20 bytes a colour set): player 1's point
 // character's at set 0C, player 2's at 0F, their partners' at 12 and 15 (00FFC0).
-constexpr uint32_t kColourTable = 0x1145A8;
-constexpr int kColourSetsEach = 2, kPalettesInSet = 3, kColoursInPalette = 16;
+constexpr uint32_t kColourTable = At(0x1145A8);
+constexpr int kPalettesInSet = 3, kColoursInPalette = 16;
+// EX (a patched set) has two sets more each but Apocalypse's: the byte is 2 for the heavy punch and 3 for the heavy kick,
+// and a second table, in the ROM EX fills, has where a character's two are.
+inline uint32_t ExColourTable() {
+    for (const family::ExSet &set : family::kExSets) {
+        if (cps2recomp::PatchedSet() == set.name) {
+            return set.colourTable;
+        }
+    }
+    return 0;
+}
+inline bool Ex() {
+    return ExColourTable() != 0;
+}
 constexpr uint32_t kColourSetSize = 0x60;
 constexpr uint32_t kColourChoice = 0x217, kPalette = 0x228;
 constexpr uint32_t kPaletteBuffer = 0x914000;

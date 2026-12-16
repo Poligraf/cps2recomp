@@ -30,11 +30,11 @@ bool ModelViewer();
 namespace {
     using namespace sfa3;
 
-    constexpr uint32_t kColourTable = 0x32C094;
+    constexpr uint32_t kColourTable = At(0x32C094);
     constexpr int kColourSetsEach = 6, kPalettesInSet = 5;
     constexpr uint32_t kColourSetSize = kPalettesInSet * 16 * 2;
     // Where the sets end (the effects' table follows), and the effects' palettes, to the stages' table (3383B4)
-    constexpr uint32_t kColourSetsEnd = 0x3329D4, kEffectColours = 0x332A14, kEffectColoursEnd = 0x3383B4;
+    constexpr uint32_t kColourSetsEnd = At(0x3329D4), kEffectColours = At(0x332A14), kEffectColoursEnd = At(0x3383B4);
     constexpr uint32_t kIsm = 0x132;                       // a player's byte: FF X-ism, 0 A-ism, 1 V-ism
     constexpr uint32_t kColours = 0x14C, kColoursTo = 0x150; // longs (01F986)
 
@@ -76,7 +76,14 @@ namespace {
 
 // Where a character's set of colours is in the ROM (set: (ism + 1) * 2 + choice), for the tag style's newcomer
 // (livetag.cpp)
+// (Alpha 3 MAX: a fighter of its own has its sets where the long at B676A0 + its number * 4 says, E2100, the offset of
+// the set added as here)
 uint32_t CharacterColourSet(int number, int set) {
+    if (MaxSet() && (number >= kCharacters || !kCharacterNames[number]) && CharacterName(number)) {
+        const uint8_t *at = Program(0xB676A0 + static_cast<uint32_t>(number) * 4);
+        const uint32_t sets = static_cast<uint32_t>(at[0]) << 24 | at[1] << 16 | at[2] << 8 | at[3];
+        return sets + static_cast<uint32_t>(set) * kColourSetSize;
+    }
     return SetAddress(number, set);
 }
 
@@ -93,14 +100,15 @@ void RegisterColours() {
     d.ranges = Ranges;
     // The seventh of the set's program files has every character's colours (and the stages' and other palettes); PalMod
     // never changes its first part, which is the game's data
-    d.romFile = "sz3.09c";
+    d.romFile = family::kColoursFile;
     d.romFileAt = 0x300000;
     d.romFileSize = 0x80000;
     d.same = {0x300000, 0x320000};
-    d.romFileWhose = "Street Fighter Alpha 3's, 980904";
-    d.featureDescription = "Characters in the colours of the files in the \"palettes\" folder in the game's data folder: an "
-                           "sz3.09c changed with PalMod, and text files, one a character (Sakura.txt), which go before it. With "
+    d.romFileWhose = family::kColoursFileWhose;
+    static const std::string words = std::string("Characters in the colours of the files in the \"palettes\" folder in the game's data folder: an ") +
+                                     family::kColoursFile + " changed with PalMod, and text files, one a character (Sakura.txt), which go before it. With "
                            "no files the game's own colours. They are taken when a player is coloured: at the next round.";
+    d.featureDescription = words.c_str();
     d.originalHelp = "# To change them, copy this file to the palettes folder and change the colours there. Each set is\n"
                      "# chosen by the ism and the button that chose it ([XP]: X-ism with a punch, [XK]: with a kick, then\n"
                      "# [AP] [AK] for A-ism and [VP] [VK] for V-ism) and has five lines of 16 colours; the character is\n"

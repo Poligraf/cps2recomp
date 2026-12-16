@@ -29,8 +29,21 @@ namespace {
         return Ram16(kMode) == kModeGame && Ram16(kGameStep) == kGameMatch && Ram16(kMatchStep) >= 6 && Ram16(kMatchStep) <= 0x10;
     }
 
+    // The opponent's name, as the stages' lists name characters: the computer's, or player 2's in a two-player match
+    const char *OpponentName() {
+        const int against = Ram8(Player(0) + kPerson) ? 1 : 0;
+        const uint8_t character = Ram8(Player(against) + kCharacter);
+        if (IsAkuma(Player(against))) {
+            return "Akuma";
+        }
+        return character < kCharacters ? kCharacterNames[character] : nullptr;
+    }
+
     // The stage wanted now, 1 the guests' first (fight/all_guests.h's order); 0 this game's own
     int Wanted() {
+        if (BonusStage() && !modes::StageViewer()) {
+            return 0; // (a bonus stage is the game's: another's drawn over it hides the car)
+        }
         if (BattleMode()) {
             // (a mode's stages are this game's own, but the player's stage when it is one of the guests': BattleStage)
             const int chosen = BattleStage();
@@ -42,6 +55,13 @@ namespace {
         }
         if (wanted >= 1 && wanted <= kStages) {
             return 0;
+        }
+        // (the opponent's own: one of its stages in every game, in turn)
+        if (FeatureOn(guest_stages::kOpponentsFeature) && InMatch()) {
+            const int stage = guest_stages::OpponentsStage(OpponentName());
+            if (stage >= 0) {
+                return stage;
+            }
         }
         if (!FeatureOn("other_stages") || !InMatch()) {
             return 0;
@@ -69,8 +89,9 @@ void RegisterStages() {
         return IsAkuma(Player(player)) ? "Akuma" : who < kCharacters ? kCharacterNames[who] : nullptr;
     };
     Game &game = TheGame();
-    // (Display: it changes nothing of the game's play; online, each player sees the stage of their own choice)
-    game.features.push_back({"other_stages", "Display", "Other games' stages",
+    // (on the Stage page, after its Stage choice; it changes nothing of the game's play: online, each player sees
+    // the stage of their own choice, port/netplay.cpp)
+    game.features.push_back({"other_stages", "Stage", "Other games' stages",
                              "An arcade match is fought on a stage of another game's, as that game shows it, its music too: "
                              "the other fighting games in the collection, those whose ROM sets are there (beside this "
                              "game's, or chosen on their pages in the launcher). The menu's Stage page and the stage "
@@ -90,7 +111,8 @@ void RegisterStages() {
     host.stageTunes.assign(std::begin(kStageTunes), std::end(kStageTunes));
     host.wanted = Wanted;
     host.feature = "other_stages";
-    guest_stages::Register(host, guests::AllBut("ssf2t"));
+    guest_stages::RegisterOpponentsStages();
+    guest_stages::Register(host, guests::AllBut(family::kGuestId));
 }
 
 } // namespace cps2recomp

@@ -40,7 +40,7 @@ void ChoosingBeforeFrame(Machine &machine) {
 }
 
 void RegisterChoosing() {
-    AddHook(HookAt(0x008F1C), "Chosen", Chosen);
+    AddHook(HookAt(At(0x008F1C)), "Chosen", Chosen);
     TheGame().features.push_back({"hidden_characters", "Game", "Hidden characters",
                                   "The hidden characters with no code: hold Start as you choose a character, and press a punch for "
                                   "Dr. Doom or a kick for Thanos."});

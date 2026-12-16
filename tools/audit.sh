@@ -31,9 +31,9 @@ check "every game has its game.cfg" "$(grep -E '^games/[^/]+/' "$LIST" | cut -d/
 # (docs/evidence/: the comparisons with the boards' models, docs/ARCADE_ACCURACY.md, video included; the app's own icon,
 # drawn from scratch by assets/icon/icon.py, and its Android forms)
 check "no pictures but the README's, the evidence's and the icon's, no sound, no video but the evidence's" "$(grep -iE '\.(png|jpe?g|gif|bmp|ppm|webp|mp4|mov|webm|wav|ogg|mp3|flac)$' "$LIST" | grep -vE '^docs/screenshots/([a-z0-9_]+/)?[a-z0-9-]+\.(png|jpg|gif)$' | grep -vE '^docs/evidence/[a-z0-9-]+\.(png|gif|mp4)$' | grep -vx 'recomp-common/launcher/flags\.png' | grep -vE '^assets/icon/png/icon-[0-9]+\.png$' | grep -vE '^android/app/src/main/res/mipmap-[a-z]+/ic_launcher(_round|_foreground)?\.png$' || true)"
-# (the published checksums of the libraries the builds download, the commits they are pinned to, and the hashes of
-# the copied files, are not keys)
-check "no key-like hex strings (32 digits or more)" "$(grep_files '(^|[^0-9a-fA-F.])[0-9a-fA-F]{32,}([^0-9a-fA-F]|$)' | grep -vE 'URL_HASH SHA256=[0-9a-f]{64}|SHA256=[0-9a-f]{64}|_COMMIT=[0-9a-f]{40}$|= [0-9a-f]{64} \]|^recomp-common/COMMIT:|^\.github/workflows/' || true)"
+# (the published checksums of the libraries the builds download, the commits they are pinned to, the hashes of
+# the copied files, and the SHA-1s of the ROM sets' files in the ROM managers' list, as MAME publishes them, are not keys)
+check "no key-like hex strings (32 digits or more)" "$(grep_files '(^|[^0-9a-fA-F.])[0-9a-fA-F]{32,}([^0-9a-fA-F]|$)' | grep -vE 'URL_HASH SHA256=[0-9a-f]{64}|SHA256=[0-9a-f]{64}|_COMMIT=[0-9a-f]{40}$|= [0-9a-f]{64} \]|^recomp-common/COMMIT:|^\.github/workflows/|^dat/cps2recomp\.dat:[0-9]+:[[:space:]]+<rom name=\"[^\"]+\"( merge=\"[^\"]+\")? size=\"[0-9]+\" crc=\"[0-9a-f]{8}\" sha1=\"[0-9a-f]{40}\"/>$' || true)"
 # (a CPS-2 board's key is two 32-bit numbers; a tool that wrote key files from them was taken out, and neither
 # it nor its numbers may come back)
 check "no board key written out, and no tool that writes key files" "$(grep_files 'makekey\.py[^|]*[ =](0x)?[0-9a-fA-F]{8}[ ,]+(0x)?[0-9a-fA-F]{8}\b' || true; grep -iE '(^|/)makekey' "$LIST" || true)"
@@ -49,7 +49,9 @@ check "no file over 512 KB (the README's pictures: 6 MB; the evidence's: 50 MB, 
 check "no names of ports that are still private" "$(grep_files -i -e 'snesrecomp' -e 'fighting.?vipers' -e 'bonkers' -e 'muscle.?march-dev' || true)"
 check "no words that point to where game files or keys are found" "$(grep_files -i -e 'archive\.org' -e 'rom ?sites?\b' -e 'emuparadise' -e 'vimm' -e 'romsfun' -e 'cps2crpt\.c' -e 'torrent' -e 'download (the|a|an) (rom|rom set|key|key file)' || true)"
 check "no submodules" "$(git ls-files -s | awk '$1 == "160000" {print $4}'; [ ! -f .gitmodules ] || echo .gitmodules)"
-check "no patch files" "$(grep -iE '\.(patch|diff)$|(^|/)patches/' "$LIST" || true)"
+# (one exception, the owner's decision: utils/csl-patcher/site/index.html holds BPS patches as base64, the differences between two
+# mods and the player's own set. No other file may hold a BPS or IPS patch that way)
+check "no patch files, nor patches inside other files (but utils/csl-patcher/site/index.html's)" "$(grep -iE '\.(patch|diff|bps|ips|ups|xdelta)$|(^|/)patches/' "$LIST" || true; grep_files -l -e 'QlBTM[A-Za-z0-9+/]{20}' -e 'UEFUQ0[A-Za-z0-9+/]{20}' | grep -vx 'utils/csl-patcher/site/index\.html' || true)"
 check "no emulator's sources in the tree" "$(grep -iE '(^|/)(third_party|vendor|external|deps)/.+/.+|(^|/)(mame|fbneo|fbalpha|musashi|libretro)[^/]*/' "$LIST" || true)"
 # Files of another project's say so in their first lines; each must be one THIRD_PARTY_NOTICES.md lists
 check "files of another project's are only the ones the notices list" "$(grep_files -l -e '^(//|#) *license: *BSD' -e 'SPDX-License-Identifier: (GPL-3\.0-or-later|BSD|MIT|Zlib)' \

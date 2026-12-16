@@ -14,7 +14,7 @@ as each attack needs, Alpha counters, techs throws, recovers in the air, rises q
 **alternative modes** (attract mode, the stage and model viewers, survival, endless battle, ring out, and the tag team
 battle with its Marvel-style tag style), **widescreen**, **custom colours** with a colour editor, the **hidden
 characters** with no code (Balrog, Juni and Juli), and the features every game shares: free play, straight to the
-title, the board's operator settings, cheats, save states, run-ahead, the board's speed, a custom soundtrack.
+title, the board's operator settings, cheats, save states, run-ahead, One frame less (16 ms less lag), the board's speed, a custom soundtrack.
 
 **[Get started: download it and play →](#playing)**
 
@@ -80,6 +80,8 @@ checked against an interpreter of the same program ([how it was made](PROGRESS.m
   [More →](../../docs/TIMING.md)
 - **Run-ahead** (Game page): what you press seen a frame or two sooner than on the board, with the game running
   exactly as without it.
+- **One frame less** (experimental, Game page, Input latency): the picture the game holds back a frame shown at once,
+  16 ms less lag with the game exactly the same ([how it is measured](../../docs/LATENCY.md)).
 - **A custom soundtrack**: your own music in place of the board's, with the board's sound effects and voices: a folder
   of music plays as a playlist (in order or shuffled), or files named for the game's songs replace those songs. The
   `songs.txt` the game writes in the soundtrack folder names its music: each character's theme, the ladder's last
@@ -242,12 +244,33 @@ changed, and the test menu shows the board's own values.
 | Demo sound | Off, On | On |
 | Regulation (the blood) | Off (red, as in Japan), On (white) | On |
 
+## Street Fighter Zero 3 in English
+
+[Street Fighter Alpha 3's English Restoration](https://arcadepatches.com/sfa3-restoration/) by Steve Gordon (strygo) is the Japanese
+release with all its win quotes, rival dialogue and endings in English. Its kit makes two sets from your own `sfz3j.zip`:
+`sfa3ru.zip` (USA) and `sfz3rj.zip` (the Japanese text, with the picture fixes). Show the launcher the one you want; it is then
+in the Version list. Version rc7 is the one supported.
+
+![Rival dialogue in the English Restoration](../../docs/screenshots/sfa3/restoration.png)
+
+## Street Fighter Alpha 3 MAX
+
+[Street Fighter Alpha 3 MAX](https://arcadepatches.com/sfa3-double-upper-cps2/) by Steve Gordon (strygo) is the PSP's Alpha
+3 MAX as an arcade set: Guile, Fei Long, Dee Jay, T. Hawk, Evil Ryu, Shin Akuma, Eagle, Maki, Yun and Ingrid join the
+fighters, with Balrog, Juli and Juni on the character screen, and their stages, story scenes and endings. It plays on its
+own board, strygo's CPS+, which the port has. Its kit makes `sfa3max.zip` from your own Alpha 3 sets and discs, as its
+page says. Show the launcher that zip; it is then in the Version list. Version rc2 is the one supported. The training
+mode, the Alternative modes and the menus' character lists have the new fighters; the colour editor has Alpha 3's own.
+
+![Alpha 3 MAX's character screen](../../docs/screenshots/sfa3/max-select.png)
+
 ## What you need
 
 - The ROM set `sfa3u` (*Street Fighter Alpha 3*, USA 980904): `sfa3u.zip` (with `sfa3.zip` beside it if your collection
   keeps the shared files there) or a folder with the set's files, including `sfa3u.key`. The launcher checks every file
   by checksum and tells you which is missing or different. The same release's other sets work too, each as the board
-  plays in its region: `sfa3` (Europe 980904), `sfz3a` (Asia 980904) and `sfa3h` (Hispanic 980904). Other revisions are
+  plays in its region: `sfa3` (Europe 980904), `sfz3a` (Asia 980904) and `sfa3h` (Hispanic 980904). Japan's
+  earlier `sfz3jr1` (980727) plays too, as [a version of its own](../sfz3jr1/README.md). Other revisions are
   refused: the port is made from this program, and its features use addresses found in it.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with six buttons is recommended.

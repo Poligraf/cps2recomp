@@ -21,8 +21,10 @@ Each player needs the game and its ROM set. The launcher's **Online** page (in t
 - **Waiting room**: you first, saying whether the others see you (ready to play, once you have a name), then the other
   players whose Online page is open now, under their names. Choose a game and press
   **Invite** next to someone: your game starts and hosts a match, and they see the invitation on their Online page,
-  naming you and the game, with **Accept** and **Decline** (and **Add…** if they haven't that game's ROM set). Accept
-  starts their game and joins yours; your game's wait says if they declined. You're in the waiting room while your
+  naming you, the game and the match's set (a casual match, or a first-to-3, 5 or 10 set: your **Set format**), with
+  **Accept** and **Decline** (and **Add…** if they haven't that game's ROM set). Accept starts their game and joins
+  yours; your game's wait says if they declined. If you both press Invite on each other for the same game at about the
+  same moment, the second one's game joins the first one's match instead of hosting its own, so the two connect. You're in the waiting room while your
   Online page is open and you've set **Your name**, unless you switch off **Let others invite me**. An invitation never
   interrupts a game: it waits on the Online page. **Block** (on a player or an invitation) hides the two of you from
   each other; **Unblock all** undoes it. Nobody's address is shown, only names.
@@ -40,7 +42,8 @@ Each player needs the game and its ROM set. The launcher's **Online** page (in t
   into your game as it is and press Start to challenge you. Esc asks whether to stop hosting.
 
 All players and viewers need the **same version and build** of CPS-2 Recomp; the launcher shows its version at the
-top of the sidebar. This version uses protocol 16 (each player's run-ahead said for the network stats, and Casual's score). All playing
+top of the sidebar. This version uses protocol 30 (each player's Early frame said for the network stats, the host's spectators counted
+for the players, and widescreen only when everyone has it on). All playing
 machines and viewers need the same build even when two downloads display the same release number.
 A match on another version is greyed in Online matches, and a code for one says so. Your ROM sets can be different
 regions of the same game (`mvscj` against `mvsc`, say): the match is played as the host's region. That is best
@@ -225,7 +228,8 @@ A strip at the top shows the two players' names around the score (`2 FT5 1`); in
 computer, and only once the games have the real controls for it (a guess that a rollback replaced never counts). The
 rounds won so far survive the few frames between a game's rounds when its players' records are put back; thirty seconds
 out of versus play let them go. When a side reaches the target, the playing machines agree on the score, show the
-winner for two seconds and close, back to the launcher; host again there for a new set. A dropped connection ends the
+winner for ten seconds with a countdown (CLOSING IN 10...: time for good games in the chat) and close, back to the
+launcher; host again there for a new set. A dropped connection ends the
 set unfinished, and coming back starts the score over. In a four-person match each side keeps one score for its two
 teammates under either team order. Nothing is kept or ranked.
 
@@ -238,9 +242,10 @@ build/mvsc/mvsc --rom rom/mvsc --join 127.0.0.1:7845 --net-service off   # (the 
 ```
 
 **Online > Network stats** puts the match's numbers at the top right, under the strip: the ping and its jitter (how far
-each packet's time there and back is from the usual, on average), each machine's players with its input delay and
-run-ahead (said in the hello, protocol 16), and the rollbacks of the last whole second: the most frames one went back,
-and how many.
+each packet's time there and back is from the usual, on average), each machine's players with its input delay,
+run-ahead and Early frame (said in the hello; ? until known), with **1F LESS** on or off in the games with One frame
+less (each player's own), and the rollbacks of the last whole second: the most frames one went back, and how many.
+When anyone is watching, **N SPECTATORS** shows at the top right for the players, Network stats or not.
 
 ## How it connects
 
@@ -254,6 +259,11 @@ and how many.
   that way; nothing is set in the router's settings. The forward is taken away when the match is over. The log says
   whether the router made it (`online: the router forwards a port`) or why not (`online: no forward from the router:
   ...`). `--net-forward off` doesn't ask.
+- **Whichever of the two hosts**: a strict router gives each place it sends to a port of its own, so the host's packets
+  can come from another port than the service told. The joining game answers the port it hears, as a host always did
+  (`online: the host was heard from another address than it told`). A waiting host keeps its port open on the router
+  and tells the service when its address changes, so a code works after a long wait too. Where neither network lets a
+  direct packet in, the two meet through the relay, after three seconds of trying without it.
 - **Joining by address** works too, without the service: on a home network, the host's own address (the Online card
   lists it); over the internet, the host's public address with UDP port 7845 forwarded to it on the router (`--host
   7900` and `--join ADDRESS:7900` for another port); or a VPN such as [Tailscale](https://tailscale.com). That is
@@ -268,8 +278,9 @@ and how many.
   (the Display page, the shader, the custom soundtrack). There's no zoom online: both see the whole picture, as the
   board shows it. The match takes the host's board settings
   (difficulty, timer, rounds, the Marvel games' game speed and turbo...) and the host's features that change play (free
-  play, the slowdown, widescreen, hidden characters, the stage chosen on the menu's Stage page...), for the match
-  only: the other player's own are left as they are. The host chooses them before hosting (the launcher's pages, or the in-game menu before choosing Host); during
+  play, the slowdown, hidden characters, the stage chosen on the menu's Stage page...), for the match
+  only (widescreen only when every player has it on: otherwise the match is 4:3, and the chat says so at the start; a
+  match of more than two machines is 4:3): the other player's own are left as they are. The host chooses them before hosting (the launcher's pages, or the in-game menu before choosing Host); during
   the match the in-game menu shows them as the match has them and doesn't change them.
 - **Four players** (the tag-team games: X-Men vs. Street Fighter, Marvel Super Heroes vs. Street Fighter, Marvel vs.
   Capcom): with **Tag team** at **2 vs 2** on the host (Alternative modes), a match is four people, on two, three or
@@ -329,8 +340,10 @@ and how many.
   everyone. A guess the frames ahead got wrong is put right on the next frame, as any rollback is. The **Input lag
   readout** (Display page) adds up what a press takes to show: the game's own frames, your delay, less run-ahead,
   and the port's time to the screen.
-- **Early frame** (Game page, each player's own): a press starts this machine's next frame at once instead of at
-  the board's next, so it is sent sooner too. Nothing changes for the other player but getting it sooner.
+- **Early frame** (Game page, each player's own): a press starts this machine's next frame at once instead of at the
+  board's next. It is sent when the board would have read it, since what is pressed with it is added to the frame until then
+  (docs/FEATURES.md), so nothing changes for the other player. It helps with an input delay of 0; with one, a press shows
+  when it would without it.
 - **Leaving a match**: Esc, or the gamepad's menu button, pressed twice, opens the in-game menu over the game (which goes on): its
   first page's **Leave the match** leaves. Watching, Esc asks **Stop watching?**: Confirm leaves, Back stays.
 - **Off during a match**: the cheats (on both sides, for a fair match), the in-game menu's other pages, save states, pause, the speed, the training mode and the

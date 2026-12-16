@@ -8,6 +8,7 @@
 
 #include "all_guests.h"
 
+#include <algorithm>
 #include <iterator>
 
 namespace cps2recomp {
@@ -67,11 +68,25 @@ void RegisterBattle() {
     d.ceilingShown = true;
     d.stages = kStages;
     d.stageToRound = 2000; // (about 1,900, and a few)
-    d.characterSpan = kFighters;
-    d.choosable = [](int) { return true; };
-    d.rosterNumber = [](int choice) { return choice >= 1 && choice <= kFighters ? choice - 1 : -1; };
+    // (the eighteen, then those a patched set adds: theirs are all numbers past the game's own)
+    static std::vector<int> fighters;
+    fighters.clear();
+    for (const Character &one : Characters()) {
+        if (one.number < kFighters || one.number >= kCharacters) {
+            fighters.push_back(one.number);
+        }
+    }
+    d.characterSpan = fighters.back() + 1;
+    d.choosable = [](int number) { return std::find(fighters.begin(), fighters.end(), number) != fighters.end(); };
+    d.rosterNumber = [](int choice) {
+        return choice >= 1 && choice <= static_cast<int>(fighters.size()) ? fighters[static_cast<size_t>(choice) - 1] : -1;
+    };
     d.fighterChoices = {"Random"};
-    d.fighterChoices.insert(d.fighterChoices.end(), std::begin(kCharacterNames), std::begin(kCharacterNames) + kFighters);
+    for (const Character &one : Characters()) {
+        if (one.number < kFighters || one.number >= kCharacters) {
+            d.fighterChoices.push_back(one.name);
+        }
+    }
     d.tuneOff = kTuneOff;
     d.inGame = [] { return Ram16(kMode) == 2; };
     d.choosing = [] { return Ram16(kMode) == 2 && Ram16(kGameStep) == kGameChoosing && Ram8(kPlayersIn) == 3; };

@@ -21,11 +21,11 @@ namespace {
     // round's first pairs, which have no crash gems apart from the set's own few; and for the rest, where
     // about three in eight are crash gems. The second gem is drawn from a table's first 32 only.
     constexpr uint32_t kColourOrder = 0x380;                // byte
-    constexpr uint32_t kFirstPairsFirst = 0x012578, kFirstPairsSecond = 0x012778, kPairs = 0x0127B8;
+    constexpr uint32_t kFirstPairsFirst = At(0x012578), kFirstPairsSecond = At(0x012778), kPairs = At(0x0127B8);
     // The diamond: it comes as the second gem of the pair whose number (kPairsMade) is kDiamondAt, and then
     // the next entry of kDiamondTimes says when the one after comes
     constexpr uint32_t kPairsMade = 0x1F4, kDiamondAt = 0x1F6, kDiamondsGiven = 0x1F8; // words
-    constexpr uint32_t kDiamondTimes = 0x0124B8;
+    constexpr uint32_t kDiamondTimes = At(0x0124B8);
     // How many gems of each colour the player has been given (bytes, by colour): past kCrashOwed of one, the
     // next pair's first gem is made a crash gem
     constexpr uint32_t kColoursGiven = 0x350;
@@ -157,7 +157,7 @@ namespace {
     constexpr uint32_t kPairsInStage = 0x184, kFallStage = 0x186;        // words
     constexpr uint16_t kPairsAStage = 20, kFallStageMost = 15, kPairsGivenMost = 99;
     constexpr uint32_t kSlideStep = 0x27C;                               // word, by the stage: table kSlideSteps
-    constexpr uint32_t kSlideSteps = 0x012BD8, kFallByStage = 0x012C20, kFallByChoice = 0x012BF8;
+    constexpr uint32_t kSlideSteps = At(0x012BD8), kFallByStage = At(0x012C20), kFallByChoice = At(0x012BF8);
     constexpr int32_t kSpeedChosen = 0xDF;                               // from A5: the level chosen (0 easy ...)
     constexpr uint8_t kLevelUsual = 2, kLevelFastest = 4;
     constexpr int16_t kFasterAfter = 120, kFastestAfter = 240;           // the round's seconds
@@ -244,12 +244,12 @@ void DiamondNext(uint32_t player) {
 void RegisterPair() {
     // (the last number is the time a call is charged: the average the check measured for the game's own code)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD3 | kFreeD4 | kFreeA0 | kFreeA4 | kFreeFlags;
-    AddRewrite(0x0122EC, "PlayerRandom", PlayerRandomRoutine, kFreeFlags, 132);
-    AddRewrite(0x011B3A, "NextDiamond", NextDiamond, kFreeFlags, 66);
-    AddRewrite(0x011AB8, "CountColours", CountColours, kFreeD0 | kFreeA0 | kFreeFlags, 242);
-    AddRewrite(0x011A26, "MakeNextPair", MakeNextPair, kScratch, 957);
-    AddRewrite(0x011A1A, "NextPair", NextPair, kScratch, 985);
-    AddRewrite(0x01182A, "SetFallSpeed", SetFallSpeed, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 424);
+    AddRewrite(At(0x0122EC), "PlayerRandom", PlayerRandomRoutine, kFreeFlags, 132);
+    AddRewrite(At(0x011B3A), "NextDiamond", NextDiamond, kFreeFlags, 66);
+    AddRewrite(At(0x011AB8), "CountColours", CountColours, kFreeD0 | kFreeA0 | kFreeFlags, 242);
+    AddRewrite(At(0x011A26), "MakeNextPair", MakeNextPair, kScratch, 957);
+    AddRewrite(At(0x011A1A), "NextPair", NextPair, kScratch, 985);
+    AddRewrite(At(0x01182A), "SetFallSpeed", SetFallSpeed, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 424);
 }
 
 } // namespace cps2recomp

@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -62,6 +63,11 @@ struct MenuRow {
         ResetOptions, // "Reset all options": first asks "Are you sure?" (No, Yes; No chosen at first, Back is No);
                       // on Yes, the speed back to full, and Chosen::ResetOptions (the host puts every option back as
                       // it first was)
+        ResetPage,    // "Reset all": resets every option on this page (and its subpages) back to its default
+        Restart,  // "Restart the computer": shown only when the launcher offers it (RECOMP_POWER_FILE, set by its Start up
+                  // card's "Shut down from the game's menu"); a first press arms it, a second writes "restart" to that
+                  // file and gives Chosen::Quit: the game quits as it always does and the launcher restarts the computer
+        Shutdown, // "Shut down the computer": the same, with "shutdown"
     };
     Kind kind;
     int id;                  // Action: handed back when chosen
@@ -269,6 +275,9 @@ public:
     void SetFont(const MenuFont *font) {
         m_font = font;
     }
+    const MenuFont *Font() const {
+        return m_font;
+    }
     bool Tabbed() const {
         return !m_config.tabs.empty();
     }
@@ -311,6 +320,7 @@ private:
     int m_zone = kZoneRows;
     int m_barAt = 1;
     int m_armed = -1; // (the bar's item pressed once: Reset and Quit want a second)
+    int m_powerArmed = -1, m_powerWas = -1; // (Restart or Shutdown pressed once, by its row kind: they want a second)
     bool m_slotEdit = false; // (the bar's Slot taken up: Left and Right change it)
     const MenuFont *m_font = nullptr;
     // (where DrawTabbed last put each thing the mouse can point at)
@@ -353,6 +363,12 @@ private:
     size_t m_confirmIndex = 0;
     int m_confirmFrom = 0;
     bool m_compact = false;
+    // (scrolling for ellipsed text on the focused row and overflowing descriptions: resets when selection/value changes)
+    mutable std::string m_scrollKey;
+    mutable std::chrono::steady_clock::time_point m_scrollFrom{};
+    bool FeatureUnderPage(size_t feature, const std::string &page) const;
+    bool PageHasFeatures(const std::string &page) const;
+    int PageChanges(const std::string &page) const;
 };
 
 } // namespace recomp

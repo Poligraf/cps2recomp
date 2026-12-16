@@ -18,11 +18,13 @@ struct Place {
 inline constexpr Place kPlaceList[] = {
     // places: begin (tools/places.py; a line ending "by hand" is kept)
     {0x001096, 0x001096}, // an instruction, 2 on alike
+    {0x001162, 0x001162}, // One frame less: the interrupt's bases (src/early_picture.cpp) by hand
     {0x0013CE, 0x0013CE}, // a table between two that moved alike (other bytes)
     {0x0014CC, 0x0014CC}, // an instruction, 24 on alike
     {0x004B6C, 0x004EF4}, // an instruction, 12 on alike
     {0x005594, 0x005970}, // the round's steps' table: the same code before it (005978 on) by hand
     {0x00559C, 0x005978}, // the same bytes, once only
+    {0x005632, 0x005A0E}, // the instruction that names the same table, or calls the same routine: by hand
     {0x005820, 0x005C0A}, // the same bytes, once only
     {0x0058DE, 0x005CCC}, // the same code (tst.w 138(a5), the players' records) by hand
     {0x005A52, 0x005EB2}, // an instruction, 6 on alike
@@ -44,6 +46,7 @@ inline constexpr Place kPlaceList[] = {
     {0x0103AA, 0x010430}, // an instruction, 19 on alike
     {0x01054C, 0x0105D4}, // a place the code names so (1/1)
     {0x010564, 0x0105F4}, // an instruction, 24 on alike
+    {0x010588, 0x010618}, // an instruction, 24 on alike
     {0x010682, 0x010712}, // a place the code names so (2/2)
     {0x0106F6, 0x010786}, // an instruction, 5 on alike
     {0x010708, 0x010798}, // an instruction, 24 on alike
@@ -54,6 +57,10 @@ inline constexpr Place kPlaceList[] = {
     {0x0108A4, 0x010934}, // the same entry of a jump table, 5 on alike
     {0x0108C6, 0x010956}, // the same entry of a jump table, 6 on alike
     {0x0108E2, 0x010972}, // an instruction, 24 on alike
+    {0x010A02, 0x010A96}, // an instruction, 22 on alike
+    {0x010A0E, 0x010AA2}, // an instruction, 19 on alike
+    {0x010AAE, 0x010B46}, // an instruction, 24 on alike
+    {0x010AEE, 0x010B86}, // an instruction, 24 on alike
     {0x010C58, 0x010CF0}, // a place the code names so (2/2)
     {0x010C76, 0x010D0E}, // an instruction, 8 on alike
     {0x010CB6, 0x010D4E}, // an instruction, 5 on alike
@@ -128,14 +135,20 @@ inline constexpr Place kPlaceList[] = {
     {0x021890, 0x021474}, // a place the code names so (2/2)
     {0x021990, 0x021574}, // an instruction, 4 on alike
     {0x0219A0, 0x021584}, // a place the code names so (2/2)
+    {0x0219D4, 0x0215B8}, // the instruction that names the same table, or calls the same routine: by hand
     {0x021A64, 0x021648}, // an instruction, 3 on alike
     {0x021A70, 0x021654}, // a place the code names so (2/2)
+    {0x021C84, 0x021868}, // an instruction, 14 on alike
     {0x021D22, 0x021906}, // an instruction, 4 on alike
     {0x021D32, 0x021916}, // a place the code names so (2/2)
     {0x021E04, 0x0219E8}, // an instruction, 23 on alike
+    {0x021E3C, 0x021A20}, // the instruction that names the same table, or calls the same routine: by hand
+    {0x021E48, 0x021A2C}, // the instruction that names the same table, or calls the same routine: by hand
     {0x021E54, 0x021A38}, // an instruction, 4 on alike
     {0x021E64, 0x021A48}, // a place the code names so (2/2)
     {0x022000, 0x021BE4}, // an instruction, 10 on alike
+    {0x02200E, 0x021BF2}, // the instruction that names the same table, or calls the same routine: by hand
+    {0x02201A, 0x021BFE}, // the instruction that names the same table, or calls the same routine: by hand
     {0x022026, 0x021C0A}, // an instruction, 3 on alike
     {0x022032, 0x021C16}, // a place the code names so (2/2)
     {0x022094, 0x021C78}, // an instruction, 5 on alike
@@ -153,20 +166,29 @@ inline constexpr Place kPlaceList[] = {
     {0x0225F2, 0x0221F8}, // a place the code names so (2/2)
     {0x0225FE, 0x022204}, // the same entry of a jump table, 3 on alike
     {0x02260A, 0x022210}, // a place the code names so (2/2)
+    {0x0226C0, 0x0222C6}, // an instruction, 2 on alike
     {0x0226C8, 0x0222CE}, // an instruction, 8 on alike
     {0x0226E6, 0x0222EC}, // the same entry of a jump table, 3 on alike
     {0x0226F2, 0x0222F8}, // a place the code names so (2/2)
     {0x0227B8, 0x0223BE}, // the same entry of a jump table, 3 on alike
     {0x0227C4, 0x0223CA}, // a place the code names so (2/2)
+    {0x022A24, 0x022620}, // moved as the code before or after it, 1 on alike
+    {0x022A34, 0x022636}, // the stun's length read: here from the code's own row (no table named) by hand
     {0x022AEA, 0x022706}, // an instruction, 2 on alike
     {0x022B52, 0x02276A}, // the same entry of a jump table, 3 on alike
     {0x022B5E, 0x022776}, // a place the code names so (2/2)
     {0x022D20, 0x022938}, // an instruction, 20 on alike
     {0x022DAC, 0x0229C4}, // the same entry of a jump table, 8 on alike
+    {0x022DB2, 0x0229CA}, // the instruction that names the same table, or calls the same routine: by hand
+    {0x022DBE, 0x0229D6}, // the instruction that names the same table, or calls the same routine: by hand
     {0x022DD4, 0x0229EC}, // the same entry of a jump table, 19 on alike
     {0x022F1E, 0x022B36}, // the same entry of a jump table, 5 on alike
+    {0x022F24, 0x022B3C}, // the instruction that names the same table, or calls the same routine: by hand
     {0x023136, 0x022D6E}, // an instruction, 12 on alike
+    {0x02313E, 0x022D76}, // the instruction that names the same table, or calls the same routine: by hand
+    {0x02316A, 0x022DA2}, // an instruction, 12 on alike
     {0x02319C, 0x022DD4}, // an instruction, 15 on alike
+    {0x0231A4, 0x022DDC}, // an instruction, 12 on alike
     {0x0231D4, 0x022E0C}, // an instruction, 2 on alike
     {0x02322A, 0x022E62}, // an instruction, 7 on alike
     {0x023242, 0x022E7A}, // an instruction, 7 on alike
@@ -234,7 +256,14 @@ inline constexpr Place kPlaceList[] = {
     {0x0280BA, 0x027A2A}, // an instruction, 8 on alike
     {0x0280D4, 0x027A44}, // an instruction, 8 on alike
     {0x028BCE, 0x02853E}, // a place the code names so (4/4)
+    {0x028E84, 0x0287F4}, // an instruction, 9 on alike
     {0x0295EC, 0x028F5C}, // an instruction, 3 on alike
+    {0x029A58, 0x0293C8}, // an instruction, 14 on alike
+    {0x029A90, 0x029400}, // an instruction, 23 on alike
+    {0x029AEA, 0x02945A}, // an instruction, 24 on alike
+    {0x029B50, 0x0294C0}, // an instruction, 16 on alike
+    {0x029B9A, 0x029510}, // an instruction, 15 on alike
+    {0x029BD8, 0x02954E}, // an instruction, 3 on alike
     {0x029CEA, 0x029660}, // an instruction, 24 on alike
     {0x029E38, 0x0297AE}, // an instruction, 3 on alike
     {0x029FD2, 0x029948}, // a place the code names so (1/1)
@@ -317,9 +346,13 @@ inline constexpr Place kPlaceList[] = {
     {0xFF8008, 0xFF8008}, // a variable the code names so (119/119)
     {0xFF800C, 0xFF800C}, // a variable the code names so (85/85)
     {0xFF8010, 0xFF8010}, // a variable the code names so (60/60)
+    {0xFF8018, 0xFF8018}, // One frame less: the bases the game sets, by hand
+    {0xFF8022, 0xFF8022}, // One frame less: the cameras, by hand
     {0xFF8026, 0xFF8026}, // a variable the code names so (38/38)
     {0xFF8030, 0xFF8030}, // a variable the code names so (2/2)
     {0xFF8032, 0xFF8032}, // a variable the code names so (37/37)
+    {0xFF8040, 0xFF8040}, // One frame less: the bases kept, by hand
+    {0xFF804A, 0xFF804A}, // One frame less: the scroll values kept, by hand
     {0xFF8058, 0xFF8058}, // a variable the code names so (13/13)
     {0xFF805A, 0xFF805A}, // a variable the code names so (4/4)
     {0xFF805C, 0xFF805C}, // a variable the code names so (6/6)
@@ -329,7 +362,9 @@ inline constexpr Place kPlaceList[] = {
     {0xFF8068, 0xFF8068}, // a variable the code names so (3/3)
     {0xFF806A, 0xFF806A}, // a variable the code names so (3/3)
     {0xFF8071, 0xFF8071}, // a variable the code names so (3/3)
+    {0xFF8072, 0xFF8072}, // the coin words the board's start sets (src/sfa2.h) by hand
     {0xFF8076, 0xFF8076}, // a variable the code names so (6/6)
+    {0xFF807A, 0xFF807A}, // the coin words the board's start sets (src/sfa2.h) by hand
     {0xFF8080, 0xFF8080}, // a variable the code names so (10/10)
     {0xFF8085, 0xFF8085}, // a variable the code names so (4/4)
     {0xFF8087, 0xFF8087}, // a variable the code names so (6/6)
@@ -337,9 +372,13 @@ inline constexpr Place kPlaceList[] = {
     {0xFF808A, 0xFF808A}, // a variable the code names so (17/17)
     {0xFF808F, 0xFF808F}, // a variable the code names so (19/19)
     {0xFF8090, 0xFF8090}, // a variable the code names so (102/102)
+    {0xFF8094, 0xFF8094}, // One frame less: the object bank, by hand
+    {0xFF8095, 0xFF8095}, // One frame less: the flip noted, by hand
     {0xFF8096, 0xFF8096}, // a variable the code names so (9/9)
+    {0xFF8097, 0xFF8097}, // the coin mode and free play the board's start sets (src/sfa2.h) by hand
     {0xFF8098, 0xFF8098}, // a variable the code names so (17/17)
     {0xFF8099, 0xFF8099}, // a variable the code names so (9/9)
+    {0xFF809C, 0xFF809C}, // the coin mode and free play the board's start sets (src/sfa2.h) by hand
     {0xFF80A0, 0xFF80A0}, // a variable the code names so (10/10)
     {0xFF80A1, 0xFF80A1}, // a variable the code names so (14/14)
     {0xFF80A2, 0xFF80A2}, // a variable the code names so (10/10)
@@ -347,16 +386,17 @@ inline constexpr Place kPlaceList[] = {
     {0xFF80A4, 0xFF80A4}, // a variable the code names so (10/10)
     {0xFF80A5, 0xFF80A5}, // a variable the code names so (13/13)
     {0xFF80A8, 0xFF80A8}, // a variable the code names so (17/17)
+    {0xFF80A9, 0xFF80A9}, // One frame less: the bases started again, by hand
     {0xFF80AC, 0xFF80AC}, // a variable the code names so (38/38)
     {0xFF80AE, 0xFF80AE}, // a variable the code names so (5/5)
-    {0xFF80B4, 0xFF80B4}, // a variable the code names so (16/16)
+    {0xFF80B4, 0xFF80B4}, // a variable the code names so (17/17)
     {0xFF80BB, 0xFF80BB}, // a variable the code names so (8/8)
     {0xFF80BD, 0xFF80BD}, // a variable the code names so (18/18)
     {0xFF80BE, 0xFF80BE}, // a variable the code names so (6/6)
     {0xFF80C3, 0xFF80C3}, // a variable between two that moved alike
     {0xFF80D1, 0xFF80D1}, // a variable the code names so (7/7)
     {0xFF8100, 0xFF8100}, // a variable the code names so (47/47)
-    {0xFF8107, 0xFF8107}, // a variable the code names so (9/9)
+    {0xFF8107, 0xFF8107}, // a variable the code names so (10/10)
     {0xFF8108, 0xFF8108}, // a variable the code names so (4/4)
     {0xFF8109, 0xFF8109}, // a variable the code names so (8/8)
     {0xFF810A, 0xFF810A}, // a variable the code names so (4/4)
@@ -369,7 +409,7 @@ inline constexpr Place kPlaceList[] = {
     {0xFF811E, 0xFF811E}, // a variable the code names so (3/3)
     {0xFF8123, 0xFF8123}, // a variable the code names so (9/9)
     {0xFF8124, 0xFF8124}, // a variable the code names so (12/12)
-    {0xFF8125, 0xFF8125}, // a variable the code names so (28/28)
+    {0xFF8125, 0xFF8125}, // a variable the code names so (30/30)
     {0xFF812B, 0xFF812B}, // a variable the code names so (8/8)
     {0xFF812D, 0xFF812D}, // a variable the code names so (2/2)
     {0xFF8135, 0xFF8135}, // a variable the code names so (5/5)
@@ -380,7 +420,7 @@ inline constexpr Place kPlaceList[] = {
     {0xFF815C, 0xFF815C}, // a variable the code names so (3/3)
     {0xFF8200, 0xFF8200}, // a variable the code names so (6/6)
     {0xFF8280, 0xFF8280}, // a variable the code names so (5/5)
-    {0xFF8290, 0xFF8290}, // a variable the code names so (23/23)
+    {0xFF8290, 0xFF8290}, // a variable the code names so (24/24)
     {0xFF8294, 0xFF8294}, // a variable the code names so (31/31)
     {0xFF82A0, 0xFF82A0}, // a variable the code names so (27/27)
     {0xFF82A8, 0xFF82A8}, // a variable between two that moved alike
@@ -445,6 +485,26 @@ inline constexpr const char *kCharacterNames[kCharacters] = {
 // form's)
 inline constexpr uint8_t kFormOf[kCharacters - 18] = {0x04, 0x11, 0x02, 0x10, 0x0F, 0x00, 0x0A, 0x0B, 0x01, 0x00};
 
+// A character a patched set of the game adds (docs/TOOLKIT.md, "Patched sets"): the set, the number, the name, and the
+// character it is another form of (-1: none)
+struct PatchedCharacter {
+    const char *set;
+    int number;
+    const char *name;
+    int first;
+};
+inline constexpr std::array<PatchedCharacter, 2> kPatchedCharacters = {{{"sfa2g", 30, "Cammy", -1}, {"sfa2ex", 30, "Cammy", -1}}};
+
+// The names under the health bars are in rows, a word a character: a row's bytes (src/livetag.cpp)
+inline constexpr uint32_t kPanelRow = 0x40;
+
+// Where a patched set that has moved the characters' colours has them (sfa2.h: kColourSets, kEffectColours)
+struct PatchedColours {
+    const char *set;
+    uint32_t sets, effects;
+};
+inline constexpr std::array<PatchedColours, 0> kPatchedColours = {};
+
 // The hidden characters the "Hidden characters" feature gives for one who chooses the first form (src/training.cpp),
 // and what it says. Ryu gives Evil Ryu (his EX form is a training session's and the modes' choice).
 struct HiddenForm {
@@ -470,6 +530,9 @@ inline constexpr bool kGuardBothHelpers = false;
 // A stun's length: by chance only, from one row in the code (022636; the character's own routine is called first, and
 // its row not used), not by character as in Alpha 2 (src/player.cpp)
 inline constexpr bool kStunByCharacter = false;
+
+// A stunned player's every step clears the mark of a hit that knocks down (+134), src/player.cpp, Stunned
+inline constexpr bool kStunClearsKnockDown = true;
 
 // How much the super combo gauge of a player knocked down by a hit goes up, after a hit taken in the air (src/player.cpp,
 // ReelDown) (022402: this game gives less gauge in many places, the knocked-down player's among them)
@@ -516,6 +579,8 @@ inline constexpr uint32_t kThrowTurnedInModes = 0x131;
 // otherwise, so the feature is this game's own in the collection
 inline constexpr const char *kDamageLevels[4] = {"Low", "Normal", "High", "Maximum"};
 inline constexpr bool kDamageLevelsOwn = true;
+// One frame less (games/sfa2/src/early_picture.cpp, game.cfg\'s watches)
+inline constexpr bool kOneFrameLess = true;
 
 // The ROM file whose colours PalMod changes, and which set it is (src/colours.cpp)
 inline constexpr const char *kColoursFile = "szaa.07", *kColoursFileWhose = "the Asian set's, 960826";

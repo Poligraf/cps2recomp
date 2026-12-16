@@ -15,8 +15,8 @@ the arcade game never had.
 > [report what you find](#feedback-and-contributing).
 
 **No game files are included.** You need your own copy of the game: the arcade ROM set `sfa2u` (USA,
-960430) with its key file, from a board you own. **Only that version works.** This project cannot help
-you get one.
+960430) with its key file, from a board you own. This project cannot help you get one. The Japanese release plays too, as
+[a version of its own](../sfz2j/README.md), and with it the English Restoration patch.
 
 This project is not affiliated with, endorsed by, or sponsored by Capcom. *Street Fighter* is a trademark
 of Capcom Co., Ltd.

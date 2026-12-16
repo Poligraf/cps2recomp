@@ -39,7 +39,7 @@ public:
         : m_src(sources) {}
     // A CPS-1's object list (256 entries of four words) is where its CPS-A says, in video RAM: the board copies
     // it at the start of vertical blanking for the next picture, as the CPS-2 does its object memory
-    void LatchObjectsCps1();
+    void LatchObjectsCps1(int base = -1); // (base: the object base register's value to take it from, -1: CPS-A's own)
 
     void Reset();
     // The palette is copied from video RAM when the game writes its address register
@@ -50,7 +50,8 @@ public:
     }
     // At the start of vertical blanking the board keeps a copy of the object list for the next picture (and,
     // with a second set of graphics, which of its entries are drawn from that: a byte an entry, or none)
-    void LatchObjects(const uint8_t *objectRam, const uint8_t *fromExtra = nullptr);
+    // (`second`: a CPS+'s, native_video::DecodeObjects)
+    void LatchObjects(const uint8_t *objectRam, const uint8_t *fromExtra = nullptr, const uint8_t *second = nullptr);
     // A second set of graphics (another set's, whose objects the game's sources mark: Machine::drawFromExtra)
     void SetExtraGraphics(const uint8_t *graphics, size_t size) {
         m_extraGraphics = graphics;

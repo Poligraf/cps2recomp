@@ -16,12 +16,15 @@
 // the picture to stop and play, the wheel a frame back and on.
 //
 // A match (Game::fighting says when a round is fought) begins with its first round and ends a while after its last;
+// online, a first-to set is kept whole instead (its quiet moments too, between its matches), ended once it is won, with
+// its score (port/first_to.h's, the matches won as it counted them), which the replay shows along the top as online play does;
 // offline, the frames are the port's own (Port::RunFrame), online the frames both sides have the real controls for
 // (Netplay), from the state the match starts with on both. A replay is of the build that made it: a state is only
 // this build's (the version and the state's version are kept, and another's is not played), and a hash of the game
 // every few seconds says if a replay goes another way than the match did.
 #pragma once
 
+#include "replay_head.h"
 #include "rewind.h"
 
 #include <array>
@@ -42,6 +45,10 @@ constexpr const char *kReplayViewer = "Replay viewer";
 extern const char *const kReplayShown[9];
 // This build's version (port/netplay.cpp's, the one file given it): a replay is only its own version's
 std::string BuildVersion();
+// What is played, as online play and match replays know it: the game (its id and name), or a patched set of it (the
+// set's name, and its own: game.cfg's patched sets, RomSet::patched), which plays only with itself
+const std::string &PlayedId();
+const std::string &PlayedName();
 
 struct MatchReplay {
     using Pads = std::array<uint16_t, 4>;
@@ -50,6 +57,7 @@ struct MatchReplay {
     static constexpr uint32_t kTail = 240;      // ... and how many of them are kept
     static constexpr uint32_t kLeast = 600;     // a match of fewer fought frames is not kept (nor one with next to no input)
     static constexpr uint32_t kLongest = 60 * 60 * 40;
+    static constexpr uint32_t kLongestSet = 60 * 60 * 90; // (an online set is one file, until it is won: this long at most)
     static constexpr uint32_t kHashEvery = 300;
     static constexpr uint32_t kKeepEvery = 240; // (playing: a state kept this often, packed, to go back to from anywhere)
     static constexpr size_t kRingMost = 900, kRingMostBytes = size_t{160} << 20; // (... and every frame's, the last 15 s)
@@ -60,17 +68,10 @@ struct MatchReplay {
     static constexpr int kHoldTicks = 16;       // a direction held this long, stopped, steps frame after frame
     static constexpr uint64_t kBarTicks = 240;  // the bar stays this long after the last press, while it plays
 
-    struct Data {
-        std::string game, version, label;
-        uint32_t stateVersion = 0;
-        int64_t when = 0;
-        uint32_t frames = 0, fought = 0;
-        bool online = false;
-        std::vector<std::pair<std::string, int>> features;
+    struct Data : ReplayHead {
         std::vector<uint8_t> state;
         std::map<uint32_t, Pads> changes;    // what the players held from each frame it changed at
         std::map<uint32_t, uint32_t> hashes; // the game after so many frames
-        std::set<uint32_t> rounds;           // the frames rounds began at
     };
     // A file, as the menu lists it
     struct Entry {
@@ -85,6 +86,7 @@ struct MatchReplay {
     Data made;
     uint32_t lastFought = 0;
     Pads lastHeld{};
+    int wonNow = -1; // (online: a match the set counted on the confirmed frame being kept, Port::MatchWon)
 
     // --- a replay being played ---
     bool playing = false;

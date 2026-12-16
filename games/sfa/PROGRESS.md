@@ -180,6 +180,13 @@ Variables are reached from A5 = FF8000, as in Alpha 2; many of Alpha 2's are her
 - **The music**: the sound program's table of songs at 0x9006, four bytes a song, the word at 0x9000 the count
   (0x300; 498 entries used), read the same way as Alpha 2's (Z80 code at 0206-021D).
 
+## The English Restoration (`patched/`)
+
+- `sfaru`, `sfzra` and `sfzrj` (rc2), of `sfzj`: made from the Japanese set, whose code is this game's but for a few words.
+- No change is inside a rewritten routine or at an address the sources name.
+- Checked 2026-12-04: `--cpu native` and `--cpu blocks` the same over versus (12,000 frames) and the ladder (27,000);
+  `--video check` over versus; online's rollback.
+
 ## Checked
 
 - `make GAME=sfa check` (translated code against the interpreter, block by block; two runs alike): the ladder movie

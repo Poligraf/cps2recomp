@@ -36,9 +36,10 @@ void CoinsFrame(Machine &) {
             SetRam16(kCoinsPerCredit2, kFreePlayCoins);
             forced = true;
         }
-    } else if (forced) {
-        // Switched off: Start needs a coin again (the coin words are put right by the game at its next reset)
-        SetRam8(kFreePlay, Ram8(kCoinMode) == kCoinFreePlay);
+    } else if (forced || (BoardKeepsFreePlay() && Ram8(kFreePlay))) {
+        // Switched off: Start needs a coin again (the coin words are put right by the game at its next reset), even if
+        // the operator's coin mode had it in (the port has put that out of the settings memory, but RAM keeps it until a reset)
+        SetRam8(kFreePlay, !BoardKeepsFreePlay() && Ram8(kCoinMode) == kCoinFreePlay);
         forced = false;
     }
 }

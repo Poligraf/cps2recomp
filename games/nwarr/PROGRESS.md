@@ -39,7 +39,10 @@ The choice screens: speed (Normal, Turbo), the character, then mode (Normal, Aut
 Health is taken off in 35 places, not one (`lst.py -r 'sub.w d4,0x42(aN)|subq.w #1,0x42(aN)'`): 0C1384 (most hits,
 in the hit routine 0C1302/06/0A: A6 the attacker, A4 the one hit, A0 the attack), throws' and characters' own moves'
 (A4), the thrown player's (A6), and a slow drain of damage still to come (02C184, the word at +188 a point at a
-time; 06811A, 0681B4 and 0DA878 are subq's too). `cheats.cpp` hooks them all.
+time; 06811A, 0681B4 and 0DA878 are subq's too). `cheats.cpp` hooks them all. A throw's takes the same off the
+  word beside the health (+44) just before: when a cheat or a mode changes how much is taken, both words get the same. Left apart they are
+  a hit still to be shown, which lays the player down by who hit them last (+16A, nobody yet in a round that opens with a throw), and the
+  program ran off into data as they got up.
 
 `code_end` is 120000: the game has code up to 0x11FFFF (it calls 108D74), and with 100000 more than a million
 instructions a ladder ran in the interpreter.

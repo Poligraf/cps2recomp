@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
-# On a tag vX.Y.Z (docs/RELEASING.md): the audit, the builds of ci.yml (the
-# proof that the tag compiles and starts on each system), and a DRAFT release with NO files, whose notes are
-# tools/release/notes.sh's (what to download, how to install it, the version's section of the changelog). The
+# On a tag vX.Y.Z (docs/RELEASING.md): the audit, then at once a DRAFT release with NO files, whose notes are
+# tools/release/notes.sh's (what to download, how to install it, the version's section of the changelog), and beside
+# it the builds of ci.yml (the proof that the tag compiles and starts on each system), which the draft does not wait for. The
 # archives hold the games' translated code, which needs their ROM sets, so a person builds them on their own machine (tools/release/all.sh), plays each, uploads
 # them to the draft (gh release upload) and publishes it. CI never builds or holds a release archive.
 name: Release
@@ -28,7 +28,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   draft:
-    needs: build
+    needs: audit
     runs-on: ubuntu-24.04
     permissions:
       contents: write

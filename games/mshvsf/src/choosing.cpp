@@ -50,11 +50,11 @@ void ChoosingBeforeFrame(Machine &machine) {
 }
 
 void RegisterChoosing() {
-    AddHook(HookAt(0x00A66E), "Chosen", Chosen);
+    AddHook(HookAt(At(0x00A66E)), "Chosen", Chosen);
     TheGame().features.push_back({"hidden_characters", "Game", "Hidden characters",
-                                  "The hidden characters with no code: hold Start as you choose Captain America for U.S. Agent, "
-                                  "Spider-Man for Armored Spider-Man, Blackheart for Mephisto, Zangief for Mech-Zangief, Sakura for "
-                                  "Dark Sakura, Dan for Shadow, or Akuma for Cyber-Akuma, the last opponent."});
+                                  "No codes needed: hold Start as you choose a character for their hidden version (U.S. "
+                                  "Agent, Armored Spider-Man, Mephisto, Mech-Zangief, Dark Sakura, Shadow, "
+                                  "Cyber-Akuma)."});
 }
 
 } // namespace cps2recomp

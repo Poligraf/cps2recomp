@@ -15,7 +15,8 @@ weapon), arms that break off, and a story for each pilot. Its program is its own
 > yet. Expect rough edges, and please [report what you find](#feedback-and-contributing).
 
 **No game files are included.** You need your own copy of the game: the arcade ROM set `cybots` (Europe 950424, the
-set FBNeo and Fightcade play) with its key file, from a board you own. This project cannot help you get one.
+set FBNeo and Fightcade play) with its key file, from a board you own. This project cannot help you get one. The Japanese
+release plays too, as [a version of its own](../cybotsj/README.md), and with it the English Restoration patch.
 
 This project is not affiliated with, endorsed by, or sponsored by Capcom. *Cyberbots* is a trademark of Capcom Co., Ltd.
 
@@ -103,7 +104,7 @@ all; the two ice stages show the game's own colours, made for their light. A `cy
 ## What you need
 
 - The ROM set `cybots` (*Cyberbots: Fullmetal Madness*, Europe 950424): `cybots.zip` or a folder with the set's files,
-  including `cybots.key`. The launcher checks every file by checksum and tells you which is missing or different.
+  including `cybots.key`. The USA's set of the same date (`cybotsu`) plays too, in the **Region** list. The launcher checks every file by checksum and tells you which is missing or different.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with four buttons or more is recommended.
 

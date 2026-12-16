@@ -15,6 +15,55 @@ namespace port {
 
 static constexpr uint32_t kPanelColour = 0xFF1E1614u;
 
+std::pair<int, int> DrawSetStrip(uint32_t *px, int W, int H, const HudOpacity &opacity, int leftScore, int target,
+                                 int rightScore, const std::string names[2], std::vector<SDL_Rect> *panels) {
+    constexpr int kHeight = 7; // (the names' line: the small letters, clear of the life bars under it)
+    const recomp::text::Canvas canvas{px, W, H};
+    // Keep the score centred even when the players' names have different lengths.
+    constexpr float size = 1;
+    // Whole font dots stay sharp; the small letters keep the strip clear of the life bars.
+    auto smallText = [&](float x, const std::string &text, recomp::text::Color colour) {
+        colour.a = opacity.ink;
+        canvas.SmallText(std::floor(x), 1, size, colour, text.c_str());
+    };
+    const std::string left = std::to_string(leftScore);
+    const std::string format = target ? "FT" + std::to_string(target) : "-";
+    const std::string right = std::to_string(rightScore);
+    const float leftWidth = recomp::text::SmallTextWidth(left.c_str(), size);
+    const float formatWidth = recomp::text::SmallTextWidth(format.c_str(), size);
+    const float rightWidth = recomp::text::SmallTextWidth(right.c_str(), size);
+    const float centre = (W - formatWidth) / 2.0f;
+    const float leftAt = centre - 6 - leftWidth;
+    const float rightAt = centre + formatWidth + 6;
+    float stripLeft = leftAt, stripRight = rightAt + rightWidth;
+    std::string shown[2];
+    float nameX[2] = {};
+    for (int side = 0; side < 2; ++side) {
+        if (names[side].empty()) {
+            continue;
+        }
+        shown[side] = names[side];
+        const float space = side == 0 ? leftAt - 12 : W - rightAt - rightWidth - 12;
+        shown[side].resize(recomp::text::Bytes(shown[side].data(), shown[side].size(),
+                                               static_cast<size_t>(std::max(0.0f, space) / recomp::text::kSmallCharWidth)));
+        const float width = recomp::text::SmallTextWidth(shown[side].c_str(), size);
+        nameX[side] = side == 0 ? leftAt - 9 - width : rightAt + rightWidth + 9;
+        stripLeft = std::min(stripLeft, nameX[side]);
+        stripRight = std::max(stripRight, nameX[side] + width);
+    }
+    const int x0 = std::max(0, static_cast<int>(std::floor(stripLeft)) - 3);
+    const int x1 = std::min(W, static_cast<int>(std::ceil(stripRight)) + 3);
+    canvas.Fill(x0, 0, x1 - x0, kHeight, {20, 22, 30, opacity.panel});
+    smallText(leftAt, left, {0, 220, 220, 255});
+    smallText(centre, format, {255, 210, 80, 255});
+    smallText(rightAt, right, {0, 220, 220, 255});
+    for (int side = 0; side < 2; ++side) {
+        if (!shown[side].empty()) smallText(nameX[side], shown[side], {255, 255, 255, 255});
+    }
+    if (panels) panels->push_back({x0, 0, x1 - x0, kHeight});
+    return {x0, x1};
+}
+
 std::string SmallHudName(const std::string &name) {
     // U+00C0 to U+00FF, as the capital each is drawn as
     static constexpr char kPlain[] = "AAAAAAACEEEEIIIIDNOOOOOXOUUUUYPSAAAAAAACEEEEIIIIDNOOOOO/OUUUUYPY";

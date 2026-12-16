@@ -25,9 +25,12 @@ namespace {
     uint32_t SetAddress(int number, int set) {
         return Base(number) + static_cast<uint32_t>(set) * kColourSetSize;
     }
-    // (every character's sets, one after another: from Apocalypse's to the end of Armored Spider-Man's)
+    // (every character's sets, one after another: from Apocalypse's, or Cyclops's in EX, to the end of Armored Spider-Man's)
+    int First() {
+        return Ex() ? kCyclops / 2 : 0;
+    }
     std::vector<colours::Range> Ranges() {
-        return {{Base(0), Base(kCharacters - 1) + kColourSetsEach * kColourSetSize}};
+        return {{Base(First()), Base(kCharacters - 1) + static_cast<uint32_t>(ColourSetsEach()) * kColourSetSize}};
     }
 
     // Player 1 in the set: its choice as the game keeps it; its palettes are its own colour sets of the buffer the board
@@ -50,7 +53,7 @@ namespace {
 
 void RegisterColours() {
     colours::Description d;
-    for (int n = 0; n < kCharacters; n++) {
+    for (int n = First(); n < kCharacters; n++) {
         // (the names the game has in Japan, for files called by them: M. Bison is Vega there, Akuma Gouki)
         d.characters.push_back({n, kCharacterNames[n], n == 14 ? "Vega" : n == 15 ? "Gouki" : n == 19 ? "Cyber-Gouki" : nullptr});
     }
@@ -65,6 +68,13 @@ void RegisterColours() {
     d.romFileSize = 0x80000;
     d.same = {kColourTable, kColourTable + kCharacters * 4};
     d.romFileWhose = "Marvel Super Heroes vs. Street Fighter's, 970625";
+    if (Ex()) { // (its colours are in the last program file, which the kit makes: a stretch of it that is EX's alone)
+        d.setNames = {"P", "K", "HP", "HK"};
+        d.romFile = "mvs.10b";
+        d.romFileAt = 0x380000;
+        d.same = {0x399800, 0x399900};
+        d.romFileWhose = "Marvel Super Heroes vs. Street Fighter EX's, rc7";
+    }
     d.featureDescription = "Characters in the colours of the files in the \"palettes\" folder in the game's data folder: an "
                            "mvs.06a changed with PalMod, and text files, one a character (Hulk.txt), which go before it. "
                            "With no files the game's own colours. They are taken when a player is coloured: at the next round.";

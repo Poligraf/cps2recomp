@@ -19,6 +19,8 @@ void TrainingContact(int victim, bool guarded, uint8_t kind);
 namespace {
     using namespace vsav;
 
+    constexpr uint32_t kCounterHit = 0x1CD; // byte, Night Warriors 2 Arrange's: the player was hit in an attack of its own
+
     // 018AB0. Takes the damage of the hit being dealt off the health of the player at A1. A hit takes some
     // health for good and some besides that comes back by itself; A3 is the attack's entry.
     void TakeDamage(M68K &c) {
@@ -39,9 +41,16 @@ namespace {
             }
         }
 
+        // (Night Warriors 2 Arrange: a Dark Force is shortened by each hit)
+        if (const auto left = static_cast<int16_t>(Ram16(victim + 0x1C4)); ArrangeRules() && left) {
+            SetRam16(victim + 0x1C4, static_cast<uint16_t>(left > 8 ? left - 8 : 1));
+        }
         SetRam16(Var(c, kHealthCeilingBefore), Ram16(victim + kHealthCeiling));
         SetRam16(Var(c, kHealthBefore), Ram16(victim + kHealth));
-        const uint16_t all = static_cast<uint16_t>(forGood + besides);
+        uint16_t all = static_cast<uint16_t>(forGood + besides);
+        if (ArrangeRules() && Ram8(victim + kCounterHit)) { // (and a counter hit takes an eighth more)
+            all = static_cast<uint16_t>(all + (forGood >> 3));
+        }
         // (family.h: in some games an attacker can take all of it for good; A0 is kept while that is looked at)
         bool allForGood = false;
         if (family::kAllForGood) {
@@ -52,7 +61,16 @@ namespace {
                 c.a[0] = Ram32(Var(c, family::kAllForGoodKeep));
             }
         }
-        SetRam16(victim + kHealthCeiling, static_cast<uint16_t>(Ram16(victim + kHealthCeiling) - (allForGood ? all : forGood)));
+        if (ArrangeRules()) {
+            // (its health has no part that comes back: a hit takes a quarter of the numbers, all of them in a Dark Force, and
+            // the other bar follows by itself)
+            const bool cheat = player == 1 && FeatureOn("one_hit");
+            if (!allForGood && all && !cheat) {
+                all = static_cast<uint16_t>(all < 4 ? 1 : all >> 2);
+            }
+        } else {
+            SetRam16(victim + kHealthCeiling, static_cast<uint16_t>(Ram16(victim + kHealthCeiling) - (allForGood ? all : forGood)));
+        }
         SetLow16(c.d[4], all);
         SetRam16(victim + kHealth, static_cast<uint16_t>(Ram16(victim + kHealth) - all));
 
@@ -98,6 +116,9 @@ namespace {
         return kind == 0x02 || kind == 0x03 || kind == 0x38 || kind == 0x39;
     }
     bool IsOverhead(uint8_t kind) { // (guarded standing only; family.h: some games have one more kind)
+        if (kind == 0x50 && Arrange()) { // (and so has Vampire Savior Arrange)
+            return true;
+        }
         return kind == 0x4D || kind == 0x4A || kind == 0x2C || kind == 0x37 || kind == 0x42 || kind == 0x48 ||
                (family::kOverheadToo && kind == family::kOverheadToo);
     }
@@ -153,6 +174,9 @@ namespace {
         }
         set8(victim + 0x56, Mem8(c, attack + 0x19));
         set8(victim + 0x5A, Mem8(c, attack + 0x0F));
+        if (ArrangeRules()) {
+            set8(victim + kCounterHit, 0);
+        }
         reaction(Mem8(c, attack + kAttackReaction));
 
         // A player with armour stands through hits until they have added up to too much
@@ -160,7 +184,7 @@ namespace {
         if (!Mem8(c, victim + kUnshakeable) && Mem16(c, victim + kArmour)) {
             if (Mem8(c, victim + kArmourAlways)) {
                 armoured = true;
-            } else if (!Mem8(c, victim + kAirborne)) {
+            } else if (!(ArrangeRules() && Mem8(c, victim + 0x18E)) && !Mem8(c, victim + kAirborne)) {
                 SetLow8(c.d[0], Mem8(c, attack + kAttackArmourWeight));
                 set8(victim + kArmourTaken, static_cast<uint8_t>(Mem8(c, victim + kArmourTaken) + Mem8(c, attack + kAttackArmourWeight)));
                 set8(victim + kArmourTimer, 0xF0);
@@ -188,8 +212,10 @@ namespace {
             set8(victim + kGuarded, 0);
             set16(victim + 0x164, 0);
             set8(victim + 0x163, 1);
-            set8(victim + 0x14E, 0x18);
-            set16(victim + 0x182, 4);
+            if (!family::kGuardsAnything || !Mem8(c, victim + 0x14E)) { // (the two later games: no colours of its own already)
+                set8(victim + 0x14E, 0x18);
+                set16(victim + 0x182, 4);
+            }
             Call(c, At(0x01884E));
             Call(c, At(0x0188BA));
             Call(c, At(0x018952));
@@ -200,6 +226,15 @@ namespace {
             return;
         }
 
+        if (ArrangeRules()) {
+            if (Mem8(c, victim + 0xC0)) { // (both hit each other: the trade is seen to already)
+                return after(false);
+            }
+            // (hit in an attack of its own: a counter hit)
+            if (Mem8(c, victim + 0x105) && !(Mem8(c, Mem32(c, victim + kFrame) + 0x17) & 0x80)) {
+                set8(victim + kCounterHit, 1);
+            }
+        }
         c.Write(victim + kState, 2, kReeling);
         set8(victim + kArmourTaken, 0);
         set8(victim + kArmourTimer, 0);
@@ -392,8 +427,9 @@ namespace {
             c.a[0] += kFrameSize;
         }
         // No attack box to come: near enough anyway?
-        const uint16_t apart = static_cast<uint16_t>(Mem16(c, player + kX) - Mem16(c, other + kX) + family::kGuardNear);
-        return answer(apart < 2 * family::kGuardNear);
+        const uint16_t within = Arrange() ? 0x100 : family::kGuardNear; // (Arrange's is a whole screen)
+        const uint16_t apart = static_cast<uint16_t>(Mem16(c, player + kX) - Mem16(c, other + kX) + within);
+        return answer(apart < 2 * within);
     }
 
     // 027694. The same for a player who has to be holding away to guard (or has chosen to guard by itself)

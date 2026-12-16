@@ -29,6 +29,14 @@ for skip in "" "AllHitTests,CameraAcross,CameraUp,$inPicture" "$inPicture,Drawn,
     run versus 6000 "" "$skip"
     run ladder 12000 free_play "$skip"
 done
+# Vampire Savior Arrange's own fighters (ROM=<its set>, vsavs01)
+case "${ROM:-}" in
+*vsavs0*)
+    for movie in arrange_donovan arrange_dee_huitzil arrange_dee_pyron; do
+        run $movie 6000 free_play ""
+        run $movie 6000 free_play "$inPicture"
+    done ;;
+esac
 # The computer player (computer.cpp): the movies a computer plays in, and the attract mode's fights (the computer
 # against itself) with its level held low, middling and high, and each tier of its tactics. Then with the outer
 # routines left out, for the ones they use.

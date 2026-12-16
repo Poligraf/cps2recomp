@@ -14,6 +14,9 @@
 #include "../games/mvsc/guest.h"
 #include "../games/nwarr/guest.h"
 #include "../games/pocket_fighter/guest.h"
+#include "../games/sf2/guest.h"
+#include "../games/sf2ce/guest.h"
+#include "../games/sf2hf/guest.h"
 #include "../games/sfa/guest.h"
 #include "../games/sfa2/guest.h"
 #include "../games/sfa3/guest.h"
@@ -54,6 +57,9 @@ inline const std::vector<Entry> &All() {
         Make("xmcota", xmcota_guest::Description, xmcota_guest::kStageNames),
         Make("pocket_fighter", pocket_fighter_guest::Description, pocket_fighter_guest::kStageNames),
         Make("cybots", cybots_guest::Description, cybots_guest::kStageNames),
+        Make("sf2", sf2_guest::Description, sf2_guest::kStageNames),
+        Make("sf2ce", sf2ce_guest::Description, sf2ce_guest::kStageNames),
+        Make("sf2hf", sf2hf_guest::Description, sf2hf_guest::kStageNames),
     };
     return all;
 }

@@ -44,6 +44,7 @@ bool HasNativeCode();
 #ifdef CPS2RECOMP_CHECK
 namespace check {
     extern bool side, noting;
+    extern bool handed; // the block has an instruction a patched set changed: the interpreter's alone (RunPatched)
     void Note(uint32_t address, unsigned size, uint32_t value);
 } // namespace check
 uint64_t BlocksChecked();
@@ -196,6 +197,13 @@ namespace native {
     }
 // An instruction with a watch (lift.h, AddWatch): told before it runs; the block goes on
 #define WATCH(address) cps2recomp::RunWatch(c, address);
+// An instruction a patched set of the game has changed (game.cfg's patched_at): with such a set, the interpreter does
+// the block from here to its end, as it does when the code is run that way (Mode::Blocks), and the routine is left
+#define PATCHED(address)                                                                                               \
+    if (c.patched) {                                                                                                   \
+        cps2recomp::RunPatched(c, address);                                                                            \
+        return;                                                                                                        \
+    }
 // Leaving the routine for the block at `address`
 #define LEAVE(address)                                                                                                 \
     do {                                                                                                               \

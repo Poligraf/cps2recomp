@@ -75,10 +75,10 @@ bool PlayerBounds(M68K &cpu) {
     const int x = static_cast<int16_t>(Ram16(player + 0x20) - Ram16(kCameraX));
     const int bound = std::clamp(x, 32 - kSide - cameraShift, Video::kWidth - 32 + kSide - cameraShift);
     if (bound == x) {
-        cpu.pc = 0x0207A0;
+        cpu.pc = At(0x0207A0);
     } else {
         cpu.d[1] = (cpu.d[1] & 0xffff0000) | static_cast<uint16_t>(bound);
-        cpu.pc = 0x02077A;
+        cpu.pc = At(0x02077A);
     }
     return true;
 }
@@ -91,7 +91,7 @@ bool BonusSightBounds(M68K &cpu) {
     const int x = static_cast<int16_t>(Ram16(position));
     const int bound = std::clamp(x, 0x150 - kSide - cameraShift, 0x2B0 + kSide - cameraShift);
     if (bound != x) SetRam16(position, static_cast<uint16_t>(bound));
-    cpu.pc = 0x02654E; // retain the original vertical clamp
+    cpu.pc = At(0x02654E); // retain the original vertical clamp
     return true;
 }
 
@@ -176,50 +176,50 @@ void RegisterPunisherWide() {
     game.features.push_back({"widescreen", "Display", "Widescreen",
         "Draw the stage in 16:9 and extend the horizontal playing area.", kFeatureFirstPage});
     game.widestPicture = [] { return Video::kWidth + (FeatureOn("widescreen") ? 2 * kSide : 0); };
-    AddHook(HookAt(0x02075E), "WidePlayerBounds", PlayerBounds);
-    AddHook(HookAt(0x02652E), "WideBonusSight", BonusSightBounds);
-    AddHook(HookAt(0x000FA8), "WideActorEdge", ActorEdge<0>);
-    AddHook(HookAt(0x000FEC), "WideActorBox", ActorEdge<1>);
+    AddHook(HookAt(At(0x02075E)), "WidePlayerBounds", PlayerBounds);
+    AddHook(HookAt(At(0x02652E)), "WideBonusSight", BonusSightBounds);
+    AddHook(HookAt(At(0x000FA8)), "WideActorEdge", ActorEdge<0>);
+    AddHook(HookAt(At(0x000FEC)), "WideActorBox", ActorEdge<1>);
     ObjectEdges(UnsignedEdge<3, 448>, {
-        HookAt(0x0150D0), HookAt(0x0151BE), HookAt(0x015272), HookAt(0x015588), HookAt(0x01582C),
-        HookAt(0x015902), HookAt(0x015920), HookAt(0x01593A), HookAt(0x016036), HookAt(0x016144),
-        HookAt(0x0161BC), HookAt(0x016274), HookAt(0x0162F8), HookAt(0x01684E), HookAt(0x0168D8),
-        HookAt(0x016C3C), HookAt(0x016C5E), HookAt(0x016C78), HookAt(0x016D12), HookAt(0x016D34),
-        HookAt(0x016D4E)
+        HookAt(At(0x0150D0)), HookAt(At(0x0151BE)), HookAt(At(0x015272)), HookAt(At(0x015588)), HookAt(At(0x01582C)),
+        HookAt(At(0x015902)), HookAt(At(0x015920)), HookAt(At(0x01593A)), HookAt(At(0x016036)), HookAt(At(0x016144)),
+        HookAt(At(0x0161BC)), HookAt(At(0x016274)), HookAt(At(0x0162F8)), HookAt(At(0x01684E)), HookAt(At(0x0168D8)),
+        HookAt(At(0x016C3C)), HookAt(At(0x016C5E)), HookAt(At(0x016C78)), HookAt(At(0x016D12)), HookAt(At(0x016D34)),
+        HookAt(At(0x016D4E))
     });
     ObjectEdges(UnsignedEdge<3, 464>, {
-        HookAt(0x0151EC), HookAt(0x0152A6), HookAt(0x015600), HookAt(0x01595C), HookAt(0x01597A),
-        HookAt(0x015994), HookAt(0x016172), HookAt(0x0161EA), HookAt(0x0162A8), HookAt(0x01632C),
-        HookAt(0x016C9A), HookAt(0x016CBC), HookAt(0x016CD6), HookAt(0x016D70), HookAt(0x016D92),
-        HookAt(0x016DAC)
+        HookAt(At(0x0151EC)), HookAt(At(0x0152A6)), HookAt(At(0x015600)), HookAt(At(0x01595C)), HookAt(At(0x01597A)),
+        HookAt(At(0x015994)), HookAt(At(0x016172)), HookAt(At(0x0161EA)), HookAt(At(0x0162A8)), HookAt(At(0x01632C)),
+        HookAt(At(0x016C9A)), HookAt(At(0x016CBC)), HookAt(At(0x016CD6)), HookAt(At(0x016D70)), HookAt(At(0x016D92)),
+        HookAt(At(0x016DAC))
     });
     ObjectEdges(LeftEdge<-64>, {
-        HookAt(0x015320), HookAt(0x0153E0), HookAt(0x015436), HookAt(0x0154C2), HookAt(0x0156AE),
-        HookAt(0x0163AA), HookAt(0x016438), HookAt(0x0164F8), HookAt(0x01654E), HookAt(0x0165AC),
-        HookAt(0x016616), HookAt(0x0166A6), HookAt(0x016776), HookAt(0x01698E),
-        HookAt(0x016A6A)
+        HookAt(At(0x015320)), HookAt(At(0x0153E0)), HookAt(At(0x015436)), HookAt(At(0x0154C2)), HookAt(At(0x0156AE)),
+        HookAt(At(0x0163AA)), HookAt(At(0x016438)), HookAt(At(0x0164F8)), HookAt(At(0x01654E)), HookAt(At(0x0165AC)),
+        HookAt(At(0x016616)), HookAt(At(0x0166A6)), HookAt(At(0x016776)), HookAt(At(0x01698E)),
+        HookAt(At(0x016A6A))
     });
     ObjectEdges(RightEdge, {
-        HookAt(0x015328), HookAt(0x0153E8), HookAt(0x01543E), HookAt(0x0154CA), HookAt(0x0156B6),
-        HookAt(0x0163B2), HookAt(0x01643E), HookAt(0x016500), HookAt(0x016556), HookAt(0x0165B4),
-        HookAt(0x01661E), HookAt(0x0166AE), HookAt(0x01677E), HookAt(0x016996),
-        HookAt(0x016A72)
+        HookAt(At(0x015328)), HookAt(At(0x0153E8)), HookAt(At(0x01543E)), HookAt(At(0x0154CA)), HookAt(At(0x0156B6)),
+        HookAt(At(0x0163B2)), HookAt(At(0x01643E)), HookAt(At(0x016500)), HookAt(At(0x016556)), HookAt(At(0x0165B4)),
+        HookAt(At(0x01661E)), HookAt(At(0x0166AE)), HookAt(At(0x01677E)), HookAt(At(0x016996)),
+        HookAt(At(0x016A72))
     });
     ObjectEdges(LeftEdge<49>, {
-        HookAt(0x015354), HookAt(0x015522), HookAt(0x015706), HookAt(0x0163DE), HookAt(0x016468),
-        HookAt(0x016706), HookAt(0x0167DA), HookAt(0x0169E6),
-        HookAt(0x016AC2)
+        HookAt(At(0x015354)), HookAt(At(0x015522)), HookAt(At(0x015706)), HookAt(At(0x0163DE)), HookAt(At(0x016468)),
+        HookAt(At(0x016706)), HookAt(At(0x0167DA)), HookAt(At(0x0169E6)),
+        HookAt(At(0x016AC2))
     });
     ObjectEdges(FlippedRightEdge, {
-        HookAt(0x015362), HookAt(0x015530), HookAt(0x015714), HookAt(0x015896), HookAt(0x0163EA),
-        HookAt(0x016476), HookAt(0x016714), HookAt(0x0167E8), HookAt(0x0169F4),
-        HookAt(0x016AD0)
+        HookAt(At(0x015362)), HookAt(At(0x015530)), HookAt(At(0x015714)), HookAt(At(0x015896)), HookAt(At(0x0163EA)),
+        HookAt(At(0x016476)), HookAt(At(0x016714)), HookAt(At(0x0167E8)), HookAt(At(0x0169F4)),
+        HookAt(At(0x016AD0))
     });
     ObjectEdges(UnsignedEdge<0, 448>, {
-        HookAt(0x015A24), HookAt(0x015A8E), HookAt(0x015AF8), HookAt(0x015B30)
+        HookAt(At(0x015A24)), HookAt(At(0x015A8E)), HookAt(At(0x015AF8)), HookAt(At(0x015B30))
     });
     ObjectEdges(UnsignedEdge<0, 464>, {
-        HookAt(0x015A58), HookAt(0x015AC2)
+        HookAt(At(0x015A58)), HookAt(At(0x015AC2))
     });
 }
 } // namespace cps2recomp

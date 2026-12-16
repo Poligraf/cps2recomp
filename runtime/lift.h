@@ -43,6 +43,9 @@ void AddHook(uint32_t address, const char *name, HookFn fn);
 // the translator by a file (tools/recomp.py --watches), not found in the sources. It is any instruction's, not only a
 // block's first.
 void AddWatch(uint32_t address, const char *name, HookFn fn);
+// For translated code, at an instruction a patched set of the game has changed (game.cfg's patched_at): the interpreter
+// runs it and what follows it in its block
+void RunPatched(M68K &c, uint32_t address);
 // For the run loop and translated code: runs the hook at the address, if there is one
 bool RunHook(M68K &c, uint32_t address);
 bool HasHook(uint32_t address);
@@ -72,6 +75,9 @@ void AddRewrite(uint32_t address, const char *name, RewriteFn fn, uint32_t free 
 // such a wait has to stand aside too).
 using RewriteWhenFn = bool (*)(M68K &c);
 void RewriteWhen(uint32_t address, RewriteWhenFn when);
+// Rewrites (by name, comma-separated) the game's own code runs in place of, for the whole run: for a patched set whose
+// code differs inside them (docs/TOOLKIT.md, "Patched sets"), where a RewriteWhen would replace a rewrite's own condition
+void LeaveOutRewrites(const char *names);
 // Time. A rewrite takes no time of the 68000's unless it says so, and a game that is short of time in a
 // frame (and so slows down, as the board does) would then not be. `cycles` is charged for every call; a
 // rewrite whose original takes longer for some calls than for others adds the rest itself (Spend). The check

@@ -161,8 +161,8 @@ void RegisterBoard() {
                              {kAsSet, "Off", "On"}});
     game.features.push_back({"board_continue", kPage, "Continue", "Whether a game over can be continued.", 0, {kAsSet, "Off", "On"}});
     game.features.push_back({"board_demo_sound", kPage, "Demo sound", "Whether the attract mode plays sound.", 0, {kAsSet, "Off", "On"}});
-    AddHook(HookAt(0x000C6C), "SettingsRead", SettingsRead);
-    AddHook(HookAt(0x08CDBC), "GameBegins", GameBegins);
+    AddHook(HookAt(msh::At(0x000C6C)), "SettingsRead", SettingsRead);
+    AddHook(HookAt(msh::At(0x08CDBC)), "GameBegins", GameBegins);
 }
 
 } // namespace cps2recomp

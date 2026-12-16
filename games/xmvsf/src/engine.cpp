@@ -70,7 +70,7 @@ void DescribeEngine() {
     }
     e.pictureLeft = kPictureLeft;
     e.wall = kWall;
-    e.planes = 0x01E7EC; // (longs by a character's byte +30: the camera's word of the plane it stands in)
+    e.planes = At(0x01E7EC); // (longs by a character's byte +30: the camera's word of the plane it stands in)
     e.ground = [] { return static_cast<int>(kGround); };
     e.cameraEnds = CameraEnds;
     e.stage = kStage;
@@ -88,7 +88,7 @@ void DescribeEngine() {
     e.palettes = kPalettesInSet;
     // (the animations: groups of words of offsets from a list a character at 08A918, which 010380 starts one from;
     // frames of 0x10 bytes, copied into the record by 001AE6)
-    e.animationLists = 0x08A918;
+    e.animationLists = At(0x08A918);
     e.frameBytes = 0x10;
     e.groups = 26;
     e.perGroup = 96;

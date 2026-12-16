@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <initializer_list>
 #include <iterator>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace vsav {
@@ -63,6 +65,15 @@ constexpr uint32_t kSoundQueue = At(0xFF0E0E), kSoundQueueEnd = At(0xFF1E0E);
 constexpr uint32_t kAttractFight = At(0xFF1E2A);
 // Coins paid for and not yet used
 constexpr uint32_t kCredits = At(0xFF8076);
+// The game's own free play, one of the operator's coin modes (the test menu's settings page, its system page, the first
+// option; 12 free play). The board's start (0019D6 on) reads the settings record into kCoinMode; for free play it sets
+// kFreePlay and the two coin words (the coins a credit take, 0101 for one coin a credit), which the code that lets a
+// player in tests in place of the credits. Set alone, kFreePlay is the whole of free play: the title says FREE PLAY.
+// Found by RAM dumps with the mode written in the settings memory, and --watch-writes.
+constexpr uint32_t kCoinMode = At(0xFF8097), kFreePlay = At(0xFF809C);
+constexpr uint32_t kCoinsPerCredit1 = At(0xFF8072), kCoinsPerCredit2 = At(0xFF807A); // (words)
+constexpr uint8_t kCoinFreePlay = 0x12;
+constexpr uint16_t kFreePlayCoins = 0x0101;
 // The round's clock: seconds left (99 at most), and the part of a second
 constexpr uint32_t kClock = At(0xFF8109);
 constexpr uint8_t kClockFull = 99;
@@ -174,43 +185,75 @@ constexpr int32_t kRoundPaused = AtA5(0x8A);
 constexpr uint32_t kCharacter = 0x382, kCharacterAgain = 0x3E0, kColours = 0x3AE; // bytes
 constexpr uint32_t kPlays = 0x380, kComputer = 0x3B4;                              // bytes
 // The characters (family.h): numbers are below kCharacters, the hidden ones' too; the ones a player chooses are
-// below kCharacterSpan, and those that are nobody's are passed over
+// below CharacterSpan(), and those that are nobody's are passed over
 using family::Character;
 using family::kRoster;
-constexpr int kCharacters = 32;
-consteval int CharacterSpan() {
+// The game's Arrange (its patched sets of family.h's kArrangeSets), which the game's own program plays, with more fighters;
+// its own code is different inside some of the routines rewritten here, which then do as it does
+inline bool Arrange() {
+    static const bool arrange = [] { // (said before the game's sources run)
+        const std::string &set = cps2recomp::PatchedSet();
+        return !set.empty() && std::string_view(family::kArrangeSets).find(set) != std::string_view::npos;
+    }();
+    return arrange;
+}
+// Darkstalkers Chronicle EX (Vampire Savior 2's patched sets dstlkcex and dstlkcexj): its five games' modes, from code in
+// the CPS+'s second ROM, which writes the layers' bases and runs the frame service itself (at 001288 and 00161A)
+inline bool Chronicle() {
+    static const bool chronicle = [] {
+        const std::string &set = cps2recomp::PatchedSet();
+        return set == "dstlkcex" || set == "dstlkcexj";
+    }();
+    return chronicle;
+}
+// ... and that changes the fight's rules too: Night Warriors 2's (no health that comes back, counter hits, trades)
+inline bool ArrangeRules() {
+    return family::kArrangeHasRules && Arrange();
+}
+inline const std::vector<Character> &Roster() {
+    static const std::vector<Character> roster = [] {
+        std::vector<Character> all(std::begin(kRoster), std::end(kRoster));
+        if (Arrange()) {
+            all.insert(all.end(), family::kArrangeRoster.begin(), family::kArrangeRoster.end());
+        }
+        return all;
+    }();
+    return roster;
+}
+inline int CharacterSpan() {
     int span = 0;
-    for (const Character &c : kRoster) {
+    for (const Character &c : Roster()) {
         span = c.number + 1 > span ? c.number + 1 : span;
     }
     return span;
 }
-constexpr int kCharacterSpan = CharacterSpan();
-constexpr bool Choosable(int number) {
-    for (const Character &c : kRoster) {
+inline bool Choosable(int number) {
+    for (const Character &c : Roster()) {
         if (c.number == number) {
             return true;
         }
     }
     return false;
 }
-// What this set calls each number (nullptr: nobody), hidden characters too
-consteval std::array<const char *, kCharacters> CharacterNames() {
-    std::array<const char *, kCharacters> names{};
-    for (const Character &c : kRoster) {
-        names[c.number] = c.name;
+// What this set calls each number ("?": nobody), hidden characters too
+inline const char *CharacterName(int number) {
+    for (const Character &c : Roster()) {
+        if (c.number == number) {
+            return c.name;
+        }
     }
     for (const Character &c : family::kHidden) {
-        names[c.number] = c.name;
+        if (c.number == number) {
+            return c.name;
+        }
     }
-    return names;
+    return Arrange() && number && number == family::kArrangeDarkGallon ? "Dark Gallon" : "?";
 }
-inline constexpr std::array<const char *, kCharacters> kCharacterNames = CharacterNames();
 // The names of the characters a player chooses, in the order of their numbers (for a feature's choices), after
 // the choices given
 inline std::vector<const char *> RosterChoices(std::initializer_list<const char *> before = {}) {
     std::vector<const char *> out(before);
-    for (const Character &c : kRoster) {
+    for (const Character &c : Roster()) {
         out.push_back(c.name);
     }
     return out;
@@ -247,9 +290,11 @@ constexpr int kColourNumbers = 32; // entries of the two tables (kEffectColours 
 // Where a player's colours go: the palettes the board shows are taken from a buffer in the video RAM (its
 // place a long at kPaletteBuffer: 90C000), 16 words a palette; the player's first is its byte kPaletteSlot.
 // The game puts the set's four palettes from there on, but for the characters whose bit is set in
-// kFirstLineOnly (by number; 02ADB2), whose other three go elsewhere when their effects need them.
+// FirstLineOnly (by number; 02ADB2), whose other three go elsewhere when their effects need them.
 constexpr uint32_t kPaletteBuffer = At(0xFF80D0), kPaletteSlot = 0x18B;
-constexpr uint32_t kFirstLineOnly = family::kFirstLineOnly;
+inline uint32_t FirstLineOnly() {
+    return Arrange() ? family::kArrangeFirstLineOnly : family::kFirstLineOnly;
+}
 constexpr int kEffectPalettes = 66;
 // How fast a player is moving, and how that changes each frame (longs: 65536 a pixel)
 constexpr uint32_t kSpeedX = 0x40, kSpeedY = 0x44, kPullX = 0x48, kPullY = 0x4C;
@@ -339,6 +384,10 @@ constexpr uint32_t kHitLands = At(0x018230);  // a hit has landed: is it guarded
 inline uint8_t Mem8(cps2recomp::M68K &c, uint32_t address) {
     return static_cast<uint8_t>(c.Read(address, 0));
 }
+// The program as the 68000 reads it as program (deciphered: not what Mem16 sees at the same address)
+inline uint16_t Code16(cps2recomp::M68K &c, uint32_t address) {
+    return static_cast<uint16_t>(c.ReadProgram(address, 1));
+}
 inline uint16_t Mem16(cps2recomp::M68K &c, uint32_t address) {
     return static_cast<uint16_t>(c.Read(address, 1));
 }
@@ -366,6 +415,27 @@ inline uint16_t Size16(uint16_t difference) {
     return (difference & 0x8000) ? static_cast<uint16_t>(0u - difference) : difference;
 }
 
+// A character's name (by its number) as the other games' stages' lists name it (fight/guest_stages.h: the American names
+// of Darkstalkers and Night Warriors), for the opponent's stages; nullptr for one that has none there
+inline const char *DarkstalkersName(uint8_t character) {
+    switch (character) {
+    case 0x01: return "Demitri";
+    case 0x02: case 0x12: return "Jon Talbain"; // (Gallon, Dark Gallon)
+    case 0x03: return "Victor";
+    case 0x04: return "Lord Raptor"; // (Zabel)
+    case 0x05: return "Morrigan";
+    case 0x06: return "Anakaris";
+    case 0x07: return "Felicia";
+    case 0x08: case 0x18: return "Bishamon"; // (and Oboro Bishamon)
+    case 0x09: return "Rikuo"; // (Aulbath)
+    case 0x0A: return "Sasquatch";
+    case 0x0D: return "Hsien-Ko"; // (Lei-Lei)
+    case 0x10: return "Huitzil";
+    case 0x11: return "Pyron";
+    case 0x13: return "Donovan";
+    default: return nullptr;
+    }
+}
 inline uint32_t Player(int n) {
     return kPlayer1 + static_cast<uint32_t>(n) * kPlayerSize;
 }

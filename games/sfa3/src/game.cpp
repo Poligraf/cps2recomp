@@ -17,6 +17,7 @@ void RegisterCoins(); // coins.cpp
 void CoinsFrame(Machine &machine);
 void CoinsState(Archive &ar);
 void RegisterTitle(); // title.cpp
+void RegisterEarlyPicture(); // early_picture.cpp
 void TitleFrame(Machine &machine);
 void RegisterBoard(); // board.cpp
 void BoardBeforeFrame(Machine &machine);
@@ -59,6 +60,7 @@ void RegisterGame() {
     RegisterComputer();
     RegisterCoins();
     RegisterTitle();
+    RegisterEarlyPicture();
     RegisterBoard();
     RegisterMusic();
     RegisterCheats();

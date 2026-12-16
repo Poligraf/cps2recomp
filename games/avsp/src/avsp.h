@@ -46,6 +46,12 @@ constexpr uint32_t ChuteCredits(int n) { return kCredits + 8u * static_cast<uint
 // start (called at 000D1A, returns to 000D20) and again when the test menu is left (0B3C64, returns to 0B3C6A).
 // The test menu changes these and saves them. Values as the test menu's pages have them (stepped through):
 constexpr uint32_t kSetCoin = kVars + 0x1CD;       // 0-7 1C1C, 1C2C, 1C3C, 1C4C, 1C6C, 2C1C, 3C1C, 4C1C; 8 2C start 1C continue; 9 free play
+// What 003C5E makes of the coin setting, found by comparing RAM after a start with the setting 0 and with 9: free play's
+// flag (kFreePlay, 1 for 9), the two coin words of each chute's record (A5+188, +190, +198: coins a credit, 1 each, 0 for 9;
+// kCoinsPerCredit(n)), a word at A5-4A (ffff; 0009) and a byte at A5+71 (10; 0)
+constexpr uint32_t kFreePlay = kVars + 0x1B6, kCoinSettingWord = kVars - 0x4A, kCoinSettingByte = kVars + 0x71;
+constexpr uint32_t kCoinsPerCredit(int n) { return kVars + 0x188 + 8u * static_cast<uint32_t>(n); }
+constexpr uint8_t kSetCoinFreePlay = 9;
 constexpr uint32_t kSetContinue = kVars + 0x1BE;   // 0 off, 1 on (a new board: on)
 constexpr uint32_t kSetDemoSound = kVars + 0x1AD;  // 0 off, 1 on (off)
 constexpr uint32_t kSetPlayerMode = kVars + 0x1CE; // 0 three players, three chutes; 1 three, one chute; 2 two, one chute (two)

@@ -18,7 +18,7 @@ namespace {
         return Ram8(cell + kFieldExtra);
     }
     constexpr uint32_t kBiggestBroken = 0x32F; // byte: the most cells of one colour's big gems broken at once
-    constexpr uint32_t kLandSound = 0x02BA3A;
+    constexpr uint32_t kLandSound = At(0x02BA3A);
 
     void MoveDown(uint32_t cell) {
         SetRam16(cell + kBelow, Ram16(cell));
@@ -164,8 +164,8 @@ void RegisterFall() {
     // (the last number is the time a call is charged: the average the check measured for the game's own code)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeA0 | kFreeA1 | kFreeA2 |
                                   kFreeA3 | kFreeFlags;
-    AddRewrite(0x00D01C, "FindDiamond", FindDiamond, kScratch, 4160);
-    AddRewrite(0x00CEC4, "FallGems", FallGems, kScratch, 8850);
+    AddRewrite(At(0x00D01C), "FindDiamond", FindDiamond, kScratch, 4160);
+    AddRewrite(At(0x00CEC4), "FallGems", FallGems, kScratch, 8850);
 }
 
 } // namespace cps2recomp

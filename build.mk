@@ -67,7 +67,7 @@ TRACKED := games/$(GAME)/entries.txt
 # (this tree's lists into the repository's)
 KEEP_ENTRIES = $(CR)/tools/merge_entries.sh $(TRACKED) $(ENTRIES) && $(CR)/tools/merge_entries.sh $(TRACKED).z80 $(ENTRIES).z80
 
-.PHONY: all configure port gen run record explore check check-blocks check-sound check-rewrites check-rollback check-rewind check-run-ahead check-online check-common launcher app clean
+.PHONY: all configure port gen run record explore check check-blocks check-sound check-rewrites check-rollback check-rewind check-run-ahead check-early check-early-moves check-online check-common launcher app clean
 # (on macOS the app bundle too, which is what the player opens: a bundle left from an older build hides what
 # changed since)
 ifeq ($(shell uname -s)$(NO_APP),Darwin)
@@ -102,13 +102,16 @@ gen:
 	@# the instructions video_writes names are watches, which the translator does not start a block at)
 	@$(CFG) video_palette_commit $(GAME) | tr ' |' '\n\n' | cut -d: -f1 | grep . > $(GEN)/video_hooks.txt || true
 	@$(CFG) video_writes $(GAME) | tr ' |' '\n\n' | grep . > $(GEN)/video_watches.txt || true
+	@# (and game.cfg's own watches: the game's sources' AddWatch places)
+	@$(CFG) watches $(GAME) | tr ' |' '\n\n' | grep . >> $(GEN)/video_watches.txt || true
 	@# (the palette commit's two moves to the registers watched too, for when the game's own code runs it: lifts.cpp)
 	@commit=$$($(CFG) video_palette_commit $(GAME) | cut -d: -f1); if [ -n "$$commit" ]; then printf '%06X\n%06X\n' $$((0x$$commit)) $$((0x$$commit + 8)) >> $(GEN)/video_watches.txt; fi
+	@$(CFG) --patched-at $(GAME) > $(GEN)/patches.txt
 	@if [ -f $(PROGRAM) ]; then \
 		python3 $(CR)/tools/recomp.py --program $(PROGRAM) --entries $(ENTRIES) --out $(GEN) \
 			--limit $(shell $(CFG) code_end $(GAME)) --list $(WORK)/program.lst \
-			--guess $(WORK)/guessed.txt --data $(PROGRAM).data $(if $(filter cps1,$(shell $(CFG) board $(GAME))),--sound-bus) \
-			--hook-sources "$(HOOK_SOURCES)" --places games/$(GAME)/family.h --hooks $(GEN)/graft_data_hooks.txt:$(GEN)/region_hooks.txt:$(GEN)/video_hooks.txt --watches $(GEN)/video_watches.txt; \
+			--guess $(WORK)/guessed.txt --data $(PROGRAM).data --sound-bus \
+			--hook-sources "$(HOOK_SOURCES)" --places games/$(GAME)/family.h --hooks $(GEN)/graft_data_hooks.txt:$(GEN)/region_hooks.txt:$(GEN)/video_hooks.txt --watches $(GEN)/video_watches.txt --patches $(GEN)/patches.txt; \
 	fi
 	@if [ -f $(PROGRAM).z80 ]; then \
 		python3 $(CR)/tools/recompz80.py --program $(PROGRAM).z80 --entries $(ENTRIES).z80 --out $(GEN) \
@@ -121,6 +124,7 @@ configure:
 
 port: gen configure
 	@ninja -C $(B) $(GAME)
+	@sh $(CR)/tools/shaders_beside.sh $(B)
 	@if [ -z "$(NO_ROM)" ] && { [ ! -f $(PROGRAM).z80 ] || { [ -n "$(EXTRA_SET)" ] && [ ! -f $(PROGRAM).extra ]; }; }; then \
 		$(PORT) --rom "$(ROM)" --dump-program $(PROGRAM) && $(MAKE) --no-print-directory port; fi
 
@@ -169,6 +173,15 @@ check-rewind: port
 # Run-ahead, Auto included, leaves the game as it would be without it: every frame's state the same (tools/check_run_ahead.sh)
 check-run-ahead: port
 	@$(CR)/tools/check_run_ahead.sh $(FRAMES)
+
+# Early frame's frames run again come out as if the buttons had come together (tools/check_early.sh)
+check-early: port
+	@$(CR)/tools/check_early.sh $(FRAMES)
+
+# Super Turbo's moves, pressed as fingers do, come out with Early frame as on the board (tools/check_early_moves.py)
+check-early-moves: port
+	@$(MAKE) -C $(CR) check-early-frame
+	@$(CR)/tools/check_early_moves.py $(ARGS)
 
 # Online play between copies of the game on this machine (two; FOUR=1 or MACHINES=3 or 4 for a match of four), over a
 # bad connection made up (tools/check_online.sh)

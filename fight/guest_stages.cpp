@@ -29,7 +29,7 @@ namespace {
         static auto &guests = *new std::vector<Guest>; // (never freed: the threads read them)
         return guests;
     }
-    constexpr int kMostGuests = 16; // (Definitive shows nine games' stages)
+    constexpr int kMostGuests = 24; // (a game shows up to seventeen games' stages)
 
     struct State {
         int8_t guest = 0;  // the guest whose stage is shown, 1 the first (0: the game's own); its board is in its round
@@ -353,12 +353,16 @@ namespace {
                 if (guest.soundQueue && g.stage <= static_cast<int>(guest.stageTunes.size())) {
                     const uint16_t at = C16(c, guest.soundQueueEnd) & guest.soundQueueMask;
                     const uint32_t entry = guest.soundQueue + at;
-                    SetC16(c, entry, 0);
-                    SetC16(c, entry + 2, guest.stageTunes[g.stage - 1]);
-                    for (uint32_t n = 4; n < 0x10; n += 2) {
-                        SetC16(c, entry + n, 0);
+                    if (guest.soundEntry == 2) {
+                        SetC16(c, entry, guest.stageTunes[g.stage - 1]);
+                    } else {
+                        SetC16(c, entry, 0);
+                        SetC16(c, entry + 2, guest.stageTunes[g.stage - 1]);
+                        for (uint32_t n = 4; n < guest.soundEntry; n += 2) {
+                            SetC16(c, entry + n, 0);
+                        }
                     }
-                    SetC16(c, guest.soundQueueEnd, static_cast<uint16_t>((at + 0x10) & guest.soundQueueMask));
+                    SetC16(c, guest.soundQueueEnd, static_cast<uint16_t>((at + guest.soundEntry) & guest.soundQueueMask));
                 }
             }
             bool placed = false;
@@ -632,7 +636,7 @@ namespace {
             g_frame(machine);
         }
         // (with the feature on, the stages are made ready from the start)
-        if (h.feature && FeatureOn(h.feature)) {
+        if ((h.feature && FeatureOn(h.feature)) || FeatureOn(kOpponentsFeature)) {
             for (int n = 0; n < static_cast<int>(Guests().size()); n++) {
                 StartMaking(n);
             }
@@ -925,6 +929,68 @@ bool Report(FILE *out) {
 bool Available(int stage) {
     int index, own;
     return Which(stage, index, own) && cps2recomp::Guest(Guests()[index].id);
+}
+
+namespace {
+    // Whether a guest's stage name names the character's own: "<game>: <name>'s", or "... and <name>'s"
+    bool NamesCharacter(const char *stage, const char *character) {
+        const std::string own = std::string(character) + "'s";
+        for (const char *at = std::strstr(stage, own.c_str()); at; at = std::strstr(at + 1, own.c_str())) {
+            const bool starts = (at - stage >= 2 && std::strncmp(at - 2, ": ", 2) == 0) ||
+                                (at - stage >= 4 && std::strncmp(at - 4, "and ", 4) == 0);
+            if (starts) {
+                return true;
+            }
+        }
+        return false;
+    }
+    // The match's choice: for whom it was made, and the turn each character is at
+    struct Opponents {
+        std::string character;
+        int stage = 0;
+        std::vector<std::pair<std::string, int>> turns;
+    } g_opponents;
+} // namespace
+
+void RegisterOpponentsStages() {
+    TheGame().features.push_back({kOpponentsFeature, "Stage", "Opponent's stages",
+                                  "A match is fought on one of the opponent's own stages, from every fighting game in the "
+                                  "collection whose ROM set is there (beside this game's, or chosen on its page in the "
+                                  "launcher), this game's own among them: the next of them each time that character comes "
+                                  "up again after another. A character no other game has a stage of keeps the game's. A "
+                                  "stage chosen on the Stage page goes before it.",
+                                  0});
+}
+
+int OpponentsStage(const char *character) {
+    if (!character || !*character) {
+        return -1;
+    }
+    Opponents &o = g_opponents;
+    if (o.character == character) {
+        return o.stage;
+    }
+    // (a character met: its stages, the game's own last, and the next of them in its turn)
+    std::vector<int> stages;
+    for (int stage = 1; stage <= Stages(); stage++) {
+        if (Available(stage) && NamesCharacter(StageName(stage), character)) {
+            stages.push_back(stage);
+        }
+    }
+    o.character = character;
+    if (stages.empty()) {
+        o.stage = -1;
+        return o.stage;
+    }
+    stages.push_back(0);
+    auto turn = std::find_if(o.turns.begin(), o.turns.end(), [&](const auto &t) { return t.first == character; });
+    if (turn == o.turns.end()) {
+        o.turns.push_back({character, 0});
+        turn = o.turns.end() - 1;
+    }
+    o.stage = stages[static_cast<size_t>(turn->second) % stages.size()];
+    turn->second++;
+    return o.stage;
 }
 
 void Register(const Host &host, std::vector<Guest> guests) {

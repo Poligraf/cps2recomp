@@ -28,6 +28,7 @@ namespace {
 
     void ReadWords(M68K &c) {
         const Span span = Asked(c);
+        g_eeprom->used = true; // (the port leaves it alone meanwhile: Port::SyncBoardFreePlay)
         for (unsigned n = 0; n < span.words; n++) {
             SetRam16(span.at + 2 * n, g_eeprom->words[(span.first + n) & 0x3F]);
         }
@@ -45,7 +46,7 @@ namespace {
         for (unsigned n = 0; n < span.words; n++) {
             g_eeprom->words[(span.first + n) & 0x3F] = Ram16(span.at + 2 * n);
         }
-        g_eeprom->changed = true;
+        g_eeprom->changed = g_eeprom->used = true;
         c.d[0] = 0;
         c.d[3] = 0x0000FFFF;
         c.d[4] = (c.d[4] & 0xFFFF0000) | ((0x140 | ((span.first + span.words - 1) & 0x3F)) + 1);

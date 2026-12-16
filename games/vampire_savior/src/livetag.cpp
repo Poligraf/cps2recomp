@@ -254,7 +254,7 @@ void LiveTagBeforeFrame(Machine &machine) {
         g_colours[player] = false;
         const uint32_t record = Player(player);
         M68K &c = machine.cpu;
-        const int lines = (kFirstLineOnly >> (Ram8(record + kCharacter) & 31)) & 1 ? 1 : kPalettesInSet;
+        const int lines = (FirstLineOnly() >> (Ram8(record + kCharacter) & 31)) & 1 ? 1 : kPalettesInSet;
         uint32_t from = Ram32(record + kColourSet);
         uint32_t to = Ram32(kPaletteBuffer) + static_cast<uint32_t>(Ram8(record + kPaletteSlot)) * kColoursInPalette * 2;
         for (int n = 0; n < lines * kColoursInPalette; n++, from += 2, to += 2) {

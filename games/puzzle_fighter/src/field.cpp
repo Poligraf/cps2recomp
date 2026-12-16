@@ -242,7 +242,7 @@ namespace {
     }
     // 00D3D6. The gems marked the frame before start to break (a counter gem's mark only becomes the mark
     // of one that has been seen).
-    constexpr uint32_t kBreakSound = 0x02BA96, kBreakSoundOther = 0x02BAD0;
+    constexpr uint32_t kBreakSound = At(0x02BA96), kBreakSoundOther = At(0x02BAD0);
     constexpr uint32_t kLoopColumn = 0x276, kLoopRow = 0x278; // words: where the game keeps this loop's counters
     void StartBreaks(M68K &c) {
         const uint32_t player = c.a[6];
@@ -272,7 +272,7 @@ namespace {
     // it breaks nothing and earns kPointsDiamondOnFloor.
     constexpr uint32_t kDiamondOnFloor = 0x390; // byte
     constexpr uint32_t kPointsDiamondOnFloor = 10000;
-    constexpr uint32_t kShowDiamondBonus = 0x00C8B8;
+    constexpr uint32_t kShowDiamondBonus = At(0x00C8B8);
     constexpr uint32_t kDiamondTime = 9000; // (what the game's code takes to go through the field, about)
     void DiamondBreaks(M68K &c) {
         const uint32_t player = c.a[6];
@@ -372,16 +372,16 @@ void RegisterField() {
     AddScratchMemory(kSoundSavedRegisters, kSoundSavedRegistersEnd);
     // (the last number is the time a call is charged: the average the check measured for the game's own code)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeA0 | kFreeA1 | kFreeFlags;
-    AddRewrite(0x00ECAA, "TidyField", TidyField, kFreeFlags, 6886);
-    AddRewrite(0x00D76E, "CountField", CountField, kScratch, 6289);
-    AddRewrite(0x00D8BC, "CountDownCounterGems", CountDownCounterGems, kScratch, 5005);
-    AddRewrite(0x00D824, "TurnCounterGems", TurnCounterGems, kScratch | kFreeD5, 7706);
-    AddRewrite(0x00D6D6, "BreakCountersBeside", BreakCountersBesideRoutine, kFreeD1 | kFreeFlags, 161);
+    AddRewrite(At(0x00ECAA), "TidyField", TidyField, kFreeFlags, 6886);
+    AddRewrite(At(0x00D76E), "CountField", CountField, kScratch, 6289);
+    AddRewrite(At(0x00D8BC), "CountDownCounterGems", CountDownCounterGems, kScratch, 5005);
+    AddRewrite(At(0x00D824), "TurnCounterGems", TurnCounterGems, kScratch | kFreeD5, 7706);
+    AddRewrite(At(0x00D6D6), "BreakCountersBeside", BreakCountersBesideRoutine, kFreeD1 | kFreeFlags, 161);
     constexpr uint32_t kAll = kScratch | kFreeD5 | kFreeD6 | kFreeD7 | kFreeA2 | kFreeA3 | kFreeA4;
-    AddRewrite(0x00D3D6, "StartBreaks", StartBreaks, kAll, 6600);
-    AddRewrite(0x00D26A, "DiamondBreaks", DiamondBreaks, kAll, 0);
-    AddRewrite(0x00D058, "DropLooseGems", DropLooseGems, kAll, 4760);
-    AddRewrite(0x00D462, "MarkBreaks", MarkBreaks, kScratch | kFreeD5 | kFreeD6 | kFreeA3, 8925);
+    AddRewrite(At(0x00D3D6), "StartBreaks", StartBreaks, kAll, 6600);
+    AddRewrite(At(0x00D26A), "DiamondBreaks", DiamondBreaks, kAll, 0);
+    AddRewrite(At(0x00D058), "DropLooseGems", DropLooseGems, kAll, 4760);
+    AddRewrite(At(0x00D462), "MarkBreaks", MarkBreaks, kScratch | kFreeD5 | kFreeD6 | kFreeA3, 8925);
 }
 
 } // namespace cps2recomp

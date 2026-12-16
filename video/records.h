@@ -34,6 +34,27 @@ namespace native_video {
     // its top bits; y; tile; attributes), as the game's code put them, and what the game's code said of all of them:
     // the priority control and the offsets across and down
     constexpr int kObjectWords = 0x1000;
+    // CPS+ (machine/romset.h, Board::plus): the bit of an entry's y word, which the board does not use, that the lists kept
+    // here have the entry's extra tile bit in; the bit of a scroll tile's attributes; and the half of the graphics both name
+    constexpr uint16_t kSecondHalf = 0x1000, kScrollSecondHalf = 0x200;
+    constexpr uint32_t kHalfBytes = 0x2000000;
+    inline uint16_t WithSecondHalf(uint16_t y, uint8_t second) {
+        return static_cast<uint16_t>((y & ~kSecondHalf) | (second ? kSecondHalf : 0));
+    }
+    // An entry's first tile: its tile word and the two bits in its y word (a CPS+'s three)
+    inline uint32_t FirstTile(uint16_t tile, uint16_t y, bool plus) {
+        return tile + ((y & 0x6000u) << 3) + (plus ? (static_cast<uint32_t>(y) & kSecondHalf) << 6 : 0);
+    }
+    // The tile `cx` across and `cy` down in an entry's block: a plain block wraps within its row of sixteen tiles, flipped
+    // ones do not; on a CPS+ all do, and no block leaves its 65,536 tiles (cps2plus.cpp's cps2_sprite_code)
+    inline uint32_t BlockTile(uint32_t first, int cx, int cy, bool flipped, bool plus) {
+        const uint32_t down = 0x10u * static_cast<uint32_t>(cy);
+        if (plus) {
+            const uint32_t row = (first + down) & 0xFFFF;
+            return (first & ~0xFFFFu) | (row & 0xFFF0) | ((row + static_cast<uint32_t>(cx)) & 0xF);
+        }
+        return !flipped ? (first & ~0xFu) + ((first + static_cast<uint32_t>(cx)) & 0xF) + down : first + static_cast<uint32_t>(cx) + down;
+    }
     struct ObjectList {
         uint16_t words[kObjectWords] = {};
         uint16_t priority = 0, xOffset = 0, yOffset = 0;
@@ -83,14 +104,17 @@ namespace native_video {
     // (as Video::CopyPalette reads them)
     PaletteUpload DecodePalette(const uint8_t *videoRam, const uint16_t *cpsA, const uint16_t *cpsB, const Board &board);
     // ... the object list it takes, from the bank of object memory it latches and the object registers
-    ObjectList DecodeObjects(const uint8_t *bank, const uint16_t *objectRegs, const uint8_t *fromExtra = nullptr);
+    // (`second`: a CPS+'s, a byte an entry, whose tiles are in the second 32 MB of graphics: kept in the entry as
+    // kSecondHalf)
+    ObjectList DecodeObjects(const uint8_t *bank, const uint16_t *objectRegs, const uint8_t *fromExtra = nullptr,
+                             const uint8_t *second = nullptr);
     // ... the layers a line is drawn with, from CPS-A's and CPS-B's registers and the object registers (the game's side
     // makes them the same way, from what the game said to each)
     Layers DecodeLayers(const uint16_t *cpsA, const uint16_t *cpsB, const uint16_t *objectRegs, uint8_t layerControl,
                         const uint8_t *masks = nullptr);
     // A CPS-1's object list: 256 entries in video RAM where CPS-A's first register says (Video::LatchObjectsCps1); the
     // rest of the record's words 0
-    ObjectList DecodeObjectsCps1(const uint8_t *videoRam, const uint16_t *cpsA);
+    ObjectList DecodeObjectsCps1(const uint8_t *videoRam, const uint16_t *cpsA, int base = -1); // (base: as Video::LatchObjectsCps1's)
 
     // The game's side: a buffer of colours in video RAM as the game left it
     // (`pages` and the buffer's place as the game's code works them out)

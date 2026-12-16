@@ -24,6 +24,7 @@
                          // stage in the same pass, colours.frag's `stage`; bits 4-6 frontLevel;
                          // bits 16-23 the stage's line under the line, Machine::guestShift)
 #define L_MASKS 24u      // (a CPS-1's: 4 words, its priority masks: the pens of a screen in front of the objects)
+#define L_PLUS 30u       // (a CPS+: a scroll tile with bit 9 of its attributes is in the second 32 MB of graphics)
 #define L_WORDS 32u
 // (each line's tiles given beyond the board's columns: kOverrides of them, two words each)
 #define OVERRIDES 32u

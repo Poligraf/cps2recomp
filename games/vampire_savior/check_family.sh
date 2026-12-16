@@ -30,6 +30,25 @@ for skip in "" "AllHitTests,CameraAcross,CameraUp,$inPicture" "$inPicture,Drawn,
     at_once play 3 2 10000 "$skip"
     at_once play 5 1 12000 "$skip"
 done
+# The fighters an Arrange adds (ROM=<its set>: patched/), in matches of two players: each in a player's record all along
+pair() { # the two characters, in hex
+    out=$($port --rom "$ROM" --eeprom "$eeprom/pair-$1-$2-$$.bin" --headless --frames 7000 --features free_play \
+        --movie games/vampire_savior/movies/versus.txt --poke "FF8782=$1,FF87E0=$1,FF8B82=$2,FF8BE0=$2" --check-rewrites 2>&1)
+    failed=$?
+    echo "== characters $1 and $2"
+    out=$(echo "$out" | grep -E "^rewrite|did not" | grep -v " 0 calls")
+    echo "$out"
+    echo "$out" | grep -E "differs|did not|calls, [1-9][0-9]* differed" >/dev/null && return 1
+    return $failed
+}
+case "${ROM:-}" in
+*vsav2s0[56]*) pairs="02:09 0A:15 15:12 09:0A" ;;
+*vhunt2s0[23]*) pairs="00:0C 0E:0F 15:12 0F:15 0C:00" ;;
+*) pairs="" ;;
+esac
+for two in $pairs; do
+    at_once pair "${two%:*}" "${two#*:}"
+done
 # The computer player (computer.cpp): the attract mode's fights, the computer against itself; then with the outer
 # routines left out, for the ones they use
 attract() { # rewrites to leave out

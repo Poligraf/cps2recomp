@@ -14,20 +14,20 @@ namespace {
     using namespace spf2;
 
     // The game's routines used here that are not written again
-    constexpr uint32_t kRandom = 0x02DB02, kShowDigits = 0x011208, kShowDigitsPlayer2 = 0x01120C, kShowWarning = 0x0142D2,
-                       kAttackSound = 0x02BB0A, kLostToAttack = 0x025A48;
+    constexpr uint32_t kRandom = At(0x02DB02), kShowDigits = At(0x011208), kShowDigitsPlayer2 = At(0x01120C), kShowWarning = At(0x0142D2),
+                       kAttackSound = At(0x02BB0A), kLostToAttack = At(0x025A48);
     // ... and those written again in the other files
-    constexpr uint32_t kSteerPair = 0x01166C, kNextPair = 0x011A1A, kFallGems = 0x00CEC4, kTidyField = 0x00ECAA, kCountField = 0x00D76E,
-                       kCountDownCounterGems = 0x00D8BC, kTurnCounterGems = 0x00D824, kMarkBreaks = 0x00D462, kStartBreaks = 0x00D3D6,
-                       kDiamondBreaks = 0x00D26A, kBigGemBonusRoutine = 0x00F8E0, kScoreBreak = 0x00FAB0, kDropCounterGems = 0x00CCC6,
-                       kDropLooseGems = 0x00D058, kMakePictureCodes = 0x00D9AE, kClearBanner = 0x00C948, kShowBanner = 0x00C8F8,
-                       kShowChainBanner = 0x00C89E;
+    constexpr uint32_t kSteerPair = At(0x01166C), kNextPair = At(0x011A1A), kFallGems = At(0x00CEC4), kTidyField = At(0x00ECAA), kCountField = At(0x00D76E),
+                       kCountDownCounterGems = At(0x00D8BC), kTurnCounterGems = At(0x00D824), kMarkBreaks = At(0x00D462), kStartBreaks = At(0x00D3D6),
+                       kDiamondBreaks = At(0x00D26A), kBigGemBonusRoutine = At(0x00F8E0), kScoreBreak = At(0x00FAB0), kDropCounterGems = At(0x00CCC6),
+                       kDropLooseGems = At(0x00D058), kMakePictureCodes = At(0x00D9AE), kClearBanner = At(0x00C948), kShowBanner = At(0x00C8F8),
+                       kShowChainBanner = At(0x00C89E);
     // ... and in this one
-    constexpr uint32_t kStartPlayer = 0x00BF88, kAfterTurns = 0x00C05E, kShowScore = 0x00C106, kSetWarningSize = 0x00C13E,
-                       kCheckLost = 0x00C79E;
-    constexpr uint32_t kMakeBigGems[3] = {0x00DCD6, 0x00E0EE, 0x00E8BC}, kJoinBigGems[3] = {0x00F060, 0x00EEB0, 0x00ECEC};
+    constexpr uint32_t kStartPlayer = At(0x00BF88), kAfterTurns = At(0x00C05E), kShowScore = At(0x00C106), kSetWarningSize = At(0x00C13E),
+                       kCheckLost = At(0x00C79E);
+    constexpr uint32_t kMakeBigGems[3] = {At(0x00DCD6), At(0x00E0EE), At(0x00E8BC)}, kJoinBigGems[3] = {At(0x00F060), At(0x00EEB0), At(0x00ECEC)};
     // The computer player's routines that choose where its next pair goes
-    constexpr uint32_t kComputerPlans[3] = {0x013620, 0x012424, 0x012314};
+    constexpr uint32_t kComputerPlans[3] = {At(0x013620), At(0x012424), At(0x012314)};
 
     constexpr uint32_t kBannerTimer = 0x381;     // byte
     constexpr uint32_t kFlash = 0x32A;           // word: counts 1 to 3 and stops
@@ -408,29 +408,29 @@ namespace {
         SetRam8(Var(c, kRoundWinners), Ram8(Ram32(player + kOpponent) + kPlayerBit));
     }
 
-    constexpr uint32_t kTurnStepTable = 0x00C034;
+    constexpr uint32_t kTurnStepTable = At(0x00C034);
     constexpr uint32_t kTurnSteps[] = {
-        0x00C176, // kStepNewPair
-        0x00C2C6, // kStepPairFalls
-        0x00C2D8, // kStepCount
-        0x00C2C6, // kStepFall
-        0x00C1FA, // kStepMakeBig
-        0x00C1E8, //   (a frame's wait)
-        0x00C218, // kStepMakeBig2
-        0x00C236, // kStepMakeBig3
-        0x00C28E, // kStepFindBreaks
-        0x00C2B0, // kStepBigBonus
-        0x00C2C6, // kStepFallAgain
-        0x00C4EA, // kStepShowBreak (ShowBreak)
-        0x00C24C, // kStepJoinBig
-        0x00C262, //   its second pass
-        0x00C278, //   and third
-        0x00C1FA, // kStepMakeBigLast
-        0x00C4F0, // kStepNoteAttack
-        0x00C500, // kStepCountAgain
-        0x00C5E2, // kStepAttacked
-        0x00C31E, // kStepEnd
-        0x00C60A, // kStepLost
+        At(0x00C176), // kStepNewPair
+        At(0x00C2C6), // kStepPairFalls
+        At(0x00C2D8), // kStepCount
+        At(0x00C2C6), // kStepFall
+        At(0x00C1FA), // kStepMakeBig
+        At(0x00C1E8), //   (a frame's wait)
+        At(0x00C218), // kStepMakeBig2
+        At(0x00C236), // kStepMakeBig3
+        At(0x00C28E), // kStepFindBreaks
+        At(0x00C2B0), // kStepBigBonus
+        At(0x00C2C6), // kStepFallAgain
+        At(0x00C4EA), // kStepShowBreak (ShowBreak)
+        At(0x00C24C), // kStepJoinBig
+        At(0x00C262), //   its second pass
+        At(0x00C278), //   and third
+        At(0x00C1FA), // kStepMakeBigLast
+        At(0x00C4F0), // kStepNoteAttack
+        At(0x00C500), // kStepCountAgain
+        At(0x00C5E2), // kStepAttacked
+        At(0x00C31E), // kStepEnd
+        At(0x00C60A), // kStepLost
     };
 
     // --- what goes on around the steps ---
@@ -554,32 +554,32 @@ void RegisterTurn() {
     // (what the steps' routines leave in the registers is not the same from the rewritten ones; nothing after
     // a turn reads it. The last number is the time a call is charged, over and above the routines it calls:
     // the average the check measured for the game's own code)
-    AddRewrite(0x00C176, "StepNewPair", StepNewPair, kScratch, 280);
-    AddRewrite(0x00C2C6, "StepFall", StepFall, kScratch, 50);
-    AddRewrite(0x00C2D8, "StepCount", StepCount, kScratch, 0);
-    AddRewrite(0x00C1FA, "StepMakeBig", StepMakeBig, kScratch, 0);
-    AddRewrite(0x00C1E8, "StepWait", StepWait, kScratch, 20);
-    AddRewrite(0x00C218, "StepMakeBig2", StepMakeBig2, kScratch, 0);
-    AddRewrite(0x00C236, "StepMakeBig3", StepMakeBig3, kScratch, 0);
-    AddRewrite(0x00C28E, "StepFindBreaks", StepFindBreaks, kScratch, 0);
-    AddRewrite(0x00C2B0, "StepBigBonus", StepBigBonus, kScratch, 55);
-    AddRewrite(0x00F72A, "ShowBreak", ShowBreak, kScratch, 84);
-    AddRewrite(0x00C24C, "StepJoinBig", StepJoinBig, kScratch, 0);
-    AddRewrite(0x00C262, "StepJoinBig2", StepJoinBig2, kScratch, 0);
-    AddRewrite(0x00C278, "StepJoinBig3", StepJoinBig3, kScratch, 0);
-    AddRewrite(0x00C4F0, "StepNoteAttack", StepNoteAttack, kScratch, 56);
-    AddRewrite(0x00C500, "StepCountAgain", StepCountAgain, kScratch, 0);
-    AddRewrite(0x00C5E2, "StepAttacked", StepAttacked, kScratch, 140);
-    AddRewrite(0x00C31E, "StepEnd", StepEnd, kScratch, 610);
-    AddRewrite(0x00C60A, "StepLost", StepLost, kScratch, 90);
-    AddRewrite(0x00C50C, "WarnOfAttack", WarnOfAttack, kScratch, 186);
-    AddRewrite(0x00C79E, "CheckLost", CheckLost, kScratch, 60);
-    AddRewrite(0x00BF88, "StartPlayer", StartPlayer, kScratch, 23);
-    AddRewrite(0x00C13E, "SetWarningSize", SetWarningSize, kFreeFlags, 51);
-    AddRewrite(0x00C106, "ShowScore", ShowScore, kScratch, 105);
-    AddRewrite(0x00C05E, "AfterTurns", AfterTurns, kScratch, 58);
-    AddRewrite(0x00BFAE, "PlayerTurn", PlayerTurn, kScratch & ~kFreeA2, 300);
-    AddRewrite(0x00BF48, "BothPlayersTurns", BothPlayersTurns, kScratch, 700);
+    AddRewrite(At(0x00C176), "StepNewPair", StepNewPair, kScratch, 280);
+    AddRewrite(At(0x00C2C6), "StepFall", StepFall, kScratch, 50);
+    AddRewrite(At(0x00C2D8), "StepCount", StepCount, kScratch, 0);
+    AddRewrite(At(0x00C1FA), "StepMakeBig", StepMakeBig, kScratch, 0);
+    AddRewrite(At(0x00C1E8), "StepWait", StepWait, kScratch, 20);
+    AddRewrite(At(0x00C218), "StepMakeBig2", StepMakeBig2, kScratch, 0);
+    AddRewrite(At(0x00C236), "StepMakeBig3", StepMakeBig3, kScratch, 0);
+    AddRewrite(At(0x00C28E), "StepFindBreaks", StepFindBreaks, kScratch, 0);
+    AddRewrite(At(0x00C2B0), "StepBigBonus", StepBigBonus, kScratch, 55);
+    AddRewrite(At(0x00F72A), "ShowBreak", ShowBreak, kScratch, 84);
+    AddRewrite(At(0x00C24C), "StepJoinBig", StepJoinBig, kScratch, 0);
+    AddRewrite(At(0x00C262), "StepJoinBig2", StepJoinBig2, kScratch, 0);
+    AddRewrite(At(0x00C278), "StepJoinBig3", StepJoinBig3, kScratch, 0);
+    AddRewrite(At(0x00C4F0), "StepNoteAttack", StepNoteAttack, kScratch, 56);
+    AddRewrite(At(0x00C500), "StepCountAgain", StepCountAgain, kScratch, 0);
+    AddRewrite(At(0x00C5E2), "StepAttacked", StepAttacked, kScratch, 140);
+    AddRewrite(At(0x00C31E), "StepEnd", StepEnd, kScratch, 610);
+    AddRewrite(At(0x00C60A), "StepLost", StepLost, kScratch, 90);
+    AddRewrite(At(0x00C50C), "WarnOfAttack", WarnOfAttack, kScratch, 186);
+    AddRewrite(At(0x00C79E), "CheckLost", CheckLost, kScratch, 60);
+    AddRewrite(At(0x00BF88), "StartPlayer", StartPlayer, kScratch, 23);
+    AddRewrite(At(0x00C13E), "SetWarningSize", SetWarningSize, kFreeFlags, 51);
+    AddRewrite(At(0x00C106), "ShowScore", ShowScore, kScratch, 105);
+    AddRewrite(At(0x00C05E), "AfterTurns", AfterTurns, kScratch, 58);
+    AddRewrite(At(0x00BFAE), "PlayerTurn", PlayerTurn, kScratch & ~kFreeA2, 300);
+    AddRewrite(At(0x00BF48), "BothPlayersTurns", BothPlayersTurns, kScratch, 700);
 }
 
 } // namespace cps2recomp

@@ -88,6 +88,11 @@ struct Description {
     // ... or, for a game that keeps it some other way, the same worked out from its memory (nullptr: the byte)
     uint8_t (*resultNow)() = nullptr;
     int roundsToWin = 2;            // rounds a player wins a match with (the board's usual: online play's win streaks)
+    int (*roundsToWinNow)() = nullptr; // or as the board is set now (Vampire Savior: its damage gauges, each a round)
+    // The rounds each side has won in this match, as the game keeps them (nullptr: not known). Online sets then follow the
+    // game's count, and a draw is whatever the game makes it (Hyper Fighting: a round to nobody; FirstTo otherwise guesses
+    // a round to both)
+    int (*roundsWonNow)(int side) = nullptr;
     // Online sets (Casual's score, FT3, FT5, FT10): every fighting game's, from the round's result and the players' records
     // as the win streaks have them (false: none)
     bool onlineSets = true;
@@ -246,6 +251,8 @@ void Register(const Description &description);
 // description; and how many rounds win a match (online play's win streaks: port/main.cpp)
 int RoundResultNow();
 int RoundsToWin();
+// The rounds a side has won in this match by the game's own count, or -1 (Description::roundsWonNow)
+int RoundsWonNow(int side);
 // What an object is, by its tile's number and attributes as Video::hideObject has them (the scene export split by what is
 // in the picture, port/scene.h): the panel's, a player's (by their colour sets), the stage's, or none of those; kUnknown
 // for a game with no description, or one that does not say

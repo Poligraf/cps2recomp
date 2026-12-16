@@ -14,6 +14,7 @@
 #include "places.h"
 
 #include <cstdint>
+#include <string>
 
 namespace ssf2t {
 
@@ -34,6 +35,12 @@ constexpr uint32_t kCredits = At(0xFF82E9);
 
 // Who is in: a byte, bit 0 player 1, bit 1 player 2 (RAM dumps before and after each Start: 0, 1, 3)
 constexpr uint32_t kPlayersIn = At(0xFF82F0);
+
+// Who has just joined or continued, a bit a player as above (set with kPlayersIn at 075868 in Hyper Fighting): the select
+// opens a cursor for them alone, and takes the byte back to nothing (00E316, its second step). A player kept from the
+// match before has kPicked still set, which is all that holds its cursor shut.
+constexpr uint32_t kJoined = At(0xFF8C5E);
+constexpr uint32_t kSelectOpens = At(0x00E316);
 
 // The game's own free play. The operator's coin mode (the test menu's System Configuration, Coin: 00 to 0E in twos
 // one coin for one to six credits and two to four coins a credit, 10 a coin to start and one to continue) is kept in
@@ -57,6 +64,12 @@ constexpr uint32_t kClockTick = At(0x00FE74); // subq.b #1 off the second's fram
 constexpr uint32_t kStage = At(0xFF8C4E);
 constexpr uint32_t kStageMade = At(0x0CCC5C); // move.w 0xC4E(a5),d0: the stage being set up for a match
 constexpr int kStages = family::kStages;
+// A bonus stage (the car, the barrels, the drums): the word past the characters' stages
+// (Hyper Fighting's car 0C, its barrels 0D: RAM dumps through the ladder). A player who comes in during one breaks the
+// car beside the other, and the game knows the stage by this word, so nothing of ours may change it then.
+inline bool BonusStage() {
+    return cps2recomp::Ram16(kStage) >= kStages;
+}
 // Who a player is (a player's byte kCharacter): RAM dumps through the ladder (Guile 3, Fei Long 14, Blanka 2 against
 // player 1's Ryu 0), the rest by the stages', which are in the same order (the names: family.h)
 constexpr int kCharacters = family::kCharacters;
@@ -97,6 +110,12 @@ constexpr int kBootFrames = family::kBootFrames;
 // The round's result: 1 player 1 has won (player 2's health below nothing), 2 player 2, FF neither (a double knock-out
 // or a draw at time over); 0 while it is fought (00FC88, the round's end, 00FCE6 and on)
 constexpr uint32_t kRoundResult = At(0xFF8DD2);
+
+// Super Street Fighter II EX, USA or Japan, is played (games/ssf2t/patched)
+inline bool IsEx() {
+    const std::string &set = cps2recomp::PatchedSet();
+    return set == "ssf2tuc" || set == "ssf2xuc";
+}
 
 // --- the players ---
 
@@ -139,9 +158,11 @@ constexpr uint32_t kGuarded = 0x49; // byte: set when the hit landing on the pla
 constexpr uint32_t kInAir = 0x181;  // byte: not zero while in the air
 constexpr uint32_t kAttacking = 0x18B; // byte: 1 while an attack is out (normal, special or in a jump)
 constexpr uint32_t kSuperGauge = 0x2B4; // byte: the super combo gauge, 0x30 full (FBNeo's script)
+constexpr uint8_t kSuperGaugeFull = 0x30; // (the MAME cheat collection's "Infinite Super": FF8702 = 30, player 2 FF8B02, for the ssf2t sets)
 constexpr uint32_t kChosen = family::kChosen;  // byte: 1 once the player has chosen a character (RAM dumps as each chose; 00E93A)
 constexpr uint32_t kSide = family::kSide;    // byte: 0 player 1, 1 player 2
 constexpr uint32_t kPerson = family::kPerson;  // byte: 1 for a person, 0 the computer (RAM dumps of a one- and a two-player game)
+constexpr uint32_t kPicked = kPerson + 1;         // byte: 1 once the select is done with the player (00E74C)
 constexpr uint32_t kCharacter = family::kCharacter; // byte: who the player is (kCharacterNames; 0 also for Akuma, with kAkuma set)
 constexpr uint32_t kOpponent = family::kOpponent;  // word: the other player's record (FFxxxx: movea.w)
 constexpr uint32_t kColourChoice = family::kColourChoice; // byte: the set of colours (00E9B8 on: 0-5 the button that chose, light punch first;

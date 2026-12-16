@@ -23,6 +23,6 @@ bool BoneBreakerBodyInView(M68K &cpu) {
 } // namespace
 
 void RegisterPunisherWideBone() {
-    AddHook(HookAt(0x06FC76), "WideBoneBreakerBody", BoneBreakerBodyInView);
+    AddHook(HookAt(punisher::At(0x06FC76)), "WideBoneBreakerBody", BoneBreakerBodyInView);
 }
 } // namespace cps2recomp

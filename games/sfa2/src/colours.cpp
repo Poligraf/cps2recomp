@@ -25,11 +25,12 @@ namespace {
     using namespace sfa2;
 
     uint32_t SetAddress(int number, int set) {
-        return kColourSets + static_cast<uint32_t>(number * kColourSetsEach + set) * kColourSetSize;
+        return ColourSets() + static_cast<uint32_t>(number * kColourSetsEach + set) * kColourSetSize;
     }
     std::vector<colours::Range> Ranges() {
-        return {{kColourSets, kColourSets + kCharacters * kColourSetsEach * kColourSetSize},
-                {kEffectColours, kEffectColours + kCharacters * kEffectPalettes * kColoursInPalette * 2}};
+        const uint32_t rows = static_cast<uint32_t>(Characters().back().number) + 1;
+        return {{ColourSets(), ColourSets() + rows * kColourSetsEach * kColourSetSize},
+                {EffectColours(), EffectColours() + rows * kEffectPalettes * kColoursInPalette * 2}};
     }
 
     // Player 1 in the set: its choice and the set it keeps, as the game would have them; its palettes are where
@@ -56,10 +57,10 @@ namespace {
 
 void RegisterColours() {
     colours::Description d;
-    for (int n = 0; n < kCharacters; n++) {
+    for (const auto &[n, name] : Characters()) {
         // (the names the game has in Japan, for files called by them)
         const char *abroad = n == 3 ? "Nash" : n == 10 ? "Vega" : nullptr;
-        d.characters.push_back({n, kCharacterNames[n], abroad});
+        d.characters.push_back({n, name, abroad});
     }
     d.setNames = {"P", "K", "PP", "KK", "AUTOP", "AUTOK"};
     d.palettesInSet = kPalettesInSet;
@@ -67,7 +68,9 @@ void RegisterColours() {
     d.ranges = Ranges;
     // The last but one of the set's program files has every character's colours (and other palettes, stages,
     // faces); PalMod never changes its first part, which is the game's data
-    d.romFile = family::kColoursFile;
+    // (a patched set with the colours elsewhere has them in another file, which PalMod does not know: the editor and the text
+    // files alone)
+    d.romFile = ColourSets() == kColourSets ? family::kColoursFile : nullptr;
     d.romFileAt = 0x200000;
     d.romFileSize = 0x80000;
     d.same = {0x200000, 0x220000};

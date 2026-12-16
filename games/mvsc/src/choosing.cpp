@@ -189,12 +189,8 @@ void RegisterChoosing() {
     AddHook(HookAt(0x00C1CA), "CursorMove", CursorMove);
     AddHook(HookAt(0x024AB4), "TheirFaces", TheirFaces);
     TheGame().features.push_back({"hidden_characters", "Game", "Hidden characters",
-                                  "The hidden characters with no code. Hold Start: hold Start as you choose War Machine for "
-                                  "Gold War Machine, Hulk for Orange Hulk, Venom for Red Venom, Chun-Li for Shadow Lady, "
-                                  "Morrigan for Lilith, or Mega Man for Roll. Beside the grid: move to their places as the "
-                                  "board's codes open them, all open: above Chun-Li, Ryu and Zangief (Red Venom, Orange Hulk, "
-                                  "Gold War Machine), below Gambit and War Machine (Shadow Lady, Lilith), right of Mega Man "
-                                  "(Roll), their faces drawn there. Start held works too.",
+                                  "No codes needed. Hold Start: hold Start as you choose a character for their hidden "
+                                  "version. Beside the grid: the hidden characters get their own places on the grid.",
                                   0, {"Off", "Hold Start", "Beside the grid"}});
 }
 

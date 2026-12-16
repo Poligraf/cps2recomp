@@ -15,17 +15,22 @@
 # frames (the frame hash would not do: it takes the picture in, which is meant to differ). And the stages are walked
 # to their ends with the walls on: there the wide view keeps to the stage, and its 128 columns beyond the board's
 # picture are looked at for unpainted columns as above. Run from the repository's top. A game made from Alpha 2's
-# program that builds these sources too (Zero 2 Alpha) runs it with its own name: check_widescreen.sh GAME
+# program that builds these sources too (Zero 2 Alpha, the Japanese Alpha 2) runs it with its own name: check_widescreen.sh GAME.
+# One that is slower to the fight has a corners.txt of its own, and LEFT and RIGHT say when its players are at each end
+# (in 1100s of frames)
 GAME=${1:-sfa2}
+CORNERS=games/$GAME/movies/corners.txt
+[ -f $CORNERS ] || CORNERS=games/sfa2/movies/corners.txt
+export LEFT=${LEFT:-2200} RIGHT=${RIGHT:-3300}
 port=${B:-build/$GAME}/$GAME
 HOME_VAR=$(echo "$GAME" | tr a-z A-Z)_HOME
 status=0
 dir=$(mktemp -d)
 for stage in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do
-    env $HOME_VAR=$dir/home_s$stage SFA2_WIDE_CHECK=1 $port --rom "${ROM:-rom/$GAME}" --headless --frames 3300 --features free_play,widescreen --movie games/sfa2/movies/corners.txt \
+    env $HOME_VAR=$dir/home_s$stage SFA2_WIDE_CHECK=1 $port --rom "${ROM:-rom/$GAME}" --headless --frames $RIGHT --features free_play,widescreen --movie $CORNERS \
         --keys "3:fstage=$stage,5:ctraining_start" --shot-every 1100:$dir/s${stage}_ 2> $dir/plan$stage.txt > /dev/null &
-    env $HOME_VAR=$dir/home_w$stage $port --rom "${ROM:-rom/$GAME}" --headless --frames 3300 --features free_play,widescreen,widescreen_walls \
-        --movie games/sfa2/movies/corners.txt --keys "3:fstage=$stage,5:ctraining_start" --shot-every 1100:$dir/w${stage}_ > /dev/null 2>&1 &
+    env $HOME_VAR=$dir/home_w$stage $port --rom "${ROM:-rom/$GAME}" --headless --frames $RIGHT --features free_play,widescreen,widescreen_walls \
+        --movie $CORNERS --keys "3:fstage=$stage,5:ctraining_start" --shot-every 1100:$dir/w${stage}_ > /dev/null 2>&1 &
     [ $((stage % 6)) -eq 0 ] && wait
 done
 wait
@@ -36,7 +41,8 @@ differ=$(cat $dir/plan*.txt | grep "^widescreen:" | awk '{n += $(NF - 1)} END {p
 echo "the stage's plan against the map: $compared tiles, $differ differ"
 [ "$compared" -gt 0 ] && [ "$differ" -eq 0 ] || status=1
 python3 - "$dir" <<'PY' || status=1
-import struct, sys, zlib
+import os, struct, sys, zlib
+LEFT, RIGHT = int(os.environ['LEFT']), int(os.environ['RIGHT'])
 kMost = 20  # columns (Ryu's stage's sky, painted 480 wide, leaves some)
 kMostWalls = 30  # (the stage's own art at Guy's left end: a black girder and its shadow, 22 columns)
 def png(path):
@@ -62,7 +68,7 @@ def png(path):
 bad = 0
 for stage in range(1, 19):
     shares = []
-    for frame, side in ((2200, 0), (3300, 1)):
+    for frame, side in ((LEFT, 0), (RIGHT, 1)):
         w, bpp, rows = png('%s/s%d_%06d.png' % (sys.argv[1], stage, frame))
         x0 = 0 if side == 0 else w - 64
         columns = 0
@@ -79,7 +85,7 @@ for stage in range(1, 19):
     # (invisible walls: at the left end the wide picture's 128 columns beyond the board's are on the right, and the
     # other way round)
     shares = []
-    for frame, x0 in ((2200, 384), (3300, 0)):
+    for frame, x0 in ((LEFT, 384), (RIGHT, 0)):
         w, bpp, rows = png('%s/w%d_%06d.png' % (sys.argv[1], stage, frame))
         columns = 0
         for x in range(x0, x0 + 128):
@@ -98,7 +104,7 @@ PY
 # wide picture shows nothing, played in it or with invisible walls (tools/stage_ends.sh; fight/wide_ends.h)
 # Only with STAGE_ENDS=1 (make GAME=<id> check-widescreen STAGE_ENDS=1): it plays every stage at both ends, a long run.
 [ -z "${STAGE_ENDS:-}" ] || for walls in "" widescreen_walls; do
-    B=${B:-build/$GAME} CORNERS=games/sfa2/movies/corners.txt QUIET=1 REACH=36:2 FEATURES=$walls tools/stage_ends.sh $GAME 18 8290 || status=1
+    B=${B:-build/$GAME} CORNERS=$CORNERS QUIET=1 REACH=36:2 FEATURES=$walls tools/stage_ends.sh $GAME 18 8290 || status=1
 done
 # Invisible walls: the game is the board's
 differ=0

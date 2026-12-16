@@ -437,8 +437,9 @@ namespace {
             c.a[2] += 0x18;
         }
         // (at the animation's end: is the other near enough across?)
-        SetLow16(c.d[0], Add16(c, Sub16(c, Ram16(me + kX), Ram16(other + kX)), family::kComingNear));
-        const bool yes = (c.d[0] & 0xFFFF) < 2u * family::kComingNear;
+        const uint16_t within = Arrange() ? 0x100 : family::kComingNear; // (Arrange's is a whole screen)
+        SetLow16(c.d[0], Add16(c, Sub16(c, Ram16(me + kX), Ram16(other + kX)), within));
+        const bool yes = (c.d[0] & 0xFFFF) < 2u * within;
         Answer(c, yes);
         return yes;
     }
@@ -1856,6 +1857,8 @@ void RegisterComputer() {
     AddRewrite(kChance, "Chance", [](M68K &c) { Chance(c); }, 0, 78);
     AddRewrite(kAttackComing, "AttackComing", [](M68K &c) { AttackComing(c); }, 0, 1200);
     AddRewrite(kJumpMoveNow, "JumpMoveNow", JumpMoveNow, 0, 170);
+    // (Vampire Savior Arrange asks more, for a character of its own)
+    RewriteWhen(kJumpMoveNow, [](M68K &) { return !Arrange(); });
     AddRewrite(kSecondMoveNow, "SecondMoveNow", SecondMoveNow, 0, 30);
     AddRewrite(kGuardPose, "GuardPose", GuardPose, 0, 200);
     AddRewrite(kSetGuardsWithMove, "SetGuardsWithMove", SetGuardsWithMove, 0, 110);

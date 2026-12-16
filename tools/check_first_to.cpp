@@ -85,5 +85,46 @@ int main() {
     for (int i = 0; i < FirstTo::kApart; ++i) rounds.Step(0, false); // leaving versus play discards partial round wins
     assert(rounds.Win(0, 2) == -1);
     assert(rounds.Win(0, 2) == 0);
-    puts("ok: FT3/FT5/FT10 scoring, draws, CPU exclusion, repeated results, confirmation and session reset");
+    // A draw is a round to both: with one round each before it, it ends the match a draw (nobody's), and its rounds
+    // don't carry into the next match; with one side a round up, it wins that side the match
+    Match draws(2);
+    assert(draws.Win(0, 2) == -1);
+    assert(draws.Win(1, 2) == -1);
+    assert(draws.Win(2, 2) == -1); // (2 is a draw's result less one)
+    assert(draws.set.Score(0) == 0 && draws.set.Score(1) == 0);
+    assert(draws.Win(0, 2) == -1); // a new match: one round, not a match
+    assert(draws.Win(2, 2) == 0);  // a round up, then a draw: the left side's match
+    assert(draws.set.Score(0) == 1 && draws.set.Score(1) == 0);
+    // The game's own count (Hyper Fighting's): a draw is a round to nobody there, so a draw and then one round won is
+    // not a match (it was counted one, 2026-12-08), and the match goes to whoever reaches two by the game's count
+    Match game(2);
+    const auto counted = [&](int result, int left, int right, bool versus = true) {
+        return game.set.Confirm(game.frame++, {result, 2, versus, {left, right}});
+    };
+    for (int i = 0; i < 60; ++i) counted(0, 2, 0);
+    assert(counted(1, 2, 0) == -1);                        // a match already won when the session began: not counted
+    for (int i = 0; i < 60; ++i) counted(0, 0, 0, false);   // the next match: the counts back to 0
+    for (int i = 0; i < 60; ++i) counted(0, 0, 0);
+    assert(counted(3, 0, 0) == -1);                        // a draw: nobody's round
+    for (int i = 0; i < 60; ++i) counted(0, 0, 0);
+    assert(counted(2, 0, 1) == -1);                        // then a round: 0-1, not a match
+    for (int i = 0; i < 60; ++i) counted(0, 0, 1);
+    assert(counted(1, 1, 1) == -1);
+    for (int i = 0; i < 60; ++i) counted(0, 1, 1);
+    assert(counted(2, 1, 2) == 1);                         // two by the game's count: the match
+    for (int i = 0; i < 200; ++i) assert(counted(2, 1, 2) == -1); // counted once, however long it stays
+    for (int i = 0; i < 6; ++i) counted(0, 1, 2, false);
+    assert(counted(2, 1, 2) == -1);
+    for (int i = 0; i < 60; ++i) counted(0, 0, 0);          // the next match
+    assert(counted(3, 1, 1) == -1);                        // a game whose draw is a round to both
+    for (int i = 0; i < 60; ++i) counted(0, 1, 1);
+    assert(counted(3, 2, 2) == -1);                        // and two each: a drawn match, nobody's
+    for (int i = 0; i < 60; ++i) counted(0, 0, 0);
+    assert(counted(1, 1, 0) == -1);
+    assert(counted(3, 2, 1) == 0);                         // a round up, then a draw that gives both: the left side's
+    assert(game.set.Score(0) == 1 && game.set.Score(1) == 1);
+    FirstTo copy;
+    copy.Load(game.set.Saved());                           // a viewer's copy counts on the same
+    assert(copy.Score(0) == 1 && copy.Score(1) == 1);
+    puts("ok: FT3/FT5/FT10 scoring, draws, CPU exclusion, repeated results, confirmation, session reset and the game's count");
 }

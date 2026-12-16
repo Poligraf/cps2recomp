@@ -124,7 +124,7 @@ namespace {
     // 2, 0023; the tables 0x40 on outside Japan, kRegion), a face two longs a player from +46 (from 0B996C for player
     // 1, 0B9A7C for player 2, eight bytes a character, Chun-Li's in the X-ism the 0x20th; the first long with the
     // player's colour set in it). Put right for a newcomer of a swap as the round's beginning would have them (in the usual mode of play).
-    constexpr uint32_t kPanelNameTiles = 0x0B97EC, kPanelNames[2] = {0x0B986C, 0x0B98EC}, kPanelFaces[2] = {0x0B996C, 0x0B9A7C};
+    constexpr uint32_t kPanelNameTiles = At(0x0B97EC), kPanelNames[2] = {At(0x0B986C), At(0x0B98EC)}, kPanelFaces[2] = {At(0x0B996C), At(0x0B9A7C)};
     constexpr uint32_t kPlayMode = 0xFF8138;
     void Panel(M68K &c, int player) {
         if (Ram16(kPlayMode) != 0) {
@@ -232,7 +232,7 @@ namespace {
         if (n < 0 || (!g_place[n] && !TeamBattle()) || !Ram8((c.a[6] & 0xFFFFFF) + kEntrance)) {
             return false;
         }
-        c.pc = 0x027C3C;
+        c.pc = At(0x027C3C);
         return true;
     }
 
@@ -350,8 +350,8 @@ void LiveTagBeforeFrame(Machine &machine) {
 }
 
 void RegisterLiveTag() {
-    AddHook(HookAt(0x027C72), "TagEntrance", TagEntrance);
-    AddHook(HookAt(0x027C68), "TagSetUp", TagSetUp);
+    AddHook(HookAt(At(0x027C72)), "TagEntrance", TagEntrance);
+    AddHook(HookAt(At(0x027C68)), "TagSetUp", TagSetUp);
 }
 
 // The swaps under way, in a save state (online play's rollback puts frames back in the middle of one)

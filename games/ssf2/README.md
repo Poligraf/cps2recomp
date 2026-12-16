@@ -17,7 +17,7 @@ stun readouts, fixed damage, a dummy that records, replays and guards high or lo
 stun or is played by the game's own computer player), the **alternative modes** (attract mode, the stage and model
 viewers, survival, endless battle, ring out, a tag team battle, the [Ball battle](../../docs/COURT.md)), **widescreen**, **custom colours** with a colour
 editor, and the features every game shares: free play, straight to the title, the board's operator settings, cheats,
-save states, run-ahead, the board's speed, a custom soundtrack.
+save states, run-ahead, One frame less (16 ms less lag), the board's speed, a custom soundtrack.
 
 > **Beta.** The game plays from start to ending and its code is checked instruction by instruction, but nobody has
 > played it by hand yet. Expect rough edges, and please [report what you find](#feedback-and-contributing).
@@ -63,6 +63,14 @@ set" unless chosen. A choice is what the test menu would have set; the board's s
 | Difficulty | 1 (easiest) to 8 (hardest) | 4 (medium) |
 | Continue | Off, On | On |
 | Demo sound | Off, On | Off |
+
+## Super Street Fighter II from Japan, in English
+
+[The English Restoration](https://arcadepatches.com/ssf2-restoration/) by Steve Gordon (strygo) is the Japanese release with its text in
+English. The patch is not included: its kit makes `ssf2re.zip` from your own `ssf2j.zip`, as its readme says. Show it to the launcher; it is then
+in the Version list on this game, with everything this port adds. Version rc2 is the one supported.
+
+![A win quote in the English Restoration](../../docs/screenshots/ssf2/restoration.png)
 
 ## What you need
 

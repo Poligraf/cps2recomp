@@ -42,17 +42,32 @@ check-widescreen: port
 
 else
 
-.PHONY: check audit example smoke check-common check-socd clean games collection collection-app android
-check: audit check-common check-cps1-bus check-first-to check-fighter-sets check-movie check-socd check-auto-ahead smoke
+.PHONY: check audit example smoke check-common check-socd check-run-timer clean games collection collection-app android
+check: audit check-common check-cps1-bus check-cps2-bus check-first-to check-rom-sets check-fighter-sets check-movie check-socd check-run-timer check-auto-ahead check-early-frame check-m68k smoke
 
 .PHONY: check-first-to
 check-first-to:
 	@sh tools/check_first_to.sh
 
+# Which region's set is read when several are there, on made-up sets: no game data
+.PHONY: check-rom-sets
+check-rom-sets:
+	@sh tools/check_rom_sets.sh
+
+# The 68000 interpreter on spelunkomp issue #198's cases (divide by zero, ILLEGAL, privilege): no game data
+.PHONY: check-m68k
+check-m68k:
+	@tools/check_m68k.sh
+
 # A CPS-1's bus timing against a real board's, as Coin-Op Collection measured it (docs/ARCADE_ACCURACY.md): no game data
 .PHONY: check-cps1-bus
 check-cps1-bus:
 	@tools/check_cps1_bus.sh --limit 0.1 --sound-limit 1.1
+
+# A CPS-2's bus timing against a real board's, as Coin-Op Collection measured it (docs/ARCADE_ACCURACY.md): no game data
+.PHONY: check-cps2-bus
+check-cps2-bus:
+	@tools/check_cps2_bus.sh --limit 0.2 --sound-limit 0.5
 
 .PHONY: check-fighter-sets
 check-fighter-sets:
@@ -93,7 +108,7 @@ clean:
 endif
 
 .PHONY: check-netplay check-online-service check-crossfever-reset
-.PHONY: check-movie check-gamepad-slots check-auto-ahead
+.PHONY: check-movie check-gamepad-slots check-auto-ahead check-early-frame
 check-movie:
 	@mkdir -p build/checks
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 -Wall -Wextra -Werror -Wno-unused-parameter -Imachine -Ivideo -Isound \
@@ -105,6 +120,12 @@ check-socd:
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 -Wall -Wextra -Werror -Wno-unused-parameter tools/check_socd.cpp -o build/checks/socd
 	@build/checks/socd
 
+# The speedrun timer's two clocks and how its time is written: no game data
+check-run-timer:
+	@mkdir -p build/checks
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 -Wall -Wextra -Werror tools/check_run_timer.cpp -o build/checks/run-timer
+	@build/checks/run-timer
+
 # Run-ahead's Auto, its cap at the game's own lag, and its setting kept by name: no game data
 check-auto-ahead:
 	@mkdir -p build/checks
@@ -115,6 +136,12 @@ check-auto-ahead:
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 -Wall -Wextra -Werror tools/check_run_ahead_settings.cpp recomp-common/settings.cpp \
 		-o build/checks/run-ahead-settings
 	@build/checks/run-ahead-settings
+
+# Early frame: common moves' presses read as the board reads them, at every place in its frame: no game data
+check-early-frame:
+	@mkdir -p build/checks
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 -Wall -Wextra -Werror -Wno-unused-parameter tools/check_early_frame.cpp -o build/checks/early-frame
+	@build/checks/early-frame
 
 check-gamepad-slots:
 	@mkdir -p build/checks

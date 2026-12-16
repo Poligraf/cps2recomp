@@ -1,6 +1,6 @@
 # Side art
 
-The Display page's **Side art** shows the game's own illustrations (its title, cards of its opening, the portraits of
+**Side art** (Display > Bezels and side art) shows the game's own illustrations (its title, cards of its opening, the portraits of
 its fighters) in the room a 4:3 picture leaves at the sides of a wide window. Nothing is shipped: each picture is made
 from the player's own ROM set, by the launcher's **Tools > Make side art** (every game's at once, two games at a time),
 never while a game plays. With widescreen on, only what is left beside the wider picture is filled; in an arcade
@@ -73,7 +73,7 @@ that the three can share one copy in recomp-common later. `port/art_scan.h` is s
 
 ## What the player sees
 
-Display > **Side art** (Off, On, Split, Blurred game), **Side art blur** (for Blurred game), **Side art size** (Fit:
+Display > Bezels and side art: **Side art** (Off, On, Split, Blurred game), **Side art blur** (for Blurred game), **Side art size** (Fit:
 each picture whole over a blurred, darkened copy of itself; Fill: as large as fills the side) and, where a game has
 two or more pictures, **Side art picture**. The window opens 16:9 with it on (unless the picture shape is Fill). Until
 the pictures are made, a notice says to make them on the launcher. A player's own `left.png`, `right.png` or

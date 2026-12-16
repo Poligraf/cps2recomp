@@ -58,7 +58,8 @@ void RegisterTraining() {
         const uint8_t clock = Ram8(kRoundClock);
         return Ram8(kFight) == kFighting && clock > 0 && clock <= 0x99;
     };
-    d.chosen = [](int n) { return Ram8(kChoosing + static_cast<uint32_t>(n) * kChoosingSize) >= kChoosingDone; };
+    // (done once the speed box too is past: player 1's controls choose player 2's speed as well)
+    d.chosen = [](int n) { return Ram8(kChoosing + static_cast<uint32_t>(n) * kChoosingSize) >= kChoosingFinished; };
     d.panelHeld = marvel::PanelHeld;
     d.facingLeft = marvel::FacingLeft;
     d.moveStart = marvel::MoveStart;
@@ -74,7 +75,7 @@ void RegisterTraining() {
     Game &game = TheGame();
     game.features.push_back({"gauge_refill", modes::kTraining, "Gauge refills", "Both players' hyper combo gauge kept full."});
     session::Register(d);
-    AddHook(HookAt(0x00BE56), "PlayerStep", marvel::PlayerStep);
+    AddHook(HookAt(At(0x00BE56)), "PlayerStep", marvel::PlayerStep);
 }
 
 } // namespace cps2recomp

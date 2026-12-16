@@ -6,7 +6,7 @@ every platform by hand.
 
 ## What a release is
 
-Four archives and the Android app, their checksums and the launcher's four manifests, as a GitHub release of a tag. Nothing else:
+Four archives and the Android app, their checksums, the launcher's four manifests and the CSL patcher, as a GitHub release of a tag. Nothing else:
 a player sees the four downloads.
 
 | File | For |
@@ -17,6 +17,7 @@ a player sees the four downloads.
 | `CPS2Recomp-windows-x64.zip` | Windows 10 and 11, 64-bit |
 | `CPS2Recomp-android.apk` | Android 9 or later, 64-bit ARM (every game and the launcher in one app; signed with the release key) |
 | `SHA256SUMS.txt` | |
+| `csl-patcher.html` | The CSL patcher (`utils/csl-patcher/site/index.html`): not in the archives |
 | `update-macos.txt`, `update-linux-x86_64.txt`, `update-linux-arm64.txt`, `update-windows-x64.txt` | The launcher's updates: each system's manifest |
 
 The release's text is `tools/release/notes.sh`'s. At the top, the paragraph the version's section of `CHANGELOG.md`
@@ -56,14 +57,17 @@ code is not part of that source: it is made from the player's own ROM sets by th
    `tools/release/checks.sh` passes (about 40 minutes, three games at once: `JOBS`): for every game its build,
    `check`, `check-blocks`, `check-release` over its ladder movie (40,000 frames; Puzzle Fighter's 66,000),
    `check-rewrites` and `check-widescreen` where it has them, `check-rollback` and `check-online` (what online play
-   needs of every game: [TOOLKIT.md](TOOLKIT.md), Online play), then `make check`. It stops at once if a game's code has not been
+   needs of every game: [TOOLKIT.md](TOOLKIT.md), Online play), then `make check`. A game that is another version of one
+   that is here (`version_of`: the Japanese programs) has only its build, `check` and `check-online`; `ALL=1` runs it all. It stops at once if a game's code has not been
    found: a tree that has not, translating from guesses, fails `check` and `check-blocks` for that alone. Put
    its lines in the pull request. Merge it.
 2. On `main`: `git tag -a vX.Y.Z -m "X.Y.Z"` and `git push origin vX.Y.Z`.
-3. `.github/workflows/release.yml` runs on tags `v*`: the audit, and the builds of `ci.yml` on GitHub's macOS,
-   Linux and Windows machines (every game's program with no translated code and the launcher, each started with
-   no display: the proof the tag compiles everywhere). It then makes a **draft** release whose notes are the
-   version's section of the changelog, with no files. A tag with `-beta` or `-rc` is marked pre-release.
+3. `.github/workflows/release.yml` runs on tags `v*`: the audit, then within a minute or so a **draft** release whose
+   notes are the version's section of the changelog, with no files. A tag with `-beta` or `-rc` is marked pre-release.
+   Beside it run the builds of `ci.yml` on GitHub's macOS, Linux and Windows machines (every game's program with no
+   translated code and the launcher, each started with no display: the proof the tag compiles everywhere), about 50
+   minutes. The draft does not wait for them, and neither need publishing: the pull request's CI has built the same
+   source, all but the Mac's, which only runs on `main` and on tags. If one fails after that, the fix is a new version.
 4. On a Mac with Docker and every ROM set, at the tag (the same source as the merged pull request, so its
    checks stand): `tools/release/all.sh`, which writes the four archives, the Android APK and `SHA256SUMS.txt` in `build/release/`
    (or split across two Macs with `TARGETS="macos android"` on one and `TARGETS="linux-x86_64 linux-arm64 windows"` on the other,
@@ -73,8 +77,8 @@ code is not part of that source: it is made from the player's own ROM sets by th
    containers, Windows under Wine): the same picture hashes as the Mac's build. A person
    plays each archive on its system (picture, sound, a gamepad, the launcher's pages, a save state, training
    mode).
-6. `gh release upload vX.Y.Z build/release/CPS2Recomp-*.{zip,tar.gz,apk} build/release/SHA256SUMS.txt build/release/update-*.txt`
-   (ten files; never the `-with-roms-DO-NOT-SHARE` APK), then publish the draft. A published release's files are never replaced: a fix is a new
+6. `gh release upload vX.Y.Z build/release/CPS2Recomp-*.{zip,tar.gz,apk} build/release/SHA256SUMS.txt build/release/update-*.txt build/release/csl-patcher.html`
+   (eleven files; never the `-with-roms-DO-NOT-SHARE` APK), then publish the draft. A published release's files are never replaced: a fix is a new
    version. Publishing is what offers it to every launcher that checks, so the archives are played (step 5)
    first.
 

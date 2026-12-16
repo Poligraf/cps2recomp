@@ -212,17 +212,34 @@ public:
     // another machine to draw it from them, NativeVideo::LastFrame and DrawFrame: a guest board's stage, drawn by the
     // game showing it; still drawn while the records are checked against it)
     bool ownPicture = true;
+    // The object bank the vertical blank takes the list for the next picture from, as a game's sources choose it (-1, or
+    // no function: the one the board shows, 8040E0's; on a CPS-1, the object base register's value it is taken from in
+    // place of the one in CPS-A's first register): for an option that shows the list the game has just finished a
+    // frame before the game hands it over (games/ssf2t/src/early_picture.cpp). Only the picture (the board's and the
+    // native video's): the game's writes and the sprite engine's timing keep the board's bank. Not asked on another
+    // game's board run beside the game's (runtime/guest.h).
+    static int (*objectBankShown)(Machine &machine);
     Eeprom eeprom;
 
     // Memory, as bytes in the 68000's order
     std::vector<uint8_t> ram;       // FF0000-FFFFFF
     std::vector<uint8_t> videoRam;  // 900000-92FFFF
-    std::vector<uint8_t> objectRam; // two banks of 0x2000
+    std::vector<uint8_t> objectRam; // two banks of 0x2000 (and a CPS+'s bits, SecondHalf)
     // The object list the next frame's picture will be made from (the board takes it at the start of the
     // frame): 1024 entries of four big-endian words, as Video::LatchObjects reads them
+    // (a CPS-1's list is in video RAM, where CPS-A's first register says: 0x2000 bytes from there stand for it, the list
+    // itself the first 0x800)
     const uint8_t *ObjectsToCome() const {
+        if (m_cps1) {
+            const size_t base = (static_cast<size_t>(cpsA[0]) * 256) & ~size_t(0x7FF) & 0x3FFFF;
+            return &videoRam[base + 0x2000 > videoRam.size() ? videoRam.size() - 0x2000 : base];
+        }
         return &objectRam[m_objectBank ? 0x2000 : 0];
     }
+    const uint8_t *SecondHalfToCome() const { // (of ObjectsToCome)
+        return m_roms.board.plus ? &objectRam[0x4000 + (m_objectBank ? 0x400 : 0)] : nullptr;
+    }
+    static constexpr uint32_t kWindow = 0xA00000; // where a CPS+'s second program ROM is seen (Board::plus)
     std::vector<uint8_t> extraRam;  // 660000-663FFF
     uint8_t soundRam[0x1000] = {};  // shared with the Z80 (its C000-CFFF)
     uint8_t soundRam2[0x1000] = {}; // the Z80's own (F000-FFFF)
@@ -262,6 +279,18 @@ private:
     const RomSet &m_roms;
     const RomSet *m_extra = nullptr;
     uint32_t m_extraBase = 0;
+    // A CPS+'s plain program (Board::plus), and whether its sound program is the large one
+    // (the byte of the window at address, or -1: PlusWindowAt)
+    int64_t WindowAt(uint32_t address) const {
+        return m_roms.window.empty() ? -1 : PlusWindowAt(address, m_roms.window.size());
+    }
+    bool BigSound() const {
+        return m_roms.board.plus && m_roms.soundProgram.size() >= 0x80000;
+    }
+    // (... the 1 MB one: 62 banks, Darkstalkers Chronicle EX)
+    bool HugeSound() const {
+        return m_roms.board.plus && m_roms.soundProgram.size() >= 0x100000;
+    }
     bool InExtra(uint32_t address) const {
         return m_extra && address >= m_extraBase && address - m_extraBase < m_extra->program.size();
     }
@@ -281,7 +310,14 @@ private:
             nativeVideo.VideoWritten(address); // (with the mark just made)
         }
     }
+    // (a CPS+'s extra tile bit for each entry of a bank, kept after the two banks in objectRam; null on a CPS-2)
+    uint8_t *SecondHalf(int bank) {
+        return m_roms.board.plus ? &objectRam[0x4000 + bank * 0x400] : nullptr;
+    }
     void ObjectWritten(int bank, uint32_t address) {
+        if (uint8_t *second = SecondHalf(bank)) {
+            second[(address & 0x1FFE) / 8] = (address & 0x4000) ? 1 : 0; // (the address written through: A14)
+        }
         if (m_extra && (address & 6) == 0) { // (an entry's first word)
             objectsFromExtra[bank][(address & 0x1FFE) / 8] = m_readExtra && cpu.cycles - m_readExtraAt < kExtraReadNear;
             m_readExtra = false;
@@ -305,6 +341,7 @@ private:
     uint64_t m_sampleCount = 0;      // sound samples made
     uint64_t m_sampleAt = 0;         // the Z80's cycle count at which the next is due
     uint16_t m_checkFactors[2] = {}; // temporary block-check trial state, never game/save state
+    Eeprom m_checkEeprom;            // (the same)
     // The classic CPS-1's sound side (none on other boards): its chips, the Z80's own memory, the two latches the
     // 68000 writes requests to, and what is left over in turning the 8 MHz of a line into the Z80's 3.579545 MHz
     std::unique_ptr<Cps1Sound> m_classic;
@@ -330,7 +367,6 @@ private:
     uint16_t ReadCps1(uint32_t address);
     void WriteCps1(uint32_t address, uint16_t value, uint16_t mask);
     uint32_t LineDma();
-    uint32_t LineDmaCps1();
     bool boardTiming = false;
     bool m_palettePending = false; // (the game has set the palette's base: the DMA copies it at the next line; on a CPS-1 in vertical blanking)
     // (m_objectDmaLeft: of the CPS-1's timing before, kept for the save states' layout; m_dmaCarry: what is left over of
@@ -361,6 +397,7 @@ private:
     void UpdateInterruptLevel();
     uint16_t ReadRegister(uint32_t address);
     void WriteRegister(uint32_t address, uint16_t value, uint16_t mask);
+    void TellVideo(uint32_t address, uint16_t value, bool byte);
     uint16_t Input(int port) const;
 #ifdef CPS2_PANDORY
     // The sound side's own core (soundThread): the latches as they were after each of the frame's lines, which its Z80

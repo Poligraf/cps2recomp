@@ -12,6 +12,7 @@
 #include "places.h"
 
 #include <cstdint>
+#include <string>
 
 namespace nwarr {
 
@@ -32,6 +33,16 @@ enum : uint16_t { kBootLast = 0x10, kShowTitle = family::kShowTitle, kShowTitleS
 // to start with 1 to continue (stepped through, eighteen in all).
 constexpr uint32_t kCredits = At(0xFF81B2);
 
+// Free play, in the sets whose test menu has it (a coin mode, the System page's first option, after the eighteen of
+// credits: Vampire Hunter's Japanese set, vhuntj; the others have none). The board's start reads the settings record
+// and keeps the coin mode in kCoinMode (the menu's choice times two: 24 free play, 00 one coin a credit) and the
+// record's byte 0x26, which the test menu sets with free play, in kFreePlay. The code that takes a credit as Start is
+// pressed (021450 on) takes none while kFreePlay is set. Set alone, kFreePlay is the whole of free play: the screens say
+// FREE PLAY. Found by RAM dumps with the test menu's choice saved, and --watch-writes.
+// (vhuntj's own addresses, as found there: the sets without free play never use them)
+constexpr uint32_t kCoinMode = 0xFF8235, kFreePlay = 0xFF81F8;
+constexpr uint8_t kCoinFreePlay = 0x24;
+
 // The round's clock: seconds left, a BCD byte (99 at a round's start, 00876C; a second off at 0087AC, sbcd), and the
 // frames left of the second (FF8E15, counted down at 008798 and set again from FF8E17, which the timer speed sets).
 // Found with --watch through a fight (a second every 42 frames at the board's own speed).
@@ -43,6 +54,13 @@ constexpr uint32_t kRoundClock = At(0xFF8E09), kClockFrames = At(0xFF8E15);
 // and the only writer of it in a fight is 0C1384 (sub.w d4,0x42(a4)), with --watch on it through a fight. The FBNeo
 // training script for this set names the health byte FF83CB and FF88CB.
 constexpr uint32_t kPlayer1 = At(0xFF8388), kPlayerSize = family::kPlayerSize;
+// Darkstalkers EX, USA or Japan, is played (games/vampj/patched): Huitzil and Pyron are on its character screen, and it
+// reads the characters' colours through its own code
+inline bool IsEx() {
+    const std::string &set = cps2recomp::PatchedSet();
+    return set == "dstlkex" || set == "dstlkexj";
+}
+
 inline uint32_t Player(int n) {
     return kPlayer1 + static_cast<uint32_t>(n) * kPlayerSize;
 }

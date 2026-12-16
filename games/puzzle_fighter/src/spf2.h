@@ -7,6 +7,7 @@
 
 #include "game.h"
 #include "lift.h"
+#include "places.h"
 
 #include <cstdint>
 
@@ -38,7 +39,7 @@ constexpr uint32_t kCredits = 0xFF8076;
 // operator's settings when it starts (kApplySettings: the coin setting's value kCoinFreePlay), together with
 // the two words beside the counts of coins.
 constexpr uint32_t kFreePlay = 0xFF809C, kCoinsPerCredit1 = 0xFF8072, kCoinsPerCredit2 = 0xFF807A;
-constexpr uint32_t kApplySettings = 0x01DE52;
+constexpr uint32_t kApplySettings = At(0x01DE52);
 // The operator's settings as kept in the settings memory: a record of bytes; the first is the coin setting
 constexpr uint32_t kSettings = 0xFF0F90;
 enum : uint8_t { kCoinFreePlay = 0x12 };
@@ -133,11 +134,11 @@ constexpr uint32_t kAllClearScore = 0x25C;  // long: grows by kAllClearPoints ea
 constexpr uint32_t kAllClearAttack = 0x392; // byte: grows by kAllClearGems each time, and is added to kAttack
 constexpr uint32_t kAllClearPoints = 600;
 constexpr uint8_t kAllClearGems = 6;
-constexpr uint32_t kShowAllClear = 0x00C8CC; // the game's routine that puts the words on the screen
+constexpr uint32_t kShowAllClear = At(0x00C8CC); // the game's routine that puts the words on the screen
 // Counter gems whose count has run out turn into ordinary gems, flashing for kTurnTime frames first
 constexpr uint32_t kTurnTimer = 0x246; // byte
 constexpr uint8_t kTurnTime = 0x20;
-constexpr uint32_t kTurnSound = 0x02BA68;
+constexpr uint32_t kTurnSound = At(0x02BA68);
 // Breaking: what MarkBreaks leaves for the steps that follow
 constexpr uint32_t kBreaking = 0x31A;       // byte: 1 when something in the field is breaking
 constexpr uint32_t kBreakKind = 0x25A;      // word: the cell that last started a break, as found
@@ -146,7 +147,7 @@ constexpr uint32_t kColoursBroken = 0x394;  // byte: a bit for each colour broke
 constexpr uint32_t kChainLength = 0x19C;    // byte: breaks so far in this turn's chain
 constexpr uint32_t kChainShown = 0xD8;      // byte: the chain number to show
 constexpr uint32_t kChainStarted = 0x37C;   // byte
-constexpr uint32_t kShowChain = 0x014314;
+constexpr uint32_t kShowChain = At(0x014314);
 // A list of the turn's breaks: for each, the colour and how many gems (words; kBreakListAt: bytes used)
 constexpr uint32_t kBreakListAt = 0x254, kBreakColours = 0x280, kBreakCounts = 0x2C0;
 constexpr uint32_t kNoCounterBreaks = 0x38C; // byte: not zero when breaks leave the counter gems beside them alone
@@ -162,8 +163,8 @@ constexpr uint32_t kBrokenCount = 0x200;  // gems taken away so far this break; 
 constexpr uint32_t kBigGemBonus = 0x202;  // big gems' cells broken; then the bonus for them
 constexpr uint32_t kGemPoints = 0x204, kCrashPoints = 0x206, kCounterPoints = 0x208;
 constexpr uint16_t kPointsGem = 100, kPointsCounter = 10, kPointsExtraGem = 10, kPointsColour = 200;
-constexpr uint32_t kChainBonuses = 0x0100C8;   // table of words: by the break's place in the chain, less two
-constexpr uint32_t kBigGemBonuses = 0x00FFF8;  // table of words: points a cell, by the number of cells less one
+constexpr uint32_t kChainBonuses = At(0x0100C8);   // table of words: by the break's place in the chain, less two
+constexpr uint32_t kBigGemBonuses = At(0x00FFF8);  // table of words: points a cell, by the number of cells less one
 constexpr uint16_t kBigGemBonusLast = 50, kBigGemBonusCapped = 150;
 constexpr uint32_t kBigGemBonusCap = 0x3A4;    // byte: not zero when a big gem's cells earn kBigGemBonusCapped at most
 constexpr uint32_t kLongestChain = 0x32E;      // byte
@@ -177,10 +178,10 @@ constexpr uint32_t kLastBrokenColumn = 0x35A, kHighestBrokenRow = 0x35C; // word
 // attacks are no longer set against each other.
 constexpr uint32_t kRoundSeconds = 0x340; // word
 constexpr uint16_t kNoOffsetAfter = 180;
-constexpr uint32_t kAttackTimes = 0x010110, kAttackTenths = 0x010130;
+constexpr uint32_t kAttackTimes = At(0x010110), kAttackTenths = At(0x010130);
 // The operator's damage setting (from A5; 0-7) and what it does to an attack: tenths, with ten added
 constexpr int32_t kDamageLevel = 0xA1;
-constexpr uint32_t kDamageTenths = 0x010150;
+constexpr uint32_t kDamageTenths = At(0x010150);
 constexpr uint32_t kHalfAttack = 0x1FA;     // byte: not zero when the player's attacks count half
 constexpr uint32_t kComputer = 0x9E;        // byte: not zero when the computer plays this side
 constexpr uint32_t kCharacter = 0x82;       // byte: 8 and 9 are the hidden characters whose attacks are weaker
@@ -189,8 +190,37 @@ constexpr int32_t kMode = 0xAC;
 constexpr uint8_t kModeHandicap = 3;
 constexpr uint32_t kHandicap = 0xA9;        // byte
 constexpr uint8_t kAttackMost = 250;
+
+// "Up drops the pair" (the port's hard_drop, steer.cpp): off unless chosen, and never in online play, where both
+// sides must play the board's game
+inline bool HardDropOn() {
+    return cps2recomp::FeatureOn("hard_drop") && !cps2recomp::OnlinePlay();
+}
+
+// Super Puzzle Fighter II X' (patched/spf2xpri.cfg) puts the X' balance of HD Remix on this program. X' patches only
+// the European program, so the addresses below are the X' program's own and don't use At(). The USA game builds these
+// sources too, but XPrime() is never true there.
+inline bool XPrime() {
+    return cps2recomp::PatchedSet() == "spf2xpri";
+}
+// The X' attack uses its own tables, in place of the tables above:
+// - kXPrimeAttackTimes: the seconds at which attacks step up (words).
+// - kXPrimeAttackTenths: the tenths of the attack at each step (words).
+// - kXPrimeTakes and kXPrimeSends: for each character, the twentieths of an attack that the player takes and sends
+//   (bytes).
+// - kXPrimeDamageTenths: the tenths for each damage setting (words; the X' code does not add 10, as the stock code
+//   does).
+constexpr uint32_t kXPrimeAttackTimes = 0x010110, kXPrimeTakes = 0x010120, kXPrimeAttackTenths = 0x010130;
+constexpr uint32_t kXPrimeSends = 0x010140, kXPrimeDamageTenths = 0x010150;
+// With X', LandPair sets kHalfAttack when the player's pair has the diamond. The attack is then 80%.
+constexpr uint16_t kXPrimeDiamondTenths = 8;
+// The X' character select has a row for Devilot, Akuma and Dan. Its cursor places are 0x08 to 0x1A, not 0 to 7.
+// - kXPrimePlaceOf: the place of each character (bytes).
+// - kXPrimeMoveCursor: the routine that moves the cursor with the stick, as X' changes it. It takes the controls
+//   pressed this frame (the stick and the buttons) in D2, the choice in A4, and the character in A6.
+constexpr uint32_t kXPrimePlaceOf = 0x03F880, kXPrimeMoveCursor = 0x007896;
 constexpr uint32_t kAttackBeforeOffset = 0x358; // byte
-constexpr uint32_t kShowChainScore = 0x01575E;
+constexpr uint32_t kShowChainScore = At(0x01575E);
 
 // Where the sound routines put aside the registers they are called with (d0-d3, a3, a4)
 constexpr uint32_t kSoundSavedRegisters = 0xFF1336, kSoundSavedRegistersEnd = 0xFF134E;

@@ -162,8 +162,14 @@ namespace {
     fight::MoveLog::Start MoveStart(int n) {
         const uint32_t player = Player(n);
         const uint8_t who = Ram8(player + kCharacter);
+        static const std::vector<Character> characters = Characters();
         fight::MoveLog::Start start;
-        start.character = who < kCharacters ? kCharacterNames[who] : "?";
+        start.character = "?";
+        for (const Character &one : characters) {
+            if (one.number == who) {
+                start.character = one.name;
+            }
+        }
         start.input = fight::Notation(PanelHeld(n), Ram8(player + kFacesRight) == 0);
         start.air = Ram8(player + kAction) == kActionJump || Ram16(player + kY) != kGround;
         start.id = Ram32(player + kFrame); // (the move's first animation frame)

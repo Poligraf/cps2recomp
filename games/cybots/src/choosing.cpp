@@ -35,15 +35,16 @@ void ChoosingState(Archive &ar) {
 
 // The player's machine as chosen, changed for the hidden one when Start was held (modes.cpp's PlayerMade, at 002188)
 void HiddenMachine(int n) {
-    if (FeatureOn("hidden_characters") && g_start[n]) {
+    // (not with EX: Super-8, Gaits, Warlock and Helion are on its SPECIAL plate)
+    if (!IsEx() && FeatureOn("hidden_characters") && g_start[n]) {
         SetRam8(Player(n) + kMachineChoice, static_cast<uint8_t>(kFirstHidden + (Ram8(Player(n) + kCursor) & 3)));
     }
 }
 
 void RegisterChoosing() {
     TheGame().features.push_back({"hidden_characters", "Game", "Hidden characters",
-                                  "The four hidden machines with no code: hold Start as you choose a machine for the hidden one in "
-                                  "its place (first: Super-8, second: Gaits, third: Warlock, fourth: Killer Bee)."});
+                                  "No codes needed: hold Start as you choose a machine for a hidden one (1st: Super-8, "
+                                  "2nd: Gaits, 3rd: Warlock, 4th: Killer Bee)."});
 }
 
 } // namespace cps2recomp

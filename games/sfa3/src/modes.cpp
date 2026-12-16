@@ -65,7 +65,7 @@ namespace {
     bool MatchMade(M68K &) {
         const MatchWanted &wanted = modes::Wanted();
         for (int n = 0; n < 2; n++) {
-            if (wanted.characters[n] >= 0 && wanted.characters[n] < kCharacters) {
+            if (wanted.characters[n] >= 0 && wanted.characters[n] < CharacterSpan()) {
                 SetRam8(Player(n) + kCharacter, static_cast<uint8_t>(wanted.characters[n]));
             }
             if (wanted.colours[n] >= 0) {
@@ -159,9 +159,17 @@ void RegisterModes() {
     d.modesWords = "Other ways to run the game: training, attract mode, viewers for the stages and the characters, the colour "
                    "editor, survival, endless battle, ring out, the tag team battle.";
     modes::Register(d);
-    AddHook(HookAt(0x00B7EE), "MatchMade", MatchMade);
-    AddHook(HookAt(0x0090B8), "StageTaken", StageTaken);
-    AddHook(HookAt(0x003AB2), "FightTune", FightTune);
+    AddHook(HookAt(At(0x00B7EE)), "MatchMade", MatchMade);
+    AddHook(HookAt(At(0x0090B8)), "StageTaken", StageTaken);
+    AddHook(HookAt(At(0x003AB2)), "FightTune", FightTune);
+    // (Alpha 3 MAX takes the tune from a table of its own, F9180, and comes back at F918E, the same place one on: new
+    // code, the interpreter's. Since rc2 it goes first to B9A650, which takes the tune of fight 0x29 from another table
+    // and comes back at B9A66C, the same place again, and sends the rest to F9180. The places are not written where
+    // tools/recomp.py looks for hooks, which would translate the game's own program there, blank ROM)
+    if (MaxSet()) {
+        AddHook(0x0F9180 + 0x0E, "FightTune", FightTune);
+        AddHook(0xB9A650 + 0x1C, "FightTune", FightTune);
+    }
 }
 
 } // namespace cps2recomp

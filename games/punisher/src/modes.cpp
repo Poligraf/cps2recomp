@@ -94,13 +94,13 @@ void RegisterModes() {
     d.inGame = [] { return Ram8(kPlayersIn) != 0; };
     d.score = [] { return FromBcd(Ram32(kScore)); };
     beat::Register(d);
-    AddHook(HookAt(0x00A22E), "ShowScores", Part<-1>);
-    AddHook(HookAt(0x008464), "ShowStory", Part<kShowStory>);
-    AddHook(HookAt(0x008666), "ShowTitle", Title);
-    AddHook(HookAt(0x008330), "ShowTitleSecond", Part<-1>);
-    AddHook(HookAt(0x00A0D4), "ShowDemonstration", Part<kShowDemonstrations>);
-    AddHook(HookAt(0x00A4E4), "ShowProfile", Part<kShowCharacters>);
-    AddHook(HookAt(0x00A33E), "ShowWords", Part<-1>);
+    AddHook(HookAt(At(0x00A22E)), "ShowScores", Part<-1>);
+    AddHook(HookAt(At(0x008464)), "ShowStory", Part<kShowStory>);
+    AddHook(HookAt(At(0x008666)), "ShowTitle", Title);
+    AddHook(HookAt(At(0x008330)), "ShowTitleSecond", Part<-1>);
+    AddHook(HookAt(At(0x00A0D4)), "ShowDemonstration", Part<kShowDemonstrations>);
+    AddHook(HookAt(At(0x00A4E4)), "ShowProfile", Part<kShowCharacters>);
+    AddHook(HookAt(At(0x00A33E)), "ShowWords", Part<-1>);
 }
 
 } // namespace cps2recomp

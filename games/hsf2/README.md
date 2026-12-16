@@ -15,7 +15,7 @@ guards high or low as each attack needs, softens throws, mashes out of stun or i
 player), the **alternative modes** (attract mode, the stage and model viewers, survival, endless battle, ring out, a
 tag team battle), **widescreen**, **custom colours** with a colour editor, the **hidden character** with no code
 (Akuma), and the features every game shares: free play, straight to the title, the board's operator settings,
-cheats, save states, run-ahead, the board's speed, a custom soundtrack.
+cheats, save states, run-ahead, One frame less (16 ms less lag), the board's speed, a custom soundtrack.
 
 > **Beta.** The game plays from start to ending and its code is checked instruction by instruction, but it has
 > been played on few machines and controllers yet. Expect rough edges, and please
@@ -82,6 +82,8 @@ the same program ([how it was made](PROGRESS.md)).
   [More →](../../docs/TIMING.md)
 - **Run-ahead** (Game page): what you press seen a frame or two sooner than on the board, with the game running
   exactly as without it.
+- **One frame less** (experimental, Game page, Input latency): the picture the game holds back a frame shown at once,
+  16 ms less lag with the game exactly the same ([how it is measured](../../docs/LATENCY.md)).
 - **A custom soundtrack**: your own music in place of the board's, with the board's sound effects and voices: a
   folder of music plays as a playlist (in order or shuffled), or files named for the game's songs replace those
   songs. [The list of its songs](../../docs/SONGS.md#hyper-street-fighter-ii) names the music: each stage's
@@ -177,6 +179,14 @@ and the test menu shows the board's own values.
 | Max round | 2, 4, 6 rounds | 4 rounds |
 | Continue | Off, On | On |
 | Demo sound | Off, On | On |
+
+## Hyper Street Fighter II from Japan, in English
+
+[The English Restoration](https://arcadepatches.com/hsf2-restoration/) by Steve Gordon (strygo) is the Japanese release with its win
+quotes, endings, continue tips and Start messages in English. The patch is not included: its kit makes `hsf2re.zip` from your own `hsf2j.zip`, as its readme says. Show it to the launcher; it is then
+in the Version list on this game, with everything this port adds. Version rc3 is the one supported.
+
+![A win quote in the English Restoration](../../docs/screenshots/hsf2/restoration.png)
 
 ## What you need
 

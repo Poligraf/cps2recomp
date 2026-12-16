@@ -9,16 +9,19 @@
 # that lets nothing else through). Each case must make the match, play it with every packet late (50 ms, give or take
 # 25) and one in twenty lost, and the two hash logs agree; a side `only` must have sent through the TURN server. Each
 # side is given a server that never answers first (a port its network doesn't let through, as it were), and must go on
-# to the real one.
+# to the real one. A case with a third mode (on:on:only, say) adds a spectator joining by the code once play starts,
+# its relay in that mode: it must be let in, and its confirmed frames agree with the host's. A side `late` is `on` with
+# its direct packets kept out for the first 8 seconds (CPS2RECOMP_NET_DIRECT_AFTER): the match begins on the relay and
+# must move off it to the direct way, both sides saying so.
 #
-#   GAME=<id> [CASES="on:only only:on only:only on:on"] tools/check_relay.sh [FRAMES]
+#   GAME=<id> [CASES="on:only only:on only:only on:on on:on:only only:only:on only:only:only"] tools/check_relay.sh [FRAMES]
 #
 # Needs coturn (brew install coturn, apt install coturn), Node.js 22 and the game built (make GAME=<id>) with its set
 # in rom/<id>. The STUN servers on the internet are asked as in a real match.
 set -u
 GAME=${GAME:?which game: GAME=<id>}
 FRAMES=${1:-2000}
-CASES=${CASES:-"on:only only:on only:only on:on"}
+CASES=${CASES:-"on:only only:on only:only on:on late:late on:on:only only:only:on only:only:only"}
 ROM=${ROM:-rom/$GAME}
 cd "$(dirname "$0")/.."
 turnserver=$(command -v turnserver || ls /opt/homebrew/opt/coturn/bin/turnserver 2>/dev/null) || { echo "needs coturn's turnserver"; exit 2; }
@@ -29,7 +32,10 @@ trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$work"' EXIT
 turnPort=$((34000 + RANDOM % 1000)) servicePort=$((35000 + RANDOM % 1000)) deadPort=$((37000 + RANDOM % 1000))
 status=0
 for case in $CASES; do
-    hostMode=${case%%:*} joinMode=${case#*:}
+    hostMode=${case%%:*} joinMode=${case#*:} watchMode=
+    case "$joinMode" in *:*) watchMode=${joinMode#*:} joinMode=${joinMode%%:*} ;; esac
+    spectators=()
+    [ -n "$watchMode" ] && spectators=(--net-spectators)
     dir="$work/$hostMode-$joinMode"
     mkdir -p "$dir"
     "$turnserver" -n --listening-ip="$lan" --relay-ip="$lan" --listening-port="$turnPort" --lt-cred-mech --user=test:secret \
@@ -42,11 +48,13 @@ for case in $CASES; do
     export CPS2RECOMP_NET_SERVICE="http://127.0.0.1:$servicePort" CPS2RECOMP_NET_RELAY="$lan:$deadPort,$lan:$turnPort test secret"
     side() { # NAME MODE SEED, then more arguments
         local name=$1 mode=$2 seed=$3; shift 3
-        timeout 120 "build/$GAME/$GAME" --rom "$ROM" --headless --frames "$FRAMES" --settings "$dir/$name.ini" \
+        local direct=
+        [ "$mode" = late ] && mode=on direct=8000
+        CPS2RECOMP_NET_DIRECT_AFTER=$direct timeout 120 "build/$GAME/$GAME" --rom "$ROM" --headless --frames "$FRAMES" --settings "$dir/$name.ini" \
             --eeprom "$dir/$name.eeprom" --hash-log "$dir/$name.txt" --auto "$seed:0:1" --net-relay "$mode" \
             --net-fake 50:25:5 --net-name "$name" "$@" 2> "$dir/$name.err"
     }
-    side host "$hostMode" 11 --host $((36000 + RANDOM % 1000)) &
+    side host "$hostMode" 11 --host $((36000 + RANDOM % 1000)) ${spectators[@]+"${spectators[@]}"} &
     host=$!
     code=
     for _ in $(seq 150); do
@@ -59,26 +67,51 @@ for case in $CASES; do
     else
         side join "$joinMode" 12 --join "$code" &
         join=$!
+        watchExit=0 watched=0
+        if [ -n "$watchMode" ]; then
+            for _ in $(seq 600); do
+                grep -q "^online: the match is on:" "$dir/host.err" 2>/dev/null && break
+                sleep 0.1
+            done
+            side watch "$watchMode" 13 --watch "$code" &
+            watcher=$!
+        fi
         wait "$host"; hostExit=$?
         wait "$join"; joinExit=$?
+        if [ -n "$watchMode" ]; then
+            wait "$watcher"; watchExit=$?
+            # (the spectator starts at a confirmed frame, not the first: compared by frame number)
+            watched=$(awk 'NR==FNR {hash[$1]=$2; next} ($1 in hash) {if (hash[$1]!=$2) {print -1; bad=1; exit}; n++} END {if (!bad) print n+0}' \
+                "$dir/host.txt" "$dir/watch.txt" 2>/dev/null)
+        fi
         shared=$(( $(wc -l < "$dir/host.txt") < $(wc -l < "$dir/join.txt") ? $(wc -l < "$dir/host.txt") : $(wc -l < "$dir/join.txt") ))
         relayed=$(grep "peer usage" "$dir/turn.log" | sed 's/.*rp=\([0-9]*\).*sp=\([0-9]*\).*/\1 \2/' | awk '{s += $1 + $2} END {print s + 0}')
-        if [ "$hostExit" != 0 ] || [ "$joinExit" != 0 ]; then
-            echo "FAILED ($case): the host ended $hostExit, the joiner $joinExit: $(grep -hv '^online\|^relay' "$dir/join.err" | head -1)"; status=1
+        if [ "$hostExit" != 0 ] || [ "$joinExit" != 0 ] || [ "$watchExit" != 0 ]; then
+            echo "FAILED ($case): the host ended $hostExit, the joiner $joinExit, the spectator $watchExit: $(grep -hv '^online\|^relay' "$dir/join.err" | head -1)"; status=1
+        elif [ -n "$watchMode" ] && ! grep -q "^online: spectating from confirmed frame" "$dir/watch.err"; then
+            echo "FAILED ($case): the spectator was not let in: $(grep -hv '^relay' "$dir/watch.err" | tail -1)"; status=1
+        elif [ -n "$watchMode" ] && [ "${watched:-0}" -lt 100 ]; then
+            echo "FAILED ($case): the spectator's frames: ${watched:-0} agree with the host's (-1: one differs)"; status=1
+        elif [ -n "$watchMode" ] && [ "$watchMode" = only ] && ! grep -q "^online: relay address" "$dir/watch.err"; then
+            echo "FAILED ($case): the spectator had no relay"; status=1
         elif [ "$shared" -lt $((FRAMES / 2)) ]; then
             echo "FAILED ($case): only $shared frames hashed on both sides"; status=1
         elif ! diff <(head -"$shared" "$dir/host.txt") <(head -"$shared" "$dir/join.txt") > /dev/null; then
             echo "FAILED ($case): the hash logs differ"; status=1
         elif ! grep -q "trying the next" "$dir/host.err" || ! grep -q "trying the next" "$dir/join.err"; then
             echo "FAILED ($case): a side did not go on from the server that never answers"; status=1
-        elif [ "$case" != on:on ] && [ "$relayed" -lt $((FRAMES / 4)) ]; then
+        elif [ "$hostMode:$joinMode" = late:late ] && ! { grep -q "off the relay" "$dir/host.err" && grep -q "off the relay" "$dir/join.err"; }; then
+            echo "FAILED ($case): the match did not move off the relay once the direct way opened"; status=1
+        elif [ "$hostMode:$joinMode" = late:late ]; then
+            echo "ok: host late, joiner late: $shared frames the same, off the relay ($(grep -ho "found [0-9]* ms" "$dir"/host.err "$dir"/join.err | tr '\n' ' '))"
+        elif [ "$hostMode:$joinMode" != on:on ] && [ "$relayed" -lt $((FRAMES / 4)) ]; then
             echo "FAILED ($case): only $relayed packets went through the relay"; status=1
-        elif [ "$case" != on:on ] && ! grep -q "online: the match goes through a relay" "$dir/host.err"; then
+        elif [ "$hostMode:$joinMode" != on:on ] && ! grep -q "online: the match goes through a relay" "$dir/host.err"; then
             echo "FAILED ($case): the host did not know the match went through the relay"; status=1
-        elif [ "$case" != on:on ] && ! grep -q "online: the match goes through a relay" "$dir/join.err"; then
+        elif [ "$hostMode:$joinMode" != on:on ] && ! grep -q "online: the match goes through a relay" "$dir/join.err"; then
             echo "FAILED ($case): the joiner did not know the match went through the relay"; status=1
         else
-            echo "ok: host $hostMode, joiner $joinMode: $shared frames the same, $relayed packets through the relay"
+            echo "ok: host $hostMode, joiner $joinMode${watchMode:+, spectator $watchMode ($watched frames the same)}: $shared frames the same, $relayed packets through the relay"
         fi
     fi
     kill "$turn" "$service" 2>/dev/null

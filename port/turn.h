@@ -133,7 +133,7 @@ enum : uint16_t {
     kAllocate = 0x0003, kAllocateOk = 0x0103, kAllocateError = 0x0113,
     kRefresh = 0x0004, kRefreshOk = 0x0104, kRefreshError = 0x0114,
     kPermission = 0x0008, kPermissionOk = 0x0108, kPermissionError = 0x0118,
-    kSend = 0x0016, kData = 0x0017,
+    kSend = 0x0016, kData = 0x0017, kBinding = 0x0001,
 };
 // The attributes used
 enum : uint16_t {
@@ -289,7 +289,8 @@ public:
     // What to send the server now: a request again (one not answered in half a second: the allocation for 5 seconds;
     // a refresh or permissions, which the address outlasts, every 2 seconds after the first 5, for 2 minutes), the
     // allocation refreshed (every 5 minutes, for 10 more), the permissions (when there are new ones, and every 4
-    // minutes: they last 5)
+    // minutes: they last 5), and a word every 15 seconds: a router forgets a port nothing uses, often in a minute or two,
+    // and the server knows the address by that port (a host waiting for a player sends nothing else there)
     std::vector<std::vector<uint8_t>> Tick(uint64_t now) {
         std::vector<std::vector<uint8_t>> out;
         out.swap(queued);
@@ -306,6 +307,10 @@ public:
             }
         }
         if (state == State::Ready) {
+            if (now - keptAt > 15000) {
+                keptAt = now;
+                out.push_back(Writer(kBinding, NewId()).Finish({})); // (its answer is nobody's: NotOurs)
+            }
             if (now - refreshedAt > 300000 && !Waiting(kRefresh)) Ask(kRefresh, now);
             if ((permitsDue || (now - permittedAt > 240000 && !permitted.empty())) && !Waiting(kPermission)) {
                 if (std::any_of(permitted.begin(), permitted.end(), [&](uint32_t ip) { return !Unrelayable(ip, relayIp); })) {
@@ -355,7 +360,7 @@ public:
             if (m.type == kAllocateOk && m.Address(kRelayed, relayIp, relayPort)) {
                 state = State::Ready;
                 challenges = 0;
-                refreshedAt = now;
+                refreshedAt = keptAt = now;
             } else {
                 Fail("the relay server would not give an address (" + std::to_string(error) + ")");
             }
@@ -380,7 +385,7 @@ private:
     enum class State { Off, Asking, Ready, Failed } state = State::Off;
     std::string username, secret, realm, nonce, why;
     std::vector<uint8_t> key;
-    uint64_t random = 1, started = 0, refreshedAt = 0, permittedAt = 0;
+    uint64_t random = 1, started = 0, refreshedAt = 0, permittedAt = 0, keptAt = 0;
     uint32_t relayIp = 0;
     int relayPort = 0;
     std::vector<uint32_t> permitted;

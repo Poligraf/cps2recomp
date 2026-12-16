@@ -32,8 +32,17 @@ inline constexpr int32_t kChoosingBits = 0;
 // its +00 is 1)
 inline constexpr uint32_t kInFight = 3;
 inline constexpr uint8_t kInFightValue = 2;
+// The special gauge: a byte, the bar (kGaugeBarFull full), and a byte, its stocks (0: this game has none); the MAME cheat collection's "Infinite Special" for nwarr: FF8565 = 0A and FF855F = 70, player 2 FF8A65, FF8A5F; nine stocks here, the most the game shows (0099D8, 00A5A0)
+inline constexpr uint32_t kGaugeBar = 0x1D7, kGaugeStocks = 0x1DD;
+inline constexpr uint8_t kGaugeBarFull = 0x70, kGaugeStocksFull = 9;
 // What a player handed to the computer mid-fight is given first (training.cpp): its scripts (enough here)
 inline constexpr uint32_t kComputerStarts = 0x068CFC;
+// One frame less (src/early_picture.cpp, game.cfg's watches): the interrupt's instruction before its first write to the
+// registers the scroll values and the palette base are kept for (not one that game.cfg's video_writes names: the video
+// takes that address's watch), and the frame work's start (the stars' values); the object bank the sprite pass flips and
+// the byte that counts the pass until the interrupt hands the bank over (work RAM). 0: not found
+inline constexpr uint32_t kEarlyScrollWrites = 0x00083C, kEarlyFrameService = 0x004B1A;
+inline constexpr uint32_t kEarlyBank = 0xFF81DF, kEarlyPending = 0xFFF532;
 // Where the computer's play runs for a player (A6) apart from the player's step, which that check goes before too (0:
 // none; Darkstalkers' 033A80 and 033A9A run it for each player)
 inline constexpr uint32_t kComputerPlays = 0, kComputerPlays2 = 0;

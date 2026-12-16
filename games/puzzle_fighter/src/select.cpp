@@ -39,7 +39,8 @@ namespace {
     constexpr uint32_t kHelpText = 0xFF0C94;        // word: the line of help shown (kNoHelp: none)
     constexpr uint16_t kNoHelp = 0xFFFF;
     constexpr uint32_t kLadderMark = 0xFF0C96;      // long: where a beaten opponent's mark goes
-    // What each player has on the screen: the character, the cursor's place (0-7), the handicap level (0-4)
+    // What each player has on the screen: the character, the cursor's place (0-7; 0x08-0x1A with X'), the handicap
+    // level (0-4)
     constexpr uint32_t kChosen[2] = {0xFF0C82, 0xFF0C86};
     constexpr uint32_t kCursor = 1, kHandicapChosen = 2;
     constexpr uint32_t kOrder = 0xFF0CA6;           // the ladder's order: a character a stage (match.cpp)
@@ -75,16 +76,16 @@ namespace {
     constexpr int kHandicapLevels = 5;
 
     // --- the game's tables ---
-    constexpr uint32_t kLastStages = 0x006FBC, kLastStagesShort = 0x006FC4; // words, by level
-    constexpr uint32_t kCursorMoves = 0x0078FA;     // bytes, by the stick: how far the cursor goes
-    constexpr uint32_t kCharacterAt = 0x007906;     // bytes: the character at each of the cursor's places
-    constexpr uint32_t kPlaceOf = 0x00867A;         // bytes: the place of each character
-    constexpr uint32_t kLadderPlaces = 0x008682, kLadderMarks = 0x0086A2; // longs, by stage
-    constexpr uint32_t kCodeLists = 0x0086C2;       // the codes: for each, player 1's and player 2's moves of the stick
-    constexpr uint32_t kDigitTiles = 0x008246;      // words
-    constexpr uint32_t kWords = 0x008602;           // the screens' headings
-    constexpr uint32_t kShownAfterLadder = 0x007DEA; // bytes: the small pictures the ladder then shows
-    constexpr uint32_t kPortraits = 0x084560, kSmallPortraits = 0x08DC3C, kColours = 0x0A0000;
+    constexpr uint32_t kLastStages = At(0x006FBC), kLastStagesShort = At(0x006FC4); // words, by level
+    constexpr uint32_t kCursorMoves = At(0x0078FA);     // bytes, by the stick: how far the cursor goes
+    constexpr uint32_t kCharacterAt = At(0x007906);     // bytes: the character at each of the cursor's places
+    constexpr uint32_t kPlaceOf = At(0x00867A);         // bytes: the place of each character
+    constexpr uint32_t kLadderPlaces = At(0x008682), kLadderMarks = At(0x0086A2); // longs, by stage
+    constexpr uint32_t kCodeLists = At(0x0086C2);       // the codes: for each, player 1's and player 2's moves of the stick
+    constexpr uint32_t kDigitTiles = At(0x008246);      // words
+    constexpr uint32_t kWords = At(0x008602);           // the screens' headings
+    constexpr uint32_t kShownAfterLadder = At(0x007DEA); // bytes: the small pictures the ladder then shows
+    constexpr uint32_t kPortraits = At(0x084560), kSmallPortraits = At(0x08DC3C), kColours = At(0x0A0000);
     constexpr uint8_t kHiddenTimed = 8, kHiddenFirst = 9, kHiddenSecond = 10;
 
     // --- video memory ---
@@ -100,14 +101,14 @@ namespace {
     constexpr uint32_t kStageNumberAt = 0x90420C;
 
     // --- the game's routines used here that are not written again ---
-    constexpr uint32_t kNewTask = 0x02DA46, kNewTaskBehind = 0x02DAC6, kSetAct = 0x014390, kShowCharacter = 0x02D29C,
-                       kDrawPicture = 0x0179E4, kDrawPictureWide = 0x017BA8, kShowStageNumber = 0x00BB8C, kSayCharacter = 0x01F244,
-                       kSetOpponent = 0x00BA44, kPressed1 = 0x00BA00, kPressed2 = 0x00BA22, kStartFade = 0x006634, kEndFade = 0x006650,
-                       kNextRoundPicture = 0x02D7CC;
-    constexpr uint32_t kSoundMove = 0x02B5BA, kSoundChoose = 0x02B5D4, kSoundCursor = 0x02B572, kSoundTaken = 0x02B596,
-                       kSoundModeScreen = 0x02B7EC, kSoundLevelScreen = 0x02B806, kSoundCharacters = 0x02B820, kSoundMode = 0x02B83A,
-                       kSoundLevel = 0x02B866, kSoundDone = 0x02B88C;
-    constexpr uint32_t kFrameWork[] = {0x016A3A, 0x016BCA, 0x01495A};
+    constexpr uint32_t kNewTask = At(0x02DA46), kNewTaskBehind = At(0x02DAC6), kSetAct = At(0x014390), kShowCharacter = At(0x02D29C),
+                       kDrawPicture = At(0x0179E4), kDrawPictureWide = At(0x017BA8), kShowStageNumber = At(0x00BB8C), kSayCharacter = At(0x01F244),
+                       kSetOpponent = At(0x00BA44), kPressed1 = At(0x00BA00), kPressed2 = At(0x00BA22), kStartFade = At(0x006634), kEndFade = At(0x006650),
+                       kNextRoundPicture = At(0x02D7CC);
+    constexpr uint32_t kSoundMove = At(0x02B5BA), kSoundChoose = At(0x02B5D4), kSoundCursor = At(0x02B572), kSoundTaken = At(0x02B596),
+                       kSoundModeScreen = At(0x02B7EC), kSoundLevelScreen = At(0x02B806), kSoundCharacters = At(0x02B820), kSoundMode = At(0x02B83A),
+                       kSoundLevel = At(0x02B866), kSoundDone = At(0x02B88C);
+    constexpr uint32_t kFrameWork[] = {At(0x016A3A), At(0x016BCA), At(0x01495A)};
     // (the time the game's code takes, about)
     constexpr uint32_t kBackdropTime = 79200, kClearTime = 32000, kColoursTime = 700, kPortraitTime = 2600, kWordsTime = 1500,
                        kSmallTime = 620, kBrightTime = 620, kDigitsTime = 300, kLadderTime = 5200, kBringTime = 650, kFrameTime = 90, kMenuTime = 200;
@@ -380,7 +381,7 @@ namespace {
             }
             SetRam32(task + 0x32, kChosen[n]);
         }
-        SetRam8(kChosen[n] + kCursor, Mem8(c, kPlaceOf + Ram8(kChosen[n])));
+        SetRam8(kChosen[n] + kCursor, Mem8(c, (XPrime() ? kXPrimePlaceOf : kPlaceOf) + Ram8(kChosen[n])));
         SetAct(c, character, Ram8(kPlaying) & (1 << n) ? kActChosen : kActWaiting);
         SetColours(c, character);
     }
@@ -519,6 +520,15 @@ namespace {
             }
             const uint16_t pressed = Pressed(character);
             kick = HiddenFor(n) ? pressed & kKicks : 0;
+            if (!(pressed & kButtons) && !kick && XPrime()) {
+                // X' moves the cursor its own way and has a row for the hidden characters. The game's routine, as X'
+                // changes it, moves the cursor.
+                c.d[2] = pressed;
+                c.a[4] = chosen;
+                c.a[6] = character;
+                Call(c, kXPrimeMoveCursor);
+                return;
+            }
             if (!(pressed & kButtons) && !kick) {
                 // The cursor moves, but not off the end of a row of four on to the other row
                 const int8_t move = static_cast<int8_t>(Code8(c, kCursorMoves + (pressed & kStick)));
@@ -1392,33 +1402,31 @@ namespace {
 
 void RegisterSelect() {
     TheGame().features.push_back({"hidden_characters", "Game", "Hidden characters",
-                                  "At the choice of characters a kick chooses one of the three hidden characters outright, with no "
-                                  "code: light kick Devilot, medium kick Akuma, hard kick Dan. (The board's codes still work.) "
-                                  "A person playing one of them sends three quarters of the usual attack, as on the board. "
-                                  "For player 1, player 2 or both.",
+                                  "No codes needed: at character select, light, medium or hard kick chooses Devilot, "
+                                  "Akuma or Dan. As on the board, they send three quarters of the usual attack.",
                                   0, {"Off", "Player 1", "Player 2", "Both"}});
     // (the last number is the time a call is charged)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeD7 | kFreeA0 | kFreeA1 |
                                   kFreeA2 | kFreeA3 | kFreeA4 | kFreeA6 | kFreeFlags;
-    AddRewrite(0x0068B4, "BeforeMatch", BeforeMatch, kScratch, 1);
-    RewriteWhen(0x0068B4, NotSettingUp);
-    AddRewrite(0x008470, "DrawBackdrop", DrawBackdrop, kScratch, 1);
-    AddRewrite(0x0069E0, "Choose", Choose, kScratch, 1);
-    AddRewrite(0x007452, "BeforeLeave", BeforeLeave, kScratch, 1);
-    AddRewrite(0x0069F8, "ChooseMode", ChooseMode, kScratch, 1);
-    AddRewrite(0x006CD2, "ChooseLevel", ChooseLevel, kScratch, 1);
-    AddRewrite(0x006FCC, "ChooseCharacter", ChooseCharacter, kScratch, 1);
-    AddRewrite(0x00718A, "ChooseCharacters", ChooseCharacters, kScratch, 1);
-    AddRewrite(0x007314, "ChooseOnJoining", ChooseOnJoining, kScratch, 1);
-    AddRewrite(0x007AC6, "ShowOpponentScreen", ShowOpponentScreen, kScratch, 1);
+    AddRewrite(At(0x0068B4), "BeforeMatch", BeforeMatch, kScratch, 1);
+    RewriteWhen(At(0x0068B4), NotSettingUp);
+    AddRewrite(At(0x008470), "DrawBackdrop", DrawBackdrop, kScratch, 1);
+    AddRewrite(At(0x0069E0), "Choose", Choose, kScratch, 1);
+    AddRewrite(At(0x007452), "BeforeLeave", BeforeLeave, kScratch, 1);
+    AddRewrite(At(0x0069F8), "ChooseMode", ChooseMode, kScratch, 1);
+    AddRewrite(At(0x006CD2), "ChooseLevel", ChooseLevel, kScratch, 1);
+    AddRewrite(At(0x006FCC), "ChooseCharacter", ChooseCharacter, kScratch, 1);
+    AddRewrite(At(0x00718A), "ChooseCharacters", ChooseCharacters, kScratch, 1);
+    AddRewrite(At(0x007314), "ChooseOnJoining", ChooseOnJoining, kScratch, 1);
+    AddRewrite(At(0x007AC6), "ShowOpponentScreen", ShowOpponentScreen, kScratch, 1);
     // What the screens after a match use of these
-    AddRewrite(0x0077BE, "ShowCharacters", ShowCharacters, kScratch, 1);
-    AddRewrite(0x007C7E, "ShowLadderOnOtherPage", ShowLadderOnOtherPage, kScratch, 1);
-    AddRewrite(0x007D0C, "SpinLadder", SpinLadder, kScratch, 1);
-    AddRewrite(0x007D94, "SpinStage", SpinStage, kScratch, 1);
-    AddRewrite(0x007DF2, "ShowAfterLadder", ShowAfterLadder, kScratch, 1);
-    AddRewrite(0x007F46, "ShowStageOpponentOnOtherPage", ShowStageOpponentOnOtherPage, kScratch, 1);
-    AddRewrite(0x0082EA, "BringBackAfterMatch", BringBackAfterMatch, kScratch, 1);
+    AddRewrite(At(0x0077BE), "ShowCharacters", ShowCharacters, kScratch, 1);
+    AddRewrite(At(0x007C7E), "ShowLadderOnOtherPage", ShowLadderOnOtherPage, kScratch, 1);
+    AddRewrite(At(0x007D0C), "SpinLadder", SpinLadder, kScratch, 1);
+    AddRewrite(At(0x007D94), "SpinStage", SpinStage, kScratch, 1);
+    AddRewrite(At(0x007DF2), "ShowAfterLadder", ShowAfterLadder, kScratch, 1);
+    AddRewrite(At(0x007F46), "ShowStageOpponentOnOtherPage", ShowStageOpponentOnOtherPage, kScratch, 1);
+    AddRewrite(At(0x0082EA), "BringBackAfterMatch", BringBackAfterMatch, kScratch, 1);
 }
 
 } // namespace cps2recomp

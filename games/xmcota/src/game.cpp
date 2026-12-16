@@ -15,6 +15,7 @@ namespace cps2recomp {
 void DescribeEngine(); // engine.cpp
 void RegisterCoins();  // coins.cpp
 void CoinsFrame(Machine &machine);
+void CheatsFrame(Machine &machine); // cheats.cpp
 void RegisterCheats(); // cheats.cpp
 void RegisterTitle();  // title.cpp
 void TitleFrame(Machine &machine);
@@ -22,6 +23,7 @@ void RegisterBoard(); // board.cpp
 void BoardBeforeFrame(Machine &machine);
 void BoardState(Archive &ar);
 void RegisterMusic(); // music.cpp
+void RegisterEarlyPicture(); // early_picture.cpp
 void RegisterModes(); // modes.cpp
 void ModesState(Archive &ar);
 void ModesBeforeFrame(Machine &machine);
@@ -61,6 +63,7 @@ void RegisterGame() {
     RegisterTitle();
     RegisterBoard();
     RegisterMusic();
+    RegisterEarlyPicture();
     TheGame().beforeFrame = [](Machine &machine) {
         BoardBeforeFrame(machine);
         ChoosingBeforeFrame(machine);
@@ -80,6 +83,7 @@ void RegisterGame() {
         marvel::ModelFrame(machine);
         TitleFrame(machine);
         CoinsFrame(machine);
+        CheatsFrame(machine);
     };
     // (what the sources keep between frames, with save states and run-ahead's frames taken back)
     TheGame().state = [](Archive &ar) {

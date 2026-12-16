@@ -59,13 +59,16 @@ namespace native_video {
         }
     }
 
-    ObjectList DecodeObjects(const uint8_t *bank, const uint16_t *objectRegs, const uint8_t *fromExtra) {
+    ObjectList DecodeObjects(const uint8_t *bank, const uint16_t *objectRegs, const uint8_t *fromExtra, const uint8_t *second) {
         ObjectList list;
         if (fromExtra) {
             memcpy(list.fromExtra, fromExtra, sizeof(list.fromExtra));
         }
         for (int n = 0; n < kObjectWords; n++) {
             list.words[n] = Word(&bank[n * 2]);
+        }
+        for (int n = 0; second && n < kObjectWords; n += 4) {
+            list.words[n + 1] = WithSecondHalf(list.words[n + 1], second[n / 4]);
         }
         // (the registers Video reads: 400004 the priority control, 400008 and 40000A the offsets)
         list.priority = objectRegs[2];
@@ -107,9 +110,9 @@ namespace native_video {
         return layers;
     }
 
-    ObjectList DecodeObjectsCps1(const uint8_t *videoRam, const uint16_t *cpsA) {
+    ObjectList DecodeObjectsCps1(const uint8_t *videoRam, const uint16_t *cpsA, int register_) {
         ObjectList list;
-        const uint32_t base = (static_cast<uint32_t>(cpsA[0]) * 256) & ~0x7FFu & 0x3FFFF;
+        const uint32_t base = (static_cast<uint32_t>(register_ >= 0 ? register_ : cpsA[0]) * 256) & ~0x7FFu & 0x3FFFF;
         for (int n = 0; n < 0x400 && base + n * 2 + 1 < 0x30000; n++) {
             list.words[n] = Word(&videoRam[base + n * 2]);
         }
@@ -132,7 +135,8 @@ namespace native_video {
         const uint32_t chip = address & ~0x4000u;
         // (and the object bank shown, at 700000: what is written there after it was handed over is in the list taken)
         return (address >= 0x400000 && address < 0x40000C) || address == 0x8040E0 || address == 0x8040E1 ||
-               (chip >= 0x800100 && chip < 0x800180) || (address >= 0x700000 && address < 0x702000);
+               (chip >= 0x800100 && chip < 0x800180) || (address >= 0x700000 && address < 0x702000) ||
+               (address >= 0x704000 && address < 0x706000); // (the last: a CPS+'s, nothing on a CPS-2)
     }
 
 } // namespace native_video
@@ -182,11 +186,15 @@ void NativeVideo::GameWrites(M68K &c, uint32_t address, uint16_t value, bool byt
         put(m_objectRegs[(address - 0x400000) / 2]);
         return;
     }
-    if (address >= 0x700000 && address < 0x702000) {
+    if ((address >= 0x700000 && address < 0x702000) || (secondHalf[0] && address >= 0x704000 && address < 0x706000)) {
         // The bank shown, written after it was handed over: the board takes it with the write in it, so the list does
         // too (Super Turbo's health bars write their empty pieces there, games/ssf2t/game.cfg)
         if (m_bank >= 0) {
             put(m_list[(address & 0x1FFE) / 2]);
+            if (secondHalf[0]) { // (a CPS+'s: the address written through says which half the entry's tiles are in)
+                uint16_t &y = m_list[(address & 0x1FF8) / 2 + 1];
+                y = native_video::WithSecondHalf(y, (address & 0x4000) ? 1 : 0);
+            }
         }
         return;
     }
@@ -200,6 +208,9 @@ void NativeVideo::GameWrites(M68K &c, uint32_t address, uint16_t value, bool byt
         if (bank != m_bank) { // (kept whether or not anything records: a spare board's state is another's after)
             for (int n = 0; n < native_video::kObjectWords; n++) {
                 m_list[n] = c.bus.Read16(0x708000 + static_cast<uint32_t>(n) * 2);
+            }
+            for (int n = 0; secondHalf[bank] && n < native_video::kObjectWords; n += 4) {
+                m_list[n + 1] = native_video::WithSecondHalf(m_list[n + 1], secondHalf[bank][n / 4]);
             }
             // (and which of its entries are drawn from another set's graphics: those of the bank it names)
             if (objectsFromExtra) {
@@ -222,6 +233,21 @@ void NativeVideo::GameWrites(M68K &c, uint32_t address, uint16_t value, bool byt
     }
     if (chip >= 0x800140 && chip < 0x800180) {
         put(m_cpsB[(chip & 0x3E) / 2]);
+    }
+}
+
+void NativeVideo::TakeList(const uint8_t *bank, const uint8_t *second, const uint8_t *extra) {
+    if (m_bank < 0) {
+        return; // (before the game's first list)
+    }
+    for (int n = 0; n < native_video::kObjectWords; n++) {
+        m_list[n] = static_cast<uint16_t>((bank[n * 2] << 8) | bank[n * 2 + 1]);
+    }
+    for (int n = 0; second && n < native_video::kObjectWords; n += 4) {
+        m_list[n + 1] = native_video::WithSecondHalf(m_list[n + 1], second[n / 4]);
+    }
+    if (extra && objectsFromExtra) {
+        memcpy(m_listExtra, extra, sizeof(m_listExtra));
     }
 }
 
@@ -259,12 +285,12 @@ void NativeVideo::BoardObjects(const native_video::ObjectList &list, const nativ
     }
 }
 
-void NativeVideo::BoardObjectsCps1(const native_video::ObjectList &list, const native_video::PictureOptions &options) {
+void NativeVideo::BoardObjectsCps1(const native_video::ObjectList &list, const native_video::PictureOptions &options, int base) {
     if (!Active()) {
         return;
     }
-    // (the game's list: in video RAM where the game said, as the board takes it)
-    const native_video::ObjectList mine = native_video::DecodeObjectsCps1(videoRam, m_cpsA);
+    // (the game's list: in video RAM where the game said, as the board takes it; or where Machine::objectBankShown says)
+    const native_video::ObjectList mine = native_video::DecodeObjectsCps1(videoRam, m_cpsA, base);
     m_raster.Objects(mine, options);
     m_bank = 0; // (a list given: a CPS-1 has no bank to name)
     if (!checking) {

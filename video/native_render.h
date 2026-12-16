@@ -74,6 +74,13 @@ public:
     bool Cps1() const {
         return m_cps1;
     }
+    // A CPS+ (Board::plus): 64 MB of graphics
+    void SetPlus() {
+        m_plus = true;
+    }
+    bool Plus() const {
+        return m_plus;
+    }
     // (a CPS-1 whose graphics mapper does not keep the tiles in order, Street Fighter II's: machine/romset.h, GfxTable)
     void SetGfx(const GfxTable *gfx) {
         m_gfx = gfx && gfx->on ? gfx : nullptr;
@@ -147,7 +154,7 @@ private:
     uint32_t m_colours[kPages * kPageColours] = {};
     std::vector<ObjectTile> m_tiles; // (the frame's, front to back)
     uint16_t m_priority = 0;         // (the object registers' priority control, as the list was taken)
-    bool m_cps1 = false;
+    bool m_cps1 = false, m_plus = false;
     const GfxTable *m_gfx = nullptr;
     uint8_t m_enable[3] = {2, 4, 8};
 };

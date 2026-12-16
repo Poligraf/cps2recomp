@@ -77,7 +77,7 @@ namespace {
         view.attacking = Ram8(player + kAction) == kActionAttack;
         view.jumping = Ram8(player + kAction) == kActionJump;
         const uint32_t frame = Ram32(player + kFrame);
-        view.attackOut = frame < 0x400000 && Mem8(c, frame + kFrameAttack) != 0;
+        view.attackOut = InProgram(frame) && Mem8(c, frame + kFrameAttack) != 0;
         session::Step(n, view); // (and the frame data log: MoveStart)
         return false;
     }
@@ -95,7 +95,7 @@ namespace {
         const uint32_t player = Player(n);
         const uint8_t who = Ram8(player + kCharacter);
         fight::MoveLog::Start start;
-        start.character = who < kCharacters && kCharacterNames[who] ? kCharacterNames[who] : "?";
+        start.character = CharacterName(who) ? CharacterName(who) : "?";
         start.input = fight::Notation(PanelHeld(n), Ram8(player + kFacesRight) == 0);
         start.air = Ram8(player + kAction) == kActionJump || Ram16(player + kY) != kGround;
         start.id = Ram32(player + kFrame); // (the move's first animation frame)
@@ -130,7 +130,7 @@ namespace {
             }
         }
         const uint32_t frame = Ram32(object + kFrame);
-        if (frame < 0x400000) {
+        if (InProgram(frame)) {
             if (const uint8_t attack = Mem8(c, frame + kFrameAttack)) {
                 AddBox(c, boxes, fight::BoxKind::Attack, object, Ram32(object + kAttackBoxes) + attack * kAttackBoxSize, thrown);
             }
@@ -141,7 +141,7 @@ namespace {
     // character's own code gives its throw's, Ryu's 4D) and tests it against the other's push box as the hit test
     // tests boxes (024936; 4 wider against a player in the X-ism). The box a character's throw was last tested with is
     // kept, by character, and drawn in front of each player who could throw (on the floor and free to act).
-    uint8_t g_throwBox[kCharacters] = {};
+    uint8_t g_throwBox[kAllCharacters] = {};
     bool ThrowTested(M68K &c) {
         if (CourtNoThrow(c)) { // (nobody is thrown on the court: court.cpp)
             return true;
@@ -149,7 +149,7 @@ namespace {
         const uint32_t player = c.a[6] & 0xFFFFFF;
         if (PlayerOf(player) >= 0) {
             const uint8_t who = Ram8(player + kCharacter);
-            if (who < kCharacters) {
+            if (who < kAllCharacters) {
                 g_throwBox[who] = static_cast<uint8_t>(c.d[0]);
             }
         }
@@ -160,7 +160,7 @@ namespace {
         for (int n = 0; n < 2; n++) {
             const uint32_t player = Player(n);
             const uint8_t who = Ram8(player + kCharacter);
-            if (who >= kCharacters || !g_throwBox[who] || Ram8(player + kInAir) || !CanAct(player)) {
+            if (who >= kAllCharacters || !g_throwBox[who] || Ram8(player + kInAir) || !CanAct(player)) {
                 continue;
             }
             const uint32_t box = Ram32(player + kAttackBoxes) + g_throwBox[who] * kAttackBoxSize;
@@ -176,7 +176,7 @@ namespace {
         std::vector<fight::StageBox> boxes;
         for (int n = 0; n < 2; n++) {
             const uint32_t player = Player(n);
-            if (Ram8(player + kState) == 2 && Ram32(player + kFrame) < 0x400000) {
+            if (Ram8(player + kState) == 2 && InProgram(Ram32(player + kFrame))) {
                 ObjectBoxes(c, boxes, player, false);
             }
         }
@@ -184,7 +184,7 @@ namespace {
         for (const uint32_t pool : {kThrown, kThrownOther}) {
             for (int n = 0; n < kThrownRecords; n++) {
                 const uint32_t thrown = pool + static_cast<uint32_t>(n) * kThrownSize;
-                if (Ram8(thrown) == 1 && Ram8(thrown + kState) == 2 && Ram32(thrown + kFrame) < 0x400000 && Ram32(thrown + kAttackBoxes) < 0x400000) {
+                if (Ram8(thrown) == 1 && Ram8(thrown + kState) == 2 && InProgram(Ram32(thrown + kFrame)) && InProgram(Ram32(thrown + kAttackBoxes))) {
                     ObjectBoxes(c, boxes, thrown, true);
                 }
             }
@@ -220,7 +220,7 @@ namespace {
 
     // The largest guard gauge seen for each character and ism: the size a round starts with, before a crush or an Alpha
     // counter made it smaller (02BE1A sets it by the character; the ism changes it)
-    uint8_t g_guardSize[kCharacters][4] = {};
+    uint8_t g_guardSize[kAllCharacters][4] = {};
 
     // The game's own aids: the super combo gauge kept full (in a fight, and not while a V-ism custom combo goes on: its
     // time runs down with the gauge, and it is filled again once the combo is over); the guard gauge kept full, at the
@@ -233,7 +233,7 @@ namespace {
                 SetRam16(player + kSpecialGauge, kSpecialGaugeFull);
             }
             const uint8_t who = Ram8(player + kCharacter), ism = Ram8(player + kIsm) & 3;
-            if (Ram8(player + kState) != 2 || who >= kCharacters) {
+            if (Ram8(player + kState) != 2 || who >= kAllCharacters) {
                 continue;
             }
             uint8_t &size = g_guardSize[who][ism];
@@ -306,7 +306,7 @@ namespace {
     // doing; on At random, one hit in two does (the others as the game has them, a counter hit only when it was caught
     // attacking), so a player can practise seeing the counter hit and confirming into the combo for it.
     constexpr uint32_t kAttacking = 0xA9, kNoCounter = 0xC7, kCounterHit = 0x26C, kDamageModifier = 0x294;
-    constexpr uint32_t kCounterTest = 0x023DD2, kDamageModifiers = 0x0244A8;
+    constexpr uint32_t kCounterTest = At(0x023DD2), kDamageModifiers = At(0x0244A8);
     constexpr int32_t kCounterSpark = -0x5CBE; // from A5
     enum { kCounterOff, kCounterAlways, kCounterAtRandom }; // the feature's choices
     constexpr uint32_t kGameRandom = 0xFF80AE; // the game's random number, a word (01BDA6 steps it)
@@ -390,9 +390,11 @@ void StartTraining(Machine &machine) {
 void RegisterTraining() {
     Game &game = TheGame();
     AddHook(HookAt(kPlayerDispatch), "PlayerStep", PlayerStep);
-    AddHook(HookAt(0x02E3FE), "ThrowTested", ThrowTested);
+    AddHook(HookAt(At(0x02E3FE)), "ThrowTested", ThrowTested);
     AddHook(HookAt(kCounterTest), "CounterTest", CounterTest);
     AddHook(HookAt(kDamageModifiers), "DamageModifiers", DamageModifiers);
+    MaxHook(kCounterTest, "CounterTest", CounterTest);
+    MaxHook(kDamageModifiers, "DamageModifiers", DamageModifiers);
     session::Description d;
     d.player1 = kPlayer1;
     d.playerSize = kPlayerSize;

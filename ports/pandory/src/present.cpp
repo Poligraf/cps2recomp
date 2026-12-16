@@ -329,7 +329,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
     g_presentNs += SDL_GetTicksNS() - presentStart;
 }
 
-bool Presenter::Render(const uint32_t *, int, int, int, int, const SDL_FRect &, Scaling, std::vector<uint32_t> &, std::string &error, const Zoomed *, int) {
+bool Presenter::Render(const uint32_t *, int, int, int, int, const SDL_FRect &, Scaling, std::vector<uint32_t> &, std::string &error, const Zoomed *, int, const uint32_t *, int, int) {
     error = "no GPU on this build";
     return false;
 }

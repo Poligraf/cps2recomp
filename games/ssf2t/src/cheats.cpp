@@ -4,6 +4,7 @@
 // Super Street Fighter II Turbo: cheats (optional features: the launcher's Features page and the in-game menu switch
 // them). Made-up play needs them to go up the ladder to its end ('make explore', game.cfg's explore features).
 #include "battle.h"
+#include "alternative.h"
 #include "session.h"
 #include "ssf2t.h"
 
@@ -95,6 +96,22 @@ namespace {
     }
 } // namespace
 
+// After every frame: the gauges kept full (in a round only: the records hold other things outside one)
+void CheatsFrame(Machine &) {
+    if (!modes::RoundFought()) {
+        return;
+    }
+    static const char *const kFullGauge[2] = {"full_gauge", "full_gauge_2"};
+    for (int n = 0; n < 2; n++) {
+        if (!FeatureOn(kFullGauge[n]) || !family::kTurbo || Ram8(Player(n) + kFighting) != 2) {
+            continue;
+        }
+        if (Ram8(Player(n) + kSuperGauge) < kSuperGaugeFull) {
+            SetRam8(Player(n) + kSuperGauge, kSuperGaugeFull);
+        }
+    }
+}
+
 void RegisterCheats() {
     // A hit's (D6 off A2's health), a thrown thing's, and a throw's: D4 off A3's at once (two ways), or put by at +78
     // (004A58, which sees to the knockout itself) to be taken at the throw's end (004C98, 07AB6E, 07ACEA)
@@ -123,6 +140,10 @@ void RegisterCheats() {
     game.features.push_back({"no_damage", "Cheats", "No damage", "Player 1's health does not go down."});
     game.features.push_back({"no_damage_2", "Cheats", "No damage, player 2", "Player 2's health does not go down (the opponent's, in a one-player game)."});
     game.features.push_back({"one_hit", "Cheats", "One-hit knockouts", "Player 2 (the opponent, in a one-player game) goes down with the first hit."});
+    if (ssf2t::family::kTurbo) {
+        game.features.push_back({"full_gauge", "Cheats", "Full gauge", "Player 1's super combo gauge is always full."});
+        game.features.push_back({"full_gauge_2", "Cheats", "Full gauge, player 2", "Player 2's super combo gauge is always full."});
+    }
     game.features.push_back({"infinite_time", "Cheats", "Infinite time", "The round's clock stands still."});
     game.features.push_back({"fixed_damage", "Training mode", "Fixed damage",
                              "No random part in a hit's damage (the average in its place), so a combo always does the same."});

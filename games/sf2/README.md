@@ -18,7 +18,7 @@ stun readouts, fixed damage, a dummy that records, replays and guards high or lo
 of stun or is played by the game's own computer player), the **alternative modes** (attract mode, the stage and
 model viewers, survival, endless battle, ring out, a tag team battle, the [Ball battle](../../docs/COURT.md)), **widescreen**, **custom colours** with a
 colour editor, and the features every game shares: free play, straight to the title, the board's DIP switches,
-cheats, save states, run-ahead, the board's speed, a custom soundtrack.
+cheats, save states, run-ahead, One frame less (16 ms less lag), the board's speed, a custom soundtrack.
 
 > **Beta.** The game plays from start to ending and its code is checked instruction by instruction, but nobody has
 > played it by hand yet. Expect rough edges, and please [report what you find](#feedback-and-contributing).
@@ -47,10 +47,11 @@ and the rest work as on the [Super Turbo page](../ssf2t/README.md), with these d
   model viewer and the other modes have all twelve.
 - **Free play** is the board's own DIP switch, set by the feature.
 - **The Board page** is the board's DIP switches: difficulty, continue, demo sound, two coins to start.
-- **Custom colours**: each character has one set (Normal) of one palette; no two players can choose the same
-  character here. The program is in byte-wide pairs of files, so there is no PalMod file: text files only.
+- **Custom colours**: each character has one set (Normal) of one palette. In a mirror match (Game page, **Mirror
+  matches**: the board has none) player 2's other colours are made from it. The program is in byte-wide pairs of files, so there is no PalMod file: text files only.
 - **Other games' stages**: the training mode, the viewers and the battles can be fought on the other fighting games'
-  stages, Super Turbo's redrawn ones among them (their sets needed beside this one's).
+  stages, Super Turbo's redrawn ones and the other classic Street Fighter II games' among them (their sets needed
+  beside this one's).
 - **A custom soundtrack**: on the classic board too. [The list of its songs](../../docs/SONGS.md#street-fighter-ii-the-world-warrior)
   names the music. A replaced tune stops the board's sound effects for a moment as it starts (the classic sound program
   has no command that stops only its music). [How →](../../docs/SOUNDTRACK.md)
@@ -58,8 +59,8 @@ and the rest work as on the [Super Turbo page](../ssf2t/README.md), with these d
 ## What you need
 
 - The ROM set `sf2` (*Street Fighter II: The World Warrior*, World 910522): `sf2.zip` or a folder with its files.
-  A merged zip with its clones in it works too: the launcher finds each file by checksum. Other regions and revisions
-  are refused.
+  A merged zip with its clones in it works too: the launcher finds each file by checksum. The USA's `sf2ug` (910522)
+  plays too, in the **Region** list. Other regions and revisions are refused.
 - One of: macOS 13 or later; Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with six buttons is recommended.
 

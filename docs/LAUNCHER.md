@@ -12,6 +12,13 @@ board's own settings such as difficulty and continue, set for that game alone, a
 game's picture once to choose it and again (or Play) to play it. Above the grid, **Only mine** leaves out the games you
 have no ROM set for.
 
+**Covers:** Filter & Sort > Pictures > **Cover** turns the tiles into tall covers: each game's arcade flyer, downloaded
+for you the first time from the [libretro project's thumbnails](https://github.com/libretro-thumbnails/MAME) (no art
+comes with CPS-2 Recomp; the Tools tab's Covers card downloads them again). Your own PNG in the `covers` folder is used
+instead (the card's **Show**: its `games.txt` lists each game's file name, as `sfa3.png`). A game with no cover shows
+its title screen. Most games have several flyers (their regions' own): the game's pane in the Library has **Cover**,
+with < and >, to choose the one its tile shows.
+
 The launcher has only what has to be set before a game starts. **Settings** has where the games start (Pure, as the
 arcade, or Enhanced), the window's size, how the picture is drawn, VSync, the arcade monitor's mode, finding your ROM
 sets (**Choose folder…**), updates and the language. **Controllers** sets the keys and buttons for every game (its
@@ -19,7 +26,7 @@ Layout for chooses a game, and Its own layout gives that game its own), and has 
 other keyboard mappers. Everything else (training, the modes, cheats, stages, shaders, the online readouts, capture)
 is in each game's in-game menu, where it can be tried on the picture.
 
-A release that ships its sets beside the launcher — a `roms` folder of zips or 7zs — has them found when it opens: each
+A release that ships its sets beside the launcher — a `roms` folder of zips, 7zs or rars — has them found when it opens: each
 game whose set is there has it chosen for it, after the game's own check of it, and nothing is moved. A zip that is
 named for no game is found by the files in it.
 
@@ -80,7 +87,7 @@ sfa2 --soundtrack ~/music/sfa2-arranged          # a custom soundtrack's folder 
 sfa2 --help                                     # what a game's program takes
 ```
 
-The games' ids are `ssf2t`, `sfa`, `sfa2`, `sfz2al`, `sfa3`, `pocket_fighter`, `msh`, `xmvsf`, `mshvsf`, `mvsc`, `puzzle_fighter`, `dstlk`, `nwarr`, `vampire_savior`, `vsav2`, `vhunt2`, `vsav_definitive`, `avsp`, `dino`, `punisher`, `sf2ce`, `sf2hf` and `ghouls`. `--features` may be given more than once, and
+The games' ids are the names of their folders in [`games/`](../games). `--features` may be given more than once, and
 a later one wins.
 
 ## Coming from a game's own download

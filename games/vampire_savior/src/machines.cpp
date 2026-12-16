@@ -39,7 +39,7 @@ namespace {
         }
         const int mine = ShadowColumn(g_noShadow), other = ShadowColumn(1 - g_noShadow);
         for (int i = 0; i <= last; i += 4) {
-            const uint32_t tile = list[i + 2] + ((list[i + 1] & 0x6000u) << 3);
+            const uint32_t tile = native_video::FirstTile(list[i + 2], list[i + 1], PlusBoard());
             const uint16_t attributes = list[i + 3];
             if (!IsShadow(tile, attributes)) {
                 continue;
@@ -86,7 +86,8 @@ bool NotTheStage(uint32_t tile, uint16_t attributes) {
 }
 bool ThePanel(uint32_t tile, uint16_t attributes) {
     // (the players' faces beside the bars are in the players' own colours: told by the panel's tiles)
-    return (attributes & 0x1F) < 5 || (tile >= family::kPanelTiles[0] && tile < family::kPanelTiles[1]);
+    return (attributes & 0x1F) < 5 || (tile >= family::kPanelTiles[0] && tile < family::kPanelTiles[1]) ||
+           (Arrange() && tile >= family::kArrangeFaces[0] && tile < family::kArrangeFaces[1]);
 }
 bool NotTheFighters(uint32_t tile, uint16_t attributes) {
     return ThePanel(tile, attributes) || ((attributes & 0x1F) >= 22 && !IsShadow(tile, attributes));

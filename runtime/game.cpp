@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 
 #include "game.h"
+#include "../machine/romset.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -15,9 +16,32 @@
 
 namespace cps2recomp {
 
+static std::string g_patchedSet;
+const std::string &PatchedSet() {
+    return g_patchedSet;
+}
+void SetPatchedSet(const std::string &set) {
+    g_patchedSet = set;
+}
 Game &TheGame() {
     static Game game;
     return game;
+}
+
+namespace {
+    GraphicsFn &GraphicsAdjust() {
+        static GraphicsFn fn = nullptr;
+        return fn;
+    }
+} // namespace
+bool SetGraphicsAdjust(GraphicsFn fn) {
+    GraphicsAdjust() = fn;
+    return true;
+}
+void AdjustGraphics(std::vector<uint8_t> &graphics) {
+    if (GraphicsAdjust()) {
+        GraphicsAdjust()(graphics);
+    }
 }
 
 namespace {
@@ -50,10 +74,25 @@ namespace {
     uint8_t *g_extra = nullptr, *g_extraOpcodes = nullptr;
     uint32_t g_extraSize = 0, g_extraBase = 0;
 } // namespace
+namespace {
+    bool g_plus = false;
+    uint8_t *g_window = nullptr;
+    uint32_t g_windowSize = 0, g_windowBase = 0;
+    // (the byte of the window at address, or -1: machine/romset.h's; the second ROM is at g_windowBase, A00000)
+    int64_t WindowAt(uint32_t address) {
+        return g_window ? cps2recomp::PlusWindowAt(address, g_windowSize) : -1;
+    }
+    bool InPlusWindow(uint32_t address) {
+        return WindowAt(address) >= 0;
+    }
+} // namespace
 void SetProgramOpcodes(uint8_t *opcodes) {
     g_opcodes = opcodes;
 }
 uint8_t *ProgramOpcodes(uint32_t address) {
+    if (const int64_t at = WindowAt(address); at >= 0) {
+        return g_window + at; // (a CPS+'s plain program reads alike as data and as program)
+    }
     if (g_extraOpcodes && address >= g_extraBase && address - g_extraBase < g_extraSize) {
         return g_extraOpcodes + (address - g_extraBase);
     }
@@ -103,14 +142,26 @@ PointerLoadFn PointerLoads(uint32_t &low, uint32_t &high) {
 uint32_t ProgramSize() {
     return g_programSize;
 }
+void SetPlusBoard(uint8_t *window, uint32_t size, uint32_t base) {
+    g_plus = true;
+    g_window = window;
+    g_windowSize = size;
+    g_windowBase = base;
+}
+bool PlusBoard() {
+    return g_plus;
+}
 uint8_t *Program(uint32_t address) {
+    if (const int64_t at = WindowAt(address); at >= 0) {
+        return g_window + at;
+    }
     if (g_extra && address >= g_extraBase && address - g_extraBase < g_extraSize) {
         return g_extra + (address - g_extraBase);
     }
     return g_program + address;
 }
 bool InProgram(uint32_t address) {
-    return address < g_programSize || (g_extra && address >= g_extraBase && address - g_extraBase < g_extraSize);
+    return address < g_programSize || InPlusWindow(address) || (g_extra && address >= g_extraBase && address - g_extraBase < g_extraSize);
 }
 
 namespace {
@@ -225,6 +276,16 @@ void SetWatching(bool on) {
 }
 bool Watching() {
     return g_watching;
+}
+
+namespace {
+    bool g_boardKeepsFreePlay = false;
+}
+void SetBoardKeepsFreePlay(bool on) {
+    g_boardKeepsFreePlay = on;
+}
+bool BoardKeepsFreePlay() {
+    return g_boardKeepsFreePlay;
 }
 
 void TrainingAids(std::initializer_list<const char *> names) {

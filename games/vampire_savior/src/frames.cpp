@@ -33,7 +33,7 @@ fight::MoveLog::Start FramesMoveStart(int n) {
         held |= static_cast<uint16_t>(((word >> 8) & 0x07) << 4);  // punches
         held |= static_cast<uint16_t>(((word >> 12) & 0x07) << 7); // kicks
         fight::MoveLog::Start start;
-        start.character = who < kCharacters && kCharacterNames[who] ? kCharacterNames[who] : "?";
+        start.character = CharacterName(who);
         start.input = fight::Notation(held);
         start.air = Ram8(player + kAction) == kActionJump || Ram16(player + kY) != kGround;
         start.id = Ram32(player + kFrame);

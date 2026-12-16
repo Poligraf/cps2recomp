@@ -18,7 +18,7 @@ On top of CSL Edition's own features, the port adds a full **training mode** (hi
 and a frame meter, input display, combo and stun readouts, fixed damage, a dummy that records, replays and guards high
 or low as each attack needs, mashes out of stun or is played by the game's own computer player), the **alternative
 modes** (attract mode, the stage and model viewers, survival, endless battle, ring out, a tag team battle, the [Ball battle](../../docs/COURT.md)),
-**widescreen**, **online play** with rollback, **custom colours** with a colour editor, save states, run-ahead, arcade
+**widescreen**, **online play** with rollback, **custom colours** with a colour editor, save states, run-ahead, One frame less (16 ms less lag), arcade
 timing, and a custom soundtrack.
 
 > **Beta.** The game plays from start to ending and its code is checked instruction by instruction, but nobody has
@@ -74,7 +74,8 @@ and the rest work as on the [Hyper Fighting page](../sf2hf/README.md):
 - **Custom colours**: the port's colour editor and `palettes/` overrides apply to `COLOR 01` (Normal) and `COLOR 02`
   (Other); PalMod's file is `s2te_22.7f`.
 - **Other games' stages**: the training mode, the viewers and the battles can be fought on the other fighting games'
-  stages, Super Turbo's redrawn ones among them (their sets needed beside this one's).
+  stages, Super Turbo's redrawn ones and the other classic Street Fighter II games' among them (their sets needed
+  beside this one's).
 - **A custom soundtrack**: on the classic board too. [The list of its songs](../../docs/SONGS.md#street-fighter-ii-hyper-fighting)
   names the music (the sound ROM and samples are Hyper Fighting's). [How →](../../docs/SOUNDTRACK.md)
 

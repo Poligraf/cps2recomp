@@ -35,7 +35,10 @@ namespace {
     // From A5: both players are in (kPlayersIn, and who was playing then) and bit n here: player n has chosen
     constexpr int32_t kPlayersInNow = AtA5(0x8D), kPlayersThenVar = AtA5(0xAC), kHaveChosen = AtA5(0x131);
 
-    using family::kDarkGallon;
+    // Dark Gallon's number, or 0 (Vampire Savior 2 has none, but its Arrange does)
+    uint8_t DarkGallon() {
+        return Arrange() && family::kArrangeDarkGallon ? family::kArrangeDarkGallon : family::kDarkGallon;
+    }
     constexpr uint8_t kGallon = 0x02, kBishamon = 0x08, kOboro = family::kOboroBishamon;
     // Buttons, in the word the player holds
     constexpr uint16_t kStartHeld = 0x8000, kPunches = 0x0700, kKicks = 0x7000;
@@ -90,16 +93,16 @@ namespace {
         if (Ram8(Var(c, kNoCodes)) == 0 && character == kGallon && (Ram16(me + kHeldNow) & kStartHeld)) {
             if (TwoPunches(pressed)) {
                 colours = 0;
-                SetRam8(me + kCharacter, kDarkGallon);
+                SetRam8(me + kCharacter, DarkGallon());
             }
             c.d[2] = TwoKicks(pressed) ? 1 : 0;
             if (c.d[2]) {
                 colours = 1;
-                SetRam8(me + kCharacter, kDarkGallon);
+                SetRam8(me + kCharacter, DarkGallon());
             }
         }
         if (HiddenFor(number) && (character == kGallon || character == kBishamon)) {
-            SetRam8(me + kCharacter, character == kGallon ? kDarkGallon : kOboro);
+            SetRam8(me + kCharacter, character == kGallon ? DarkGallon() : kOboro);
             colours = (pressed & kPunches) || !(pressed & kKicks) ? 0 : 1;
         }
         // The same character as the other player, who has chosen: the next colours (of two, for the hidden ones)
@@ -113,7 +116,7 @@ namespace {
                 SetLow8(c.d[0], mine);
                 if (mine == Ram8(other + kCharacter) && (colours & 0xFF) == Ram8(other + kColours)) {
                     colours = (colours + 1) & 7;
-                    if (mine == kDarkGallon || mine == kOboro) {
+                    if (mine == DarkGallon() || mine == kOboro) {
                         colours &= 1;
                     }
                 }
@@ -155,8 +158,8 @@ namespace {
     bool HiddenAtColours(M68K &c) {
         const uint32_t me = c.a[6] & 0xFFFFFF;
         const uint8_t character = Ram8(me + kCharacter);
-        if (HiddenFor(Ram8(me + kNumber)) && ((character == kGallon && kDarkGallon) || character == kBishamon)) {
-            SetRam8(me + kCharacter, character == kGallon ? kDarkGallon : kOboro);
+        if (HiddenFor(Ram8(me + kNumber)) && ((character == kGallon && DarkGallon()) || character == kBishamon)) {
+            SetRam8(me + kCharacter, character == kGallon ? DarkGallon() : kOboro);
             const uint32_t colours = c.d[1] & 0xFF; // (0-2 and 6 by punches, 3-5 and 7 by kicks)
             SetLow8(c.d[1], (colours >= 3 && colours <= 5) || colours == 7 ? 1 : 0);
         }
@@ -179,12 +182,15 @@ int HiddenForm(int n, int character) {
     if (!HiddenFor(n)) {
         return character;
     }
-    return character == kGallon && kDarkGallon ? kDarkGallon : character == kBishamon ? kOboro : character;
+    return character == kGallon && DarkGallon() ? DarkGallon() : character == kBishamon ? kOboro : character;
 }
 
 void RegisterChoosing() {
     AddRewrite(At(0x020B38), "ChooseColours", ChooseColours, kFreeFlags, 365);
     AddRewrite(At(0x020C98), "CountShadowCode", CountShadowCode, kFreeFlags);
+    // (Vampire Savior Arrange's own: Dee's cell, its roulette and its Shadow)
+    RewriteWhen(At(0x020B38), [](M68K &) { return !Arrange(); });
+    RewriteWhen(At(0x020C98), [](M68K &) { return !Arrange(); });
     AddHook(family::kHiddenAtColours, "HiddenAtColours", HiddenAtColours);
     AddHook(family::kHiddenShadow, "HiddenShadow", HiddenShadow);
     TheGame().features.push_back({"hidden_characters", "Game", "Hidden characters", family::kHiddenWords, 0,

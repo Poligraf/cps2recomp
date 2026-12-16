@@ -87,7 +87,9 @@ The run also turned up several bugs, which are now fixed and part of the rules:
   leave the same work RAM at the vertical blank.
 - **No sound.** The reference's QSound was stubbed to always ready, so the Z80, the QSound and the timing of the
   68000-to-Z80 handshake are the port's own and were never checked. Only the port's previous behaviour was checked.
-- **No real board.** Everything was compared with jtcps2. Where jtcps2 differs from a board, so may the port.
+- **No real board.** Everything was compared with jtcps2. Where jtcps2 differs from a board, so may the port. (Since
+  then a board has been measured: "The CPS-2 against a real board" below. The port follows the board now, so this
+  comparison is of the rules before.)
   - One known case: the 93C46 settings memory, which both answer at once. A real chip is busy for a few
     milliseconds after a write, by an amount that varies from chip to chip.
 - **Not with the port's additions.** Training mode, widescreen, the sources' own modes, and cheats that work
@@ -96,6 +98,139 @@ The run also turned up several bugs, which are now fixed and part of the rules:
 - **Partly reproducible from this repository.** The comparison (`tools/reference/compare.py`) and the port's side
   (`--ram-log`, `--cpu-clock`) are here, and the harness's changes are described below ([Repeating
   it](#repeating-it)); the harness itself, a jtcores checkout with those changes, is not.
+
+## The CPS-2 against a real board
+
+On 5 December 2026 Coin-Op Collection [published](https://www.patreon.com/atrac17/posts/coin-op-present-177219265) the same
+kind of test on a CPS-2 board (a 93646A-7 A-board and a 93646B-6 B-board, Super Street Fighter II X Japan 940311): 20 loops
+of their Bus Test, 29 of their Shared RAM Test (the object RAM and the QSound's shared memory), a DMA test and their
+Stage Speed Test, run on the board, on emulators and cores, and on CPS-2 Recomp 2.0.0. 2.0.0 was 7.7% from the board
+on average on the bus, every loop between 2% and 90% fast: its DMA was jtcps2's, which leaves out the objects' fetch,
+and it had no wait at all for the QSound's memory or for the sprite chip's hold on the object RAM.
+
+**What was done here**, as for the CPS-1: `tools/check_cps2_bus.cpp` remakes the loops from the numbers (MAME's column,
+no waits and no DMA, comes out at whole clocks for each with the CPS-1 test's loops and a 4,056-clock handler). Run on
+2.0.0's timing it gives what was published for 2.0.0 within 0.08 points on every loop. Then:
+
+- the CPS-A's DMA follows the chip's own rules, the CPS-1's (the same chip): the objects fetched on every line, scroll 3
+  every 32 lines, and the bus's handover, 7 clocks a line here, the one number fitted;
+- the QSound's shared memory waits for the Z80's bus as the CPS-1's QSound board does (only the answer fitted);
+- the object RAM waits for the sprite chip's reads of its list: an entry every 18.5 microseconds, 33 clocks each, as
+  they measured it. Their probes read with a list of their test's own whose length isn't published: 690 entries is
+  what the board's numbers give; with an empty list and a full one (both published) nothing is fitted.
+
+The rules: [TIMING.md](TIMING.md). Not done: the DMA Test (how many times round a loop between the CPS-A's bus grants;
+2.0.0's count was 6.4% low, a three-frame cycle where the board repeats five), whose loop isn't known; their eight
+"VB" probes (the game's copy of its object list in vertical blanking), whose copy isn't known.
+
+### The bus, before and after
+
+Times round the loop a frame, all 20 probes of the Bus Test:
+
+| Probe | Board | Port | Port against the board | v2.0.0, as published |
+| --- | ---: | ---: | ---: | ---: |
+| NOP ROM | 2522.30 | 2522.57 | +0.01% | +2.69% |
+| NOP SEQ 16K | 5.97 | 5.97 | +0.00% | +2.63% |
+| JUMP MISS | 9784.90 | 9787.56 | +0.03% | +2.70% |
+| ROM READ | 1383.64 | 1382.42 | -0.09% | +2.58% |
+| ROM WALK 64K | 1194.00 | 1193.61 | -0.03% | +2.64% |
+| WRAM READ | 1383.64 | 1382.42 | -0.09% | +2.58% |
+| WRAM WRITE | 1383.64 | 1382.42 | -0.09% | +2.58% |
+| GFX READ | 1383.64 | 1382.42 | -0.09% | +2.58% |
+| GFX WRITE | 1383.64 | 1382.42 | -0.09% | +2.58% |
+| OBJ READ | 1413.67 | 1414.00 | +0.02% | +10.38% |
+| OBJ WRITE | 1413.67 | 1414.00 | +0.02% | +10.38% |
+| IO READ | 1383.64 | 1382.42 | -0.09% | +2.58% |
+| CPSB READ | 1383.64 | 1382.42 | -0.09% | +2.58% |
+| QSOUND READ | 822.40 | 823.73 | +0.16% | +89.75% |
+| RASTER IRQ | 2520.30 | 2520.38 | +0.00% | +2.69% |
+| NOP VC0E | 2453.50 | 2453.54 | +0.00% | +2.27% |
+| NOP VC0F | 2442.50 | 2444.19 | +0.07% | +2.14% |
+| PAL DMA | 2396.20 | 2396.54 | +0.01% | +2.79% |
+| OBJ DMA | 2522.06 | 2522.57 | +0.02% | +2.69% |
+| GFX RD VC0F | 1339.40 | 1339.47 | +0.01% | +2.08% |
+
+### The Shared RAM Test
+
+The object RAM, read with 0 to 7 nops after each read (OBJ RD +n), and with an empty list and a full one:
+
+| Probe | Board | Port | Port against the board | v2.0.0, as published |
+| --- | ---: | ---: | ---: | ---: |
+| NOP ROM | 2522.30 | 2522.57 | +0.01% | +2.69% |
+| WRAM READ | 1383.63 | 1382.42 | -0.09% | +2.59% |
+| OBJ RD +0 | 1413.66 | 1414.00 | +0.02% | +10.38% |
+| OBJ RD +1 | 947.00 | 947.00 | +0.00% | +10.08% |
+| OBJ RD +2 | 706.47 | 706.50 | +0.00% | +10.79% |
+| OBJ RD +3 | 579.00 | 579.14 | +0.02% | +8.21% |
+| OBJ RD +4 | 491.00 | 490.75 | -0.05% | +6.38% |
+| OBJ RD +5 | 418.00 | 417.50 | -0.12% | +7.14% |
+| OBJ RD +6 | 369.00 | 369.67 | +0.18% | +6.22% |
+| OBJ RD +7 | 320.00 | 320.00 | +0.00% | +8.89% |
+| OBJ EMPTY | 1520.83 | 1519.81 | -0.07% | +2.61% |
+| OBJ FULL | 1382.00 | 1379.67 | -0.17% | +12.91% |
+
+The QSound's shared memory, the same way:
+
+| Probe | Board | Port | Port against the board | v2.0.0, as published |
+| --- | ---: | ---: | ---: | ---: |
+| QS RD +0 | 822.52 | 823.73 | +0.15% | +89.72% |
+| QS RD +1 | 612.96 | 611.23 | -0.28% | +70.07% |
+| QS RD +2 | 528.81 | 529.02 | +0.04% | +48.01% |
+| QS RD +3 | 458.42 | 460.42 | +0.44% | +36.67% |
+| QS RD +4 | 379.98 | 379.99 | +0.00% | +37.46% |
+| QS RD +5 | 332.64 | 332.23 | -0.12% | +34.63% |
+| QS RD +6 | 290.95 | 289.91 | -0.36% | +34.71% |
+| QS RD +7 | 277.73 | 277.50 | -0.08% | +25.47% |
+
+| | 2.0.0, as published | Now |
+| --- | ---: | ---: |
+| Bus Test, average distance from the board | 7.7% | **0.050%** |
+| Shared RAM Test, the object RAM | 2.6% to 12.9% | **within 0.2%** |
+| Shared RAM Test, the QSound | 25% to 90% | **within 0.5%** |
+| Within 1% | 0 of 40 | **40 of 40** |
+
+`make check-cps2-bus` repeats it (no game data) and fails past 0.2% (0.5% for the QSound's eight);
+`tools/check_cps2_bus.sh --table` prints the tables.
+
+### Super Turbo's speed on each stage
+
+Their Stage Speed Test plays the game's own fight, Ryu against Ken, both holding up, on each of the 16 stages, and counts the
+game's idle passes at Turbo 2: each 112 of them (and about two) make a turbo frame, an extra game frame before the next
+vertical blank, so they are the game's speed. 2.0.0 gave the game 4.7% more than the board on average, so it played
+faster on every stage. `tools/reference/stage_speed_ssf2t.py` plays the same fight on the game as it is and counts the
+turbo frames (FF801D, the game's frames). That is not their fight to the frame (their test ROM's own work, where their
+600 frames start, the random number), and it puts 2.0.0's timing 9.8% fast where they measured 4.7%; so the measure here
+is the change from 2.0.0's timing in the same fights (`--baseline`, a build of main before this), applied to what they
+measured of 2.0.0. Four random numbers a stage:
+
+| Stage | Board | Port | Port against the board | Change from 2.0.0's timing | So against the board | v2.0.0, as published |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ryu | 25.71 | 26.12 | +1.61% | -11.72% | -6.82% | +5.54% |
+| E. Honda | 28.97 | 30.49 | +5.26% | -3.60% | +1.39% | +5.18% |
+| Blanka | 27.82 | 29.50 | +6.03% | -5.62% | +0.10% | +6.07% |
+| Guile | 31.25 | 32.49 | +3.97% | -3.66% | +0.71% | +4.54% |
+| Ken | 27.00 | 29.02 | +7.49% | -5.12% | -0.68% | +4.69% |
+| Chun-Li | 31.41 | 31.97 | +1.77% | -3.99% | -0.24% | +3.92% |
+| Zangief | 36.17 | 36.58 | +1.12% | -5.06% | -1.93% | +3.29% |
+| Dhalsim | 36.31 | 37.38 | +2.95% | -4.02% | -0.20% | +3.98% |
+| M. Bison | 35.63 | 36.29 | +1.85% | -7.51% | -4.01% | +3.77% |
+| Sagat | 35.53 | 36.67 | +3.21% | -3.98% | -1.04% | +3.06% |
+| Balrog | 26.76 | 27.31 | +2.06% | -9.16% | -3.40% | +6.34% |
+| Vega | 35.03 | 37.48 | +6.99% | -1.50% | +3.05% | +4.62% |
+| Cammy | 30.88 | 32.63 | +5.68% | -1.86% | +3.85% | +5.81% |
+| T. Hawk | 27.06 | 28.55 | +5.50% | -4.30% | +0.92% | +5.46% |
+| Fei Long | 29.37 | 31.73 | +8.04% | -2.34% | +2.64% | +5.10% |
+| Dee Jay | 27.26 | 28.64 | +5.07% | -6.37% | -1.89% | +4.78% |
+
+| | 2.0.0, as published | Now |
+| --- | ---: | ---: |
+| On average | +4.76% | **-0.47%** |
+| Average distance from the board | 4.76% | **2.06%** |
+
+The game now gives up about 4.9% of its turbo frames, and lands on the board's speed on average. Stage by stage it is
+within about 2% on most, up to 7% on Ryu's: one stage's 600 frames hold 150 to 200 turbo frames, and a few frames' shift
+in where a fight's moments fall moves one by a percent or two, so this method can't say more stage by stage. Their
+Turbo-off count is of a loop of their test ROM's own and isn't repeated here.
 
 ## The CPS-1 against a real board
 
@@ -163,7 +298,7 @@ Times round the loop a frame (more: the 68000 gets more done), all 37 probes pub
 
 What was wrong: a clock too many on every write to work RAM and video RAM, the object fetch charged only for the 256
 lines after the game set its base (and 4 words, not 5), scroll 3 fetched twice as often as it is, and the
-handover of the bus a clock where it is about six. The rules now: [TIMING.md](TIMING.md), "A CPS-1's video DMA".
+handover of the bus a clock where it is about six. The rules now: [TIMING.md](TIMING.md), "The video DMA".
 
 `make check-cps1-bus` repeats it (no game data, about 20 seconds) and fails past 0.1%; `tools/check_cps1_bus.sh --table`
 prints the table.
@@ -421,6 +556,47 @@ to `jtcps1_main.v`; jtcps1's own 12 MHz is its turbo, which also drops the DMA's
 clock: jtcps1 32.867 frames a second, CPS-2 Recomp 32.933 (the last tick a frame from the core's), FinalBurn Neo
 32.600 (4 frames), Fightcade 2 32.733 (2 frames). Where the copy of the core's state lands matters: each side's
 round must start on the core's frame (1,562), found by trying the frames around the first press.
+
+## Hyper Fighting's one-frame background glitch
+
+Players of real Hyper Fighting boards see the whole stage background jump to another view for one frame, now and then
+(about once a playthrough; MAME Testers [06981](https://mametesters.org/view.php?id=6981) and
+[08393](https://mametesters.org/view.php?id=8393)). The port has it too, as the board does, and an Advanced option that
+stops it (`fix_row_scroll_glitch`, [games/ssf2t/src/row_scroll.cpp](../games/ssf2t/src/row_scroll.cpp)): on in the
+Enhanced preset, since nothing of the play changes, and off in Pure, which stays the board's.
+
+**The cause.** The stage's floor slides by a row scroll table the game keeps four of (920000-923000), and it moves to the
+next each frame in two instructions: `addi.b #$10,$FF802F` then `andi.b #$30,$FF802F`. Between them the byte is 0x40 after the
+fourth table. The vertical blank's interrupt hands `$FF802E` to the row scroll base (800108) as it finds it, so an
+interrupt taken between the two points the board at 924000, past the tables, for that frame. It can only be taken there
+when the frame's work is still running at the vertical blank. Hyper Fighting has the two at 0A6428; Champion Edition at
+09DA46 (its Japanese sets 09F594 and 09F59C); the World Warrior has no such step.
+
+**Before.** Translated code takes interrupts only where a block starts, and the two instructions were one block: the port
+never showed it (0 times in 800,000 frames below), though the board does.
+
+**Now.** A hook at the second instruction starts a block there, so an interrupt asked for during the first is taken
+between them, as the 68000 takes it. Counted with `CPS2RECOMP_ROW_SCROLL_LOG=1` over 100,000 frames of made-up play
+(`--headless --frames 100000 --auto SEED`) a seed: Hyper Fighting seeds 1-8 (800,000 frames, 3.7 hours of play), Champion
+Edition seeds 1-24 (2.4 million frames, 11 hours):
+
+| Build | Hyper Fighting | Champion Edition |
+|---|---|---|
+| Before (the block not split) | 0 | not run |
+| Now | 15 | 8 |
+| The interpreter, an instruction at a time (`--cpu interp`) | 14 | 3 |
+
+Every one was the interrupt at the second instruction with the byte at 0x40. The interpreter takes interrupts between
+any two instructions, as the board does, and finds it too (Champion Edition's counts are few enough that 8 and 3 can be
+chance). Hyper Fighting has it about once in 15 minutes of play, Champion Edition several times less often, as players say
+(one owner saw it in Hyper Fighting and never in Champion Edition on the same board).
+
+**The option.** On, the interrupt finds the byte as the second instruction will leave it (0x40 & 0x30), so the board shows
+the table the game was moving to; the game's own `andi` then writes the same value. Seed 6 of Hyper Fighting, 100,000
+frames, off and on: every frame's state is the same but on the four caught frames, where only the row scroll base register
+differs (the frame after is the same again), and the pictures differ on those four frames alone. Frame 6819 (`--shot-every 1`):
+the background shows another part of the stage off, and the right one on. Translated code is the interpreter run the same way
+(`--cpu blocks`) through it, and online play's rollback (`--rollback-test 9`) the same as a plain run, off and on.
 
 ## Where it stands
 

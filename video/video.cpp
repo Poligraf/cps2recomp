@@ -4,6 +4,7 @@
 #include "video.h"
 
 #include "../runtime/state.h"
+#include "records.h"
 
 #include <algorithm>
 #include <cstring>
@@ -78,10 +79,13 @@ void Video::CopyPalette() {
     }
 }
 
-void Video::LatchObjects(const uint8_t *objectRam, const uint8_t *fromExtra) {
+void Video::LatchObjects(const uint8_t *objectRam, const uint8_t *fromExtra, const uint8_t *second) {
     m_priorityControl = m_src.objectRegs[kObjPriority];
     for (int n = 0; n < 0x1000; n++) {
         m_objects[n] = Word(&objectRam[n * 2]);
+    }
+    for (int n = 0; second && n < 0x1000; n += 4) {
+        m_objects[n + 1] = native_video::WithSecondHalf(m_objects[n + 1], second[n / 4]);
     }
     if (fromExtra) {
         memcpy(m_objectsFromExtra, fromExtra, sizeof(m_objectsFromExtra));
@@ -177,6 +181,9 @@ void Video::DrawScroll(int which, int rasterLine, uint16_t *pens, uint8_t *prior
             }
             at = static_cast<uint32_t>(mapped) * 64 + (which == 0 && (column & 1) ? 4 : 0);
         }
+        if (m_src.board.plus && (attr & native_video::kScrollSecondHalf)) {
+            at += native_video::kHalfBytes;
+        }
         const int line = static_cast<int>(y & (size - 1));
         const bool flipX = attr & 0x20, flipY = attr & 0x40;
         at += static_cast<uint32_t>(flipY ? size - 1 - line : line) * rowBytes;
@@ -222,7 +229,7 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
         int x = m_objects[i];
         int y = m_objects[i + 1];
         const unsigned level = (x >> 13) & 7;
-        const uint32_t code = m_objects[i + 2] + ((y & 0x6000u) << 3);
+        const uint32_t code = native_video::FirstTile(m_objects[i + 2], m_objects[i + 1], m_src.board.plus);
         const uint16_t attr = m_objects[i + 3];
         if (hideObject && hideObject(code, attr)) {
             continue;
@@ -261,8 +268,7 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
                 } else {
                     const int cx = flipX ? across - 1 - tx : tx;
                     const int cy = flipY ? down - 1 - ty : ty;
-                    // (a plain block wraps within its row of sixteen tiles; flipped ones do not)
-                    tile = (!flipX && !flipY) ? (code & ~0xFu) + ((code + cx) & 0xF) + 0x10 * cy : code + cx + 0x10 * cy;
+                    tile = native_video::BlockTile(code, cx, cy, flipX || flipY, m_src.board.plus);
                 }
                 const uint32_t at = (tile * 128 + static_cast<uint32_t>(flipY ? 15 - line : line) * 8);
                 if (at + 8 > graphicsSize) {
@@ -293,9 +299,9 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
     }
 }
 
-void Video::LatchObjectsCps1() {
+void Video::LatchObjectsCps1(int register_) {
     m_priorityControl = 0;
-    const uint32_t base = (static_cast<uint32_t>(m_src.cpsA[0]) * 256) & ~0x7FFu & 0x3FFFF;
+    const uint32_t base = (static_cast<uint32_t>(register_ >= 0 ? register_ : m_src.cpsA[0]) * 256) & ~0x7FFu & 0x3FFFF;
     std::fill(std::begin(m_objects), std::end(m_objects), 0);
     for (int n = 0; n < 0x400 && base + n * 2 + 1 < 0x30000; n++) {
         m_objects[n] = Word(&m_src.videoRam[base + n * 2]);

@@ -28,9 +28,10 @@ void CoinsFrame(Machine &) {
             SetRam16(kCoinsPerCredit2, 0x0101);
             forced = true;
         }
-    } else if (forced) {
-        // Switched off: Start needs a coin again (the coin words are put right by the game at its next reset)
-        SetRam8(kFreePlay, Ram8(kSettings) == kCoinFreePlay);
+    } else if (forced || (BoardKeepsFreePlay() && Ram8(kFreePlay))) {
+        // Off: Start needs a coin again (the coin words are put right at the next reset). The operator's own free play
+        // stays, unless the menu's Free play is the board's (game.cfg's board_free_play): then it was switched off here
+        SetRam8(kFreePlay, !BoardKeepsFreePlay() && Ram8(kSettings) == kCoinFreePlay);
         forced = false;
     }
 }
@@ -39,8 +40,8 @@ void RegisterCoins() {
     // The settings memory, read and written directly (board.h). The two routines are Capcom's for every
     // CPS-2 game; these are where this game has them and their variables.
     SettingsMemory memory;
-    memory.readWords = HookAt(0x01E62C);
-    memory.writeWords = HookAt(0x01E6F4);
+    memory.readWords = HookAt(At(0x01E62C));
+    memory.writeWords = HookAt(At(0x01E6F4));
     memory.buffer = -0x6F70;
     memory.count = -0x6F6A;
     memory.start = -0x6F66;

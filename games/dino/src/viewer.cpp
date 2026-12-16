@@ -25,7 +25,7 @@ namespace {
     using namespace dino;
 
     constexpr uint32_t kCamera = kVars + 0x73C, kCameraX = kCamera + 0x08, kCameraY = kCamera + 0x0C;
-    constexpr uint32_t kSegments = 0x021B2A;
+    constexpr uint32_t kSegments = At(0x021B2A);
     constexpr uint32_t kSegmentSize = 0x10, kSegmentPart = 0x0A;
 
     // A part's way: the camera's places across and up and down, in order (as the game has them when the part is
@@ -91,7 +91,7 @@ namespace {
         for (uint32_t n = 0; n < 64 && Word(list + n * kSegmentSize) != 0xFFFF; n++) {
             if (Program(list + n * kSegmentSize)[kSegmentPart] == stage.part) {
                 SetRam8(c.a[6] + 0x6C, static_cast<uint8_t>(n));
-                Call(c, 0x02099A);
+                Call(c, At(0x02099A));
                 break;
             }
         }
@@ -105,7 +105,7 @@ namespace {
         if (g_x < 0 || !beat::Viewing()) {
             return false;
         }
-        c.pc = 0x02126E;
+        c.pc = At(0x02126E);
         return true;
     }
 
@@ -138,7 +138,7 @@ namespace {
         if (!beat::Viewing() || kViewed[beat::ViewedStage()].part == 0) {
             return false;
         }
-        c.pc = 0x018B36;
+        c.pc = At(0x018B36);
         return true;
     }
 
@@ -158,7 +158,7 @@ namespace {
         if (!beat::ModelShown() || g_pressed || (c.a[6] & 0xFFFF) != (Player(0) & 0xFFFF)) {
             return false;
         }
-        c.pc = 0x01927A;
+        c.pc = At(0x01927A);
         return true;
     }
 
@@ -220,14 +220,14 @@ namespace {
     // 00168E by the character's number (0014EE and the like take them).
     constexpr const char *kCharacters[] = {"Jack Tenrec", "Mustapha Cairo", "Hannah Dundee", "Mess O'Bradovich"};
     constexpr uint8_t kColours[] = {0, 2, 1, 3};
-    constexpr uint32_t kListTables = 0x00163E, kListTableSize = 0x10;
+    constexpr uint32_t kListTables = At(0x00163E), kListTableSize = 0x10;
     constexpr int kListsEach = 6;
     // A frame (as 00143E and 001426 step them): 12 bytes, two words of its picture, a long whose last byte is how many
     // frames it is shown for (its top bit: the next word says how far on the frame after it is), and two words more.
     // A player's record keeps the frame (+28), the long (+2C, the time left in +2F), the two words (+48, +60) and the
     // picture (+4C, from the table at 11D220)
     constexpr uint32_t kFrameBytes = 12;
-    constexpr uint32_t kPictures = 0x11D220;
+    constexpr uint32_t kPictures = At(0x11D220);
 
     uint32_t Long(uint32_t address) {
         return (static_cast<uint32_t>(Word(address)) << 16) | Word(address + 2);
@@ -333,14 +333,14 @@ void DescribeViewer(beat::Description &d) {
     d.centre = [] { SetRam16(Player(0) + kX, static_cast<uint16_t>(Ram16(kCameraX) + Video::kWidth / 2)); };
     // (a player's routine and its steps, +04: 02000000 standing; an episode's entrance has others)
     d.ready = [] { return Ram32(Player(0) + 0x04) == 0x02000000; };
-    AddHook(0x011652, "Hit", Hit);
-    AddHook(0x018AAE, "Entrance", Entrance);
-    AddHook(0x0192B8, "Walks", Walks);
-    AddHook(0x02075E, "CameraSetUp", CameraSetUp);
-    AddHook(0x02091C, "CameraMoves", CameraMoves);
-    AddHook(0x02126E, "CameraPlaced", CameraPlaced);
-    AddHook(0x023620, "StandStill", StandStill);
-    AddHook(0x0233E2, "StandStillToo", StandStill);
+    AddHook(At(0x011652), "Hit", Hit);
+    AddHook(At(0x018AAE), "Entrance", Entrance);
+    AddHook(At(0x0192B8), "Walks", Walks);
+    AddHook(At(0x02075E), "CameraSetUp", CameraSetUp);
+    AddHook(At(0x02091C), "CameraMoves", CameraMoves);
+    AddHook(At(0x02126E), "CameraPlaced", CameraPlaced);
+    AddHook(At(0x023620), "StandStill", StandStill);
+    AddHook(At(0x0233E2), "StandStillToo", StandStill);
 }
 
 } // namespace cps2recomp

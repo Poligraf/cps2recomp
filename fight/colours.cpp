@@ -261,7 +261,10 @@ namespace {
             expected = expected && InProgram(range.from) && InProgram(range.to - 1) && extra == (range.to - 1 >= ProgramSize());
         }
         const Description &d = g_description;
-        if (!expected || (d.romFile && to[0] && (from[0] < d.romFileAt || to[0] > d.romFileAt + d.romFileSize))) {
+        // (the first range is in the ROM file PalMod changes; a patch's added colours may be in another, for the text files alone)
+        const auto own = std::find_if(g_ranges.begin(), g_ranges.end(), [](const Range &range) { return range.from < ProgramSize(); });
+        const Range first = own != g_ranges.end() ? *own : Range{};
+        if (!expected || (d.romFile && to[0] && (first.from < d.romFileAt || first.to > d.romFileAt + d.romFileSize))) {
             fprintf(stderr, "custom colours: the ROM is not as expected; left alone\n");
             g_ranges.push_back({0, 0});
             return false;

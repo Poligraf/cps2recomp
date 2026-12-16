@@ -34,7 +34,8 @@ struct Palette {
     ImU32 overlay;
 };
 
-enum class Kind { Primary, Secondary, Ghost };
+// (Notice, NoticeQuiet: buttons on a strip of notice_color(), the first filled, the second only outlined)
+enum class Kind { Primary, Secondary, Ghost, Notice, NoticeQuiet, Danger };
 enum class Font { Regular, Semibold };
 
 namespace size {
@@ -51,6 +52,9 @@ bool dark();
 // The in-game menu's palette (dark, a blue accent) in place of the system's light or dark one: the Tabs layout's
 void set_menu_look(bool on);
 const Palette& palette();
+// The launcher's first accent colour, a pink: what must not be missed (a new version's banner), and the ink on it
+ImU32 notice_color();
+ImU32 notice_ink();
 void apply_style(float scale);
 void load_fonts();
 float scale();
@@ -68,13 +72,16 @@ ImU32 fade(ImU32 color, float alpha);
 void push_font(Font font, float size);
 void pop_font();
 void text(const char* value, Font font, float size, ImU32 color, float wrap = 0.0f);
-// Pieces of text one after another, `between` each two, wrapped at `wrap` between pieces (never inside one): each in `color`, or the ones marked strong in the semibold font and `strong_color`. The words
-// as given (not looked up: names)
+// Pieces of text one after another, `between` each two, wrapped at `wrap` between pieces (never inside one): each in
+// `color`, or the ones marked strong in the semibold font and `strong_color`. Pieces marked `clickable` act as links
+// (hand cursor, highlight and underline on hover, reachable by keyboard and gamepad); returns the index of the piece
+// clicked, or -1. The words as given (not looked up: names)
 struct Piece {
     std::string text;
     bool strong = false;
+    bool clickable = false;
 };
-void pieces(const std::vector<Piece>& list, const char* between, float size, ImU32 color, ImU32 strong_color, float wrap);
+int pieces(const std::vector<Piece>& list, const char* between, float size, ImU32 color, ImU32 strong_color, float wrap);
 ImVec2 text_size(const char* value, Font font, float size, float wrap = 0.0f);
 void gap(float value);
 
@@ -91,6 +98,8 @@ bool link(const char* id, const char* label, float size = size::kDetail);
 
 bool button(const char* label, Kind kind, float width = 0.0f, bool enabled = true, float height = 36.0f);
 bool toggle(const char* id, bool value);
+// A list to choose one of. Longer than kDropdownSearchFrom, it opens with a search field at its top.
+inline constexpr size_t kDropdownSearchFrom = 12;
 bool dropdown(const char* id, const std::vector<std::string>& labels, int& index, float width);
 // A field to type in, with a magnifying glass and (when it is not empty) a cross that empties it; Esc empties
 // it too, and a second Esc (or a gamepad's B, which keeps what was typed) leaves it. True when what is in it

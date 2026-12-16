@@ -8,6 +8,7 @@
 # Run from the repository's top (make collection).
 #   B=folder           where (build/collection)
 #   NO_GAME_CODE=1     take each game's program from build/<id>-nocode/ (the build with no translated code)
+#   NO_SHADERS=1       leave out librashader and the presets (the Display page's shaders)
 set -eu
 B=${B:-build/collection}
 games=""
@@ -24,6 +25,23 @@ for cfg in games/*/game.cfg; do
         fi
     done
 done
+# (the Display page's shaders, port/shading.h: librashader and the presets beside the games, as in a release.
+# tools/librashader.sh builds them the first time, which needs Rust; without it the games draw with no shader)
+if [ -z "${NO_SHADERS:-}" ]; then
+    windows=""
+    case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) windows=--windows ;; esac
+    ls "$B"/*.exe >/dev/null 2>&1 && windows=--windows
+    if LIBRA=$(tools/librashader.sh $windows); then
+        for lib in librashader.dylib librashader.so librashader.dll; do
+            [ ! -f "$LIBRA/$lib" ] || cp -p "$LIBRA/$lib" "$B/"
+        done
+        rm -rf "$B/shaders" && cp -R "$LIBRA/shaders" "$B/"
+        echo "shaders: $LIBRA"
+    else
+        echo "warning: no shaders in $B (tools/librashader.sh failed: it needs Rust, docs/BUILDING.md);" \
+            "the games draw without them" >&2
+    fi
+fi
 # (the launcher's Tools: the scene diorama beside the programs, tools/diorama)
 cp tools/diorama/diorama.html "$B/"
 CFG="python3 tools/gamecfg.py"

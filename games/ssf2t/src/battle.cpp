@@ -145,6 +145,9 @@ void RegisterBattle() {
         const uint8_t result = Ram8(kRoundResult);
         return static_cast<uint8_t>(result == 0xFF ? 3 : result);
     };
+    // (each player's rounds won, +390 here (family::kTagged): 1 then 2 on the frame the round's result is set, kept until
+    // the next match. A draw adds none in Hyper Fighting (seen in RAM, 2026-12-09))
+    d.roundsWonNow = [](int side) { return static_cast<int>(Ram8(Player(side) + family::kTagged)); };
     d.cameraX = kCameraX;
     d.cameraY = kCameraY;
     d.cameraLeft = kCameraLeft;

@@ -467,7 +467,17 @@ SDL_AudioStream *SDL_OpenAudioDeviceStream(SDL_AudioDeviceID, const SDL_AudioSpe
         sdl2::SDL_AudioSpec want;
         std::memset(&want, 0, sizeof(want));
         want.freq = 48000; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024; want.callback = Callback;
-        g_device = sdl2::SDL_OpenAudioDevice(nullptr, 0, &want, &g_have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+        // (the card can be busy for a moment, or AUDIODEV's choice not there: a few tries, then the other choice)
+        for (int attempt = 0; attempt < 6 && !g_device; attempt++) {
+            if (attempt) sdl2::SDL_Delay(200);
+            if (attempt == 3) { // (never an empty string: ALSA would open a device with no name)
+                if (std::getenv("AUDIODEV")) unsetenv("AUDIODEV");
+                else setenv("AUDIODEV", "internal", 1);
+            }
+            const char *chosen = std::getenv("AUDIODEV");
+            g_device = sdl2::SDL_OpenAudioDevice(nullptr, 0, &want, &g_have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+            if (!g_device) std::fprintf(stderr, "audio: open %d failed (AUDIODEV=%s): %s\n", attempt + 1, chosen ? chosen : "unset", sdl2::SDL_GetError());
+        }
         if (!g_device) return nullptr;
         if (g_have.format != AUDIO_S16SYS || g_have.channels != 2) { sdl2::SDL_CloseAudioDevice(g_device); g_device = 0; return nullptr; }
     }
@@ -550,6 +560,11 @@ void *SDL_ReadProcess(SDL_Process *, size_t *size, int *code) { if (size) *size 
 bool SDL_WaitProcess(SDL_Process *, bool, int *code) { if (code) *code = -1; return false; }
 void SDL_DestroyProcess(SDL_Process *) {}
 
+bool SDL_MinimizeWindow(SDL_Window *w) { sdl2::SDL_MinimizeWindow(RW(w)); return true; }
+bool SDL_MaximizeWindow(SDL_Window *w) { sdl2::SDL_MaximizeWindow(RW(w)); return true; }
+bool SDL_RestoreWindow(SDL_Window *w) { sdl2::SDL_RestoreWindow(RW(w)); return true; }
+bool SDL_SetWindowBordered(SDL_Window *w, SDL_bool bordered) { sdl2::SDL_SetWindowBordered(RW(w), bordered); return true; }
+const char *SDL_GetPlatform() { return sdl2::SDL_GetPlatform(); }
 bool SDL_RaiseWindow(SDL_Window *w) { sdl2::SDL_RaiseWindow(RW(w)); return true; }
 bool SDL_GetWindowSize(SDL_Window *w, int *a, int *b) { sdl2::SDL_GetWindowSize(RW(w), a, b); return true; }
 
@@ -617,6 +632,23 @@ SDL_Surface *SDL_LoadPNG_IO(SDL_IOStream *src, bool closeio) {
     if (closeio) SDL_CloseIO(src);
     sdl2::SDL_SetError("no PNG decoder on this build");
     return nullptr;
+}
+SDL_Surface *SDL_LoadBMP(const char *file) {
+    sdl2::SDL_Surface *bmp = sdl2::SDL_LoadBMP_RW(sdl2::SDL_RWFromFile(file, "rb"), 1);
+    if (!bmp) return nullptr;
+    sdl2::SDL_Surface *abgr = sdl2::SDL_ConvertSurfaceFormat(bmp, sdl2::SDL_PIXELFORMAT_ABGR8888, 0);
+    sdl2::SDL_FreeSurface(bmp);
+    if (!abgr) return nullptr;
+    auto *out = new SDL_Surface{};
+    out->format = SDL_PIXELFORMAT_ABGR8888;
+    out->w = abgr->w;
+    out->h = abgr->h;
+    out->pitch = abgr->pitch;
+    const size_t bytes = static_cast<size_t>(abgr->pitch) * abgr->h;
+    out->pixels = sdl2::SDL_malloc(bytes);
+    std::memcpy(out->pixels, abgr->pixels, bytes);
+    sdl2::SDL_FreeSurface(abgr);
+    return out;
 }
 SDL_Surface *SDL_ConvertSurface(SDL_Surface *surface, SDL_PixelFormat format) {
     if (!surface || format != surface->format) { sdl2::SDL_SetError("no conversion on this build"); return nullptr; }

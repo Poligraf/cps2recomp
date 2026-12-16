@@ -57,9 +57,20 @@ namespace {
         std::vector<RomFile> files;
         std::istringstream in(text);
         std::string item;
+        size_t at = 0;
         while (in >> item) {
+            if (item[0] == '@') {
+                // (where a graphics list starts: another set's is where the game's own does; in the middle, where the
+                // next group of files starts)
+                if (!files.empty()) {
+                    at = strtoul(item.c_str() + 1, nullptr, 16);
+                }
+                continue;
+            }
             if (item.find('+') == std::string::npos) {
                 files.push_back(ParseFile(item));
+                files.back().at = at;
+                at = 0;
                 continue;
             }
             RomFile joined;
@@ -69,6 +80,8 @@ namespace {
                 at = plus + 1;
             }
             joined.name = joined.parts[0].name;
+            joined.at = at;
+            at = 0;
             files.push_back(joined);
         }
         return files;
@@ -88,18 +101,53 @@ namespace {
         return got == data.size();
     }
 
-    // Where the set's files are looked for: archives (.zip or .7z) first (by checksum), then loose files in a folder (by name)
+    // Where the set's files are looked for: archives (.zip, .7z or .rar) first (by checksum), then loose files in a folder (by name)
     struct Places {
         std::vector<recomp::Archive> zips;
         std::string folder;
+        // (only whether the files are there: a zip's file whose checksum the zip gives is taken as found without being
+        // unpacked, and `data` is left empty. The launcher's check, which would otherwise unpack every game's whole set,
+        // every region's program too, each time it opens. A loose file in a folder is still read.)
+        bool listOnly = false;
     };
 
-    bool ReadFile(const Places &places, const RomFile &file, std::vector<uint8_t> &data, std::string &error) {
+    // A folder's file by its checksum, whatever it is called (another region's set names the files it shares its own
+    // way). Only in a folder that is one set's: not one with a collection in it, which would all be read.
+    bool ReadByChecksum(const std::string &folder, uint32_t crc, std::vector<uint8_t> &data) {
+        constexpr size_t kMostFiles = 200;
+        constexpr uintmax_t kLargest = 8u << 20;
+        std::error_code error;
+        std::vector<std::filesystem::path> files;
+        for (std::filesystem::directory_iterator at(PathOf(folder), error), end; !error && at != end; at.increment(error)) {
+            std::error_code unknown;
+            if (at->is_regular_file(unknown) && at->file_size(unknown) <= kLargest && !unknown) {
+                files.push_back(at->path());
+            }
+            if (files.size() > kMostFiles) {
+                return false;
+            }
+        }
+        for (const std::filesystem::path &file : files) {
+            const auto name = file.filename().u8string();
+            if (ReadWhole(folder + "/" + std::string(name.begin(), name.end()), data) &&
+                static_cast<uint32_t>(crc32(0, data.data(), static_cast<uInt>(data.size()))) == crc) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // (`needed`: its bytes are used even when the places are listOnly: the key, which is deciphered)
+    bool ReadFile(const Places &places, const RomFile &file, std::vector<uint8_t> &data, std::string &error, bool needed = false) {
         for (const recomp::Archive &zip : places.zips) {
             for (const recomp::Archive::Entry &e : zip.entries) {
                 const size_t slash = e.name.find_last_of('/');
                 const std::string base = slash == std::string::npos ? e.name : e.name.substr(slash + 1);
                 if (file.crc && e.hasCrc ? e.crc == file.crc : base == file.name) {
+                    if (places.listOnly && !needed && file.crc && e.hasCrc) {
+                        data.clear();
+                        return true;
+                    }
                     if (zip.Read(e, data) &&
                         (!file.crc || static_cast<uint32_t>(crc32(0, data.data(), static_cast<uInt>(data.size()))) == file.crc)) {
                         return true;
@@ -113,11 +161,14 @@ namespace {
             char crc[16];
             snprintf(crc, sizeof(crc), "%08x", file.crc);
             error = "the set has no " + file.name + (file.crc ? std::string(" (CRC32 ") + crc + ")" : std::string()) +
-                    " (it may be in the parent set's .zip or .7z, which should be beside this one)";
+                    " (it may be in the parent set's .zip, .7z or .rar, which should be beside this one)";
             return false;
         }
         const std::string path = places.folder + "/" + file.name;
         if (!ReadWhole(path, data)) {
+            if (file.crc && ReadByChecksum(places.folder, file.crc, data)) {
+                return true;
+            }
             error = "missing file: " + path;
             return false;
         }
@@ -163,6 +214,11 @@ namespace {
         set.key[0] = (static_cast<uint32_t>(decoded[0]) << 16) | decoded[1];
         set.key[1] = (static_cast<uint32_t>(decoded[2]) << 16) | decoded[3];
         set.encryptedEnd = (((~decoded[9] & 0x3FFu) << 14) | 0x3FFF) + 1;
+        // A "phoenix" (dead or suicided board's) key, every bit set: MAME takes the enciphered range as FF0000-FFFFFF,
+        // past the program ROM, so nothing in it is enciphered (the community's CPS-2 sets made from scratch use one)
+        if (decoded[9] == 0xFFFF) {
+            set.encryptedEnd = 0;
+        }
         return true;
     }
 } // namespace
@@ -247,10 +303,33 @@ RomList ParseRomList(const char *program, const char *graphics, const char *soun
         words >> word;
         list.board.cps1 = word == "cps1" || word == "cps1-classic";
         list.board.qsound = word != "cps1-classic";
+        list.board.plus = word == "cpsplus";
         while (words >> word) {
             if (word.rfind("pairs=", 0) == 0) {
                 list.board.programPairs = atoi(word.c_str() + 6);
             }
+            if (word == "output_mirror") {
+                list.board.outputMirror = true;
+            }
+            // (hex register offsets, commas between: Board::multiply and players34)
+            auto offsets = [&word](const char *key, uint8_t *to, int count) {
+                const size_t length = strlen(key);
+                if (word.compare(0, length, key) != 0) {
+                    return;
+                }
+                const char *at = word.c_str() + length;
+                for (int n = 0; n < count; n++) {
+                    char *end;
+                    const unsigned long value = strtoul(at, &end, 16);
+                    if (end == at) {
+                        return;
+                    }
+                    to[n] = static_cast<uint8_t>(value & 0x3E);
+                    at = *end == ',' ? end + 1 : end;
+                }
+            };
+            offsets("mult=", list.board.multiply, 4);
+            offsets("in34=", list.board.players34, 2);
         }
     }
     if (list.board.cps1) {
@@ -294,7 +373,7 @@ RomList ParseRomList(const char *program, const char *graphics, const char *soun
     list.soundProgram = ParseFiles(soundProgram);
     list.samples = ParseFiles(samples);
     list.key = ParseFiles(key);
-    // (others: "set | name | program | key", " || " between two)
+    // (others: "set | name | program | key" and perhaps "| graphics", " || " between two)
     const std::string all = others ? others : "";
     for (size_t at = 0; at < all.size();) {
         const size_t end = std::min(all.find(" || ", at), all.size());
@@ -307,18 +386,29 @@ RomList ParseRomList(const char *program, const char *graphics, const char *soun
             parts.push_back(part);
             from = bar + 1;
         }
-        if (parts.size() == 4 && !parts[0].empty()) {
-            list.others.push_back({parts[0], parts[1], ParseFiles(parts[2].c_str()), ParseFiles(parts[3].c_str())});
+        if ((parts.size() == 4 || parts.size() == 5 || parts.size() == 7 || parts.size() == 8) && !parts[0].empty()) {
+            RomList::Other other;
+            other.set = parts[0], other.name = parts[1];
+            other.program = ParseFiles(parts[2].c_str()), other.key = ParseFiles(parts[3].c_str());
+            if (parts.size() >= 5) {
+                other.graphics = ParseFiles(parts[4].c_str());
+            }
+            if (parts.size() >= 7) {
+                other.patched = true;
+                other.soundProgram = ParseFiles(parts[5].c_str());
+                other.samples = ParseFiles(parts[6].c_str());
+                other.plus = parts.size() == 8 && parts[7] == "cpsplus";
+            }
+            list.others.push_back(std::move(other));
         }
         at = end + 4;
     }
     return list;
 }
 
-bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::string &error) {
-    std::vector<uint8_t> data;
-    Places folder;
-    {
+namespace {
+    // Where the set's files are looked for, from the zip or folder chosen
+    bool OpenPlaces(const std::string &path, const RomList &list, Places &folder, std::string &error) {
         std::error_code missing;
         const std::filesystem::file_status info = std::filesystem::status(PathOf(path), missing);
         if (missing || !std::filesystem::exists(info)) {
@@ -351,22 +441,130 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
             if (zip.Open(zips[n])) {
                 folder.zips.push_back(std::move(zip));
             } else if (n == 0 && folder.folder.empty()) {
-                error = path + " is not a zip or 7z file";
+                error = path + " is not a zip, 7z or rar file";
                 return false;
             }
         }
+        return true;
     }
+
+    // Where one of the list's sets may be beside the zip or folder chosen: its own folder, or its zip (beside a folder
+    // chosen; those beside a zip are looked in already)
+    Places PlacesBeside(const std::string &path, const std::string &name) {
+        Places places;
+        std::string folder = path;
+        while (!folder.empty() && (folder.back() == '/' || folder.back() == '\\')) {
+            folder.pop_back();
+        }
+        const size_t slash = folder.find_last_of("/\\");
+        folder = slash == std::string::npos ? "." : folder.substr(0, slash);
+        std::error_code missing;
+        for (const std::string &archive : recomp::ArchivePaths(folder, name)) {
+            recomp::Archive zip;
+            if (std::filesystem::exists(PathOf(archive), missing) && zip.Open(archive)) {
+                places.zips.push_back(std::move(zip));
+            }
+        }
+        if (std::filesystem::is_directory(PathOf(folder + "/" + name), missing)) {
+            places.folder = folder + "/" + name;
+        }
+        return places;
+    }
+} // namespace
+
+std::vector<std::string> SetsThere(const std::string &path, const RomList &list) {
+    std::vector<std::string> there;
+    Places places;
+    std::string error;
+    if (!OpenPlaces(path, list, places, error)) {
+        return there;
+    }
+    places.listOnly = true; // (only whether each is there: nothing here is read)
+    std::vector<uint8_t> data;
+    std::vector<uint32_t> found;
+    const bool ownGraphics = std::any_of(list.others.begin(), list.others.end(), [](const RomList::Other &other) { return !other.graphics.empty(); });
+    auto has = [&](const std::string &name, const std::vector<RomFile> &program, const std::vector<RomFile> &key, const std::vector<RomFile> &graphics) {
+        Places beside = PlacesBeside(path, name);
+        beside.listOnly = true;
+        auto single = [&](const RomFile &one) {
+            // (the regions share most of their program: a file found once is not looked for again)
+            if (one.crc && std::find(found.begin(), found.end(), one.crc) != found.end()) {
+                return true;
+            }
+            if (ReadFile(places, one, data, error)) {
+                found.push_back(one.crc);
+                return true;
+            }
+            return ReadFile(beside, one, data, error);
+        };
+        auto file = [&](const RomFile &one) {
+            return one.parts.empty() ? single(one) : std::all_of(one.parts.begin(), one.parts.end(), single);
+        };
+        // (the key first: a small file, and every region has its own)
+        return std::all_of(key.begin(), key.end(), file) && std::all_of(program.begin(), program.end(), file) &&
+               (!ownGraphics || std::all_of(graphics.begin(), graphics.end(), file));
+    };
+    if (has(list.set, list.program, list.key, list.graphics)) {
+        there.push_back(list.set);
+    }
+    for (const RomList::Other &other : list.others) {
+        if (has(other.set, other.program, other.key, other.graphics.empty() ? list.graphics : other.graphics)) {
+            there.push_back(other.set);
+        }
+    }
+    return there;
+}
+
+namespace {
+    constexpr size_t kPlusEnciphered = 0x400000; // (CPS+: how much of the program is a CPS-2's)
+}
+
+namespace {
+// LoadRomSet's work; `listOnly`: CheckRomSet's (Places::listOnly), which reads the key and little else
+bool ReadRomSet(const std::string &path, const RomList &list, RomSet &set, std::string &error, const std::string &wanted, bool listOnly) {
+    std::vector<uint8_t> data;
+    Places folder;
+    if (!OpenPlaces(path, list, folder, error)) {
+        return false;
+    }
+    folder.listOnly = listOnly;
+    Places beside; // (the set wanted: its own folder or zip)
+    if (!wanted.empty()) {
+        beside = PlacesBeside(path, wanted);
+        beside.listOnly = listOnly;
+    }
+    auto readFile = [&](const RomFile &file, std::string &why, bool needed = false) {
+        std::string second;
+        return ReadFile(folder, file, data, why, needed) || (!wanted.empty() && ReadFile(beside, file, data, second, needed));
+    };
 
     // Program: the files hold each 16-bit word low byte first; the set's own, else one of its others' (the first
     // whose files are all there), with its key
     auto readProgram = [&](const std::vector<RomFile> &program, const std::vector<RomFile> &key, std::string &why) {
         set.program.clear();
         for (size_t n = 0; n < program.size(); n++) {
+            // (two joined files: the words' even bytes, then their odd ones, as board's pairs=N has the game's own set's)
             if (!program[n].parts.empty()) {
-                why = "game.cfg: the program's files are not joined with '+' (a pair of byte-wide files: board's pairs=N)";
-                return false;
+                std::vector<uint8_t> odd;
+                if (program[n].parts.size() != 2) {
+                    why = "game.cfg: the program joins files only in pairs";
+                    return false;
+                }
+                if (!readFile(program[n].parts[0], why)) {
+                    return false;
+                }
+                odd.swap(data);
+                if (!readFile(program[n].parts[1], why)) {
+                    return false;
+                }
+                odd.swap(data); // (data: the even bytes)
+                for (size_t i = 0; i < data.size() && i < odd.size(); i++) {
+                    set.program.push_back(data[i]);
+                    set.program.push_back(odd[i]);
+                }
+                continue;
             }
-            if (!ReadFile(folder, program[n], data, why)) {
+            if (!readFile(program[n], why)) {
                 return false;
             }
             if (static_cast<int>(n) < 2 * list.board.programPairs) {
@@ -391,7 +589,7 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
         if (list.board.cps1) {
             return true;
         }
-        if (key.empty() || !ReadFile(folder, key[0], data, why) || !DecodeKey(data, set)) {
+        if (key.empty() || !readFile(key[0], why, true) || !DecodeKey(data, set)) {
             if (why.empty()) {
                 why = "the key file is not a CPS-2 key";
             }
@@ -415,19 +613,41 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
             order.push_back(&other);
         }
     }
-    auto take = [&](const RomList::Other &other) {
-        std::string why;
+    const RomList::Other *taken = nullptr;
+    const std::vector<RomFile> *graphics = &list.graphics; // (the set read's: its own, or the game's)
+    auto take = [&](const RomList::Other &other, std::string &why) {
         if (!readProgram(other.program, other.key, why)) {
             return false;
         }
         set.set = other.set;
         set.name = other.name;
+        set.patched = other.patched;
+        set.patchedSound = other.patched && !other.soundProgram.empty();
+        taken = &other;
+        graphics = other.graphics.empty() ? &list.graphics : &other.graphics;
         return true;
     };
     set.set = list.set;
-    if (order.empty() || order[0]->set != chosen || !take(*order[0])) {
+    std::string ignored;
+    // (the one wanted before any: the game's own, or another)
+    const bool own = !wanted.empty() && list.only.empty() && wanted == list.set && readProgram(list.program, list.key, ignored);
+    const bool other = !wanted.empty() && !own && list.only.empty() && std::any_of(order.begin(), order.end(), [&](const RomList::Other *one) {
+        return one->set == wanted && take(*one, ignored);
+    });
+    if (!list.only.empty()) { // (that one, whatever else is beside it)
+        const auto only = std::find_if(order.begin(), order.end(), [&](const RomList::Other *other) { return other->set == list.only; });
+        if (only == order.end()) {
+            error = "this game has no set " + list.only;
+            return false;
+        }
+        if (!take(**only, error)) {
+            return false;
+        }
+    } else if (own || other) {
+        // (read)
+    } else if (order.empty() || order[0]->set != chosen || !take(*order[0], ignored)) {
         if (!readProgram(list.program, list.key, error)) {
-            if (std::none_of(order.begin(), order.end(), [&](const RomList::Other *other) { return take(*other); })) {
+            if (std::none_of(order.begin(), order.end(), [&](const RomList::Other *other) { return take(*other, ignored); })) {
                 return false; // (what was missing of the set's own)
             }
             error.clear();
@@ -435,10 +655,20 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
     }
 
     set.board = list.board;
+    set.board.plus = taken ? taken->plus : list.board.plus;
+    set.window.clear();
+    if (set.board.plus && set.program.size() > kPlusEnciphered) { // (the rest of the list is the second ROM's)
+        set.window.assign(set.program.begin() + kPlusEnciphered, set.program.end());
+        set.program.resize(kPlusEnciphered);
+    }
+    if (set.patched) {
+        set.patchedCrc = static_cast<uint32_t>(crc32(0, set.program.data(), static_cast<uInt>(set.program.size())));
+        set.patchedCrc = static_cast<uint32_t>(crc32(set.patchedCrc, set.window.data(), static_cast<uInt>(set.window.size())));
+    }
     if (list.board.cps1) {
         set.opcodes = set.program; // (a CPS-1's program is not enciphered)
     }
-    if (!list.board.cps1) {
+    if (!list.board.cps1 && !listOnly) {
         const size_t words = set.program.size() / 2;
         std::vector<uint16_t> in(words), out(words);
         for (size_t i = 0; i < words; i++) {
@@ -454,17 +684,28 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
 
     // Graphics: four files side by side make 64-bit words, two bytes from each; or eight joined files, one byte from
     // each
-    set.graphics.assign(list.graphicsBase, 0);
-    for (size_t group = 0; group < list.graphics.size();) {
-        if (!list.graphics[group].parts.empty()) {
-            const std::vector<RomFile> &parts = list.graphics[group].parts;
+    auto readInto = [&](const RomFile &file, std::vector<uint8_t> &to) {
+        if (!readFile(file, error)) {
+            return false;
+        }
+        to.swap(data);
+        error.clear();
+        return true;
+    };
+    set.graphics.assign(listOnly ? 0 : list.graphicsBase, 0);
+    for (size_t group = 0; group < graphics->size();) {
+        if ((*graphics)[group].at > set.graphics.size()) {
+            set.graphics.resize((*graphics)[group].at, 0); // ("@ADDRESS" in the list: the gap between two rows)
+        }
+        if (!(*graphics)[group].parts.empty()) {
+            const std::vector<RomFile> &parts = (*graphics)[group].parts;
             if (parts.size() != 8) {
                 error = "game.cfg: the graphics join files only in eights";
                 return false;
             }
             std::vector<uint8_t> files[8];
             for (int n = 0; n < 8; n++) {
-                if (!ReadFile(folder, parts[n], files[n], error)) {
+                if (!readInto(parts[n], files[n])) {
                     return false;
                 }
                 if (files[n].size() != files[0].size()) {
@@ -482,18 +723,18 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
             group++;
             continue;
         }
-        if (group + 3 >= list.graphics.size()) {
+        if (group + 3 >= graphics->size()) {
             break; // (as before: a group of four not finished is left out)
         }
         for (size_t n = 1; n < 4; n++) {
-            if (!list.graphics[group + n].parts.empty()) {
+            if (!(*graphics)[group + n].parts.empty()) {
                 error = "game.cfg: eight joined graphics files in the middle of a group of four";
                 return false;
             }
         }
         std::vector<uint8_t> files[4];
         for (int n = 0; n < 4; n++) {
-            if (!ReadFile(folder, list.graphics[group + n], files[n], error)) {
+            if (!readInto((*graphics)[group + n], files[n])) {
                 return false;
             }
             if (files[n].size() != files[0].size()) {
@@ -511,7 +752,7 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
         }
         group += 4;
     }
-    if (!list.board.cps1) { // (a CPS-2's graphics ROMs have their tiles in another order)
+    if (!list.board.cps1 && !listOnly) { // (a CPS-2's graphics ROMs have their tiles in another order)
         const size_t bank = 0x200000;
         std::vector<uint64_t> words(bank / 8);
         for (size_t at = 0; at + bank <= set.graphics.size(); at += bank) {
@@ -522,8 +763,8 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
     }
 
     set.soundProgram.clear();
-    for (const RomFile &file : list.soundProgram) {
-        if (!ReadFile(folder, file, data, error)) {
+    for (const RomFile &file : taken && !taken->soundProgram.empty() ? taken->soundProgram : list.soundProgram) {
+        if (!ReadFile(folder, file, data, error, list.board.cps1 && list.board.qsound)) { // (Kabuki's key is worked out from it)
             return false;
         }
         set.soundProgram.insert(set.soundProgram.end(), data.begin(), data.end());
@@ -532,6 +773,7 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
     // A CPS-1's sound program is enciphered (Kabuki): its key is worked out from the program itself (kabuki.h). The
     // classic CPS-1's is not
     set.soundOpcodes.clear();
+    set.soundRaw.clear();
     if (list.board.cps1 && list.board.qsound) {
         KabukiKey kabuki;
         if (set.soundProgram.size() < 0x8000 || !FindKabukiKey(set.soundProgram.data(), set.soundProgram.size(), kabuki)) {
@@ -539,6 +781,7 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
             return false;
         }
         set.soundOpcodes.resize(0x8000);
+        set.soundRaw.assign(set.soundProgram.begin(), set.soundProgram.begin() + 0x8000);
         std::vector<uint8_t> plain(0x8000);
         KabukiDecode(set.soundProgram.data(), 0x8000, kabuki, set.soundOpcodes.data(), plain.data());
         std::copy(plain.begin(), plain.end(), set.soundProgram.begin());
@@ -546,7 +789,7 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
 
     // Samples: on a CPS-2, 16-bit words low byte first, like the program; on a CPS-1, bytes as they are
     set.samples.clear();
-    for (const RomFile &file : list.samples) {
+    for (const RomFile &file : taken && !taken->samples.empty() ? taken->samples : list.samples) {
         if (!ReadFile(folder, file, data, error)) {
             return false;
         }
@@ -556,6 +799,15 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
         }
     }
     return true;
+}
+} // namespace
+
+bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::string &error, const std::string &wanted) {
+    return ReadRomSet(path, list, set, error, wanted, false);
+}
+
+bool CheckRomSet(const std::string &path, const RomList &list, RomSet &set, std::string &error) {
+    return ReadRomSet(path, list, set, error, "", true);
 }
 
 bool LoadFromArchive(const std::string &name, const RomList &list, RomSet &set, std::string &firstError) {

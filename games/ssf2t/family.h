@@ -22,6 +22,9 @@ inline constexpr std::array<Place, 0> kPlaces = {};
 // gauge, the hidden characters (Akuma, the old versions), the four speeds of the Board page
 inline constexpr bool kTurbo = true;
 
+// The guest whose stages are this game's own, left out of its list of other games' stages (fight/all_guests.h): Super Turbo's: they are this game's own
+inline constexpr const char *kGuestId = "ssf2t";
+
 // The sound program's table of songs (src/music.cpp): the entry of song 0, four bytes a song (the count, 0x1FF, the word
 // six bytes before)
 inline constexpr uint32_t kSongTable = 0x9006, kSongAddresses = 0, kSongCount = 0x1FF, kSongEntry = 4;
@@ -79,6 +82,10 @@ inline constexpr uint32_t kPlayerSize = 0x400;
 inline constexpr uint32_t kChosen = 0x284, kSide = 0x381, kPerson = 0x38E, kTagged = 0x390, kCharacter = 0x391,
                           kButtonsNow = 0x392, kButtonsBefore = 0x394, kOpponent = 0x39E, kOpponentCharacter = 0x3A2,
                           kColourChoice = 0x3B1;
+// (whether a player's record has a choice of colours, kColourChoice: it has)
+inline constexpr bool kOtherColours = true;
+// A stage chosen at the character select by the game itself, apart from the stage word (modes.cpp, PutStage): none here
+inline constexpr uint32_t kStagePick = 0;
 // ... and what only some have: the second thing thrown (+2AE), being seen from where the other player is (+1F5), not
 // kept inside the picture (+19D), and the part of the record a round's start clears (to +380)
 inline constexpr uint32_t kThrownToo = 0x2AE, kSeenAsOther = 0x1F5, kNotKeptIn = 0x19D, kClearedTo = 0x380;
@@ -120,6 +127,24 @@ inline constexpr uint16_t kSoundEntry = 0x10, kSoundQueueMask = 0xFF0, kTuneOff 
 
 // Every word holding the camera's place across (the first the camera's own)
 inline constexpr uint32_t kCameraCopies[] = {0xFF8ED4, 0xFF8FEA, 0xFF8FEC, 0xFF8FEE, 0xFF8FF0};
+
+// (none: this game's row scroll buffer is not moved in two steps; src/row_scroll.cpp)
+inline constexpr uint32_t kRowScrollStep = 0, kBlankInterrupt = 0;
+
+// One frame less (src/early_picture.cpp): the vertical blank's frame service, a watch (game.cfg's watches), not a
+// hook: the game's blocks are the same with it
+inline constexpr uint32_t kEarlyFrameService = 0x001A6C;
+// ... the screen's flip byte the frame service turns the stars with (bit 7); the kept split's place (Dee Jay's stage's
+// raster split, 0: none); and on a CPS-1, the object base the vertical blank hands to the video (0: a CPS-2's bank)
+inline constexpr uint32_t kEarlyFlipScreen = 0xFF8095;
+inline constexpr uint32_t kEarlySplitShift = 0xFF8FF4;
+inline constexpr uint32_t kEarlyListBase = 0;
+// ... and how many bytes above Super Turbo's the cameras (FF8032) and the kept scroll values (FF805C) sit in this program
+inline constexpr uint32_t kEarlyShift = 0;
+
+// Dhalsim's stage's elephants (src/elephants.cpp): where an elephant asks for its trumpet, after the random draw and the
+// registers put by (jsr 007D24's), and past the request, where they are taken back (jsr 007D3A's)
+inline constexpr uint32_t kElephantSound1 = 0x02AE50, kElephantSound2 = 0, kElephantSoundSkip = 0x02AE7A;
 
 // The routines that have an object drawn only while it is near the board's picture (Super Turbo's 003036, 00306E and
 // 0030A6, and a fourth of the World Warrior's line: 0 where a game has none): where each tests the object's place

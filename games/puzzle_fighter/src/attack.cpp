@@ -115,8 +115,42 @@ namespace {
         SetRam16(player + kColourBonus, colours >= 2 ? Times(kPointsColour, colours) : 0);
     }
 
-    // The attack a score makes, in counter gems
-    uint16_t AttackFor(M68K &c, uint32_t player, uint16_t score) {
+    // XPrimeFraction and XPrimeAttack are C++ versions of code in KScl's Super Puzzle Fighter II X' patch (zlib
+    // license; see THIRD_PARTY_NOTICES.md). They are altered versions, not the patch's original code.
+    //
+    // The X' fraction: the number of times that `parts` goes into `number`, multiplied by `of`. If `of` is equal to
+    // `parts`, the result is `number`.
+    uint16_t XPrimeFraction(uint16_t number, uint16_t parts, uint16_t of) {
+        if (of == parts) {
+            return number;
+        }
+        uint16_t result = 0;
+        while (static_cast<int16_t>(number -= parts) >= 0) {
+            result = static_cast<uint16_t>(result + of);
+        }
+        return result;
+    }
+
+    // The X' attack before the handicaps (00FDA4 in the X' program). The steps are, in this order:
+    // the time of the round, the attack that the opponent takes, the attack that the player sends,
+    // 80% after a diamond, the damage setting, and one counter gem for each 100 points.
+    int16_t XPrimeAttack(M68K &c, uint32_t player, uint16_t score) {
+        int step = 0;
+        while (static_cast<int16_t>(Ram16(player + kRoundSeconds) + 15) > static_cast<int16_t>(Mem16(c, kXPrimeAttackTimes + 2 * step))) {
+            step++;
+        }
+        uint16_t worth = XPrimeFraction(score, 10, Mem16(c, kXPrimeAttackTenths + 2 * step));
+        worth = XPrimeFraction(worth, 20, Mem8(c, kXPrimeTakes + Ram8(Ram32(player + kOpponent) + kCharacter)));
+        worth = XPrimeFraction(worth, 20, Mem8(c, kXPrimeSends + Ram8(player + kCharacter)));
+        if (Ram8(player + kHalfAttack)) {
+            worth = XPrimeFraction(worth, 10, kXPrimeDiamondTenths);
+        }
+        worth = XPrimeFraction(worth, 10, Mem16(c, kXPrimeDamageTenths + 2 * (Ram8(Var(c, kDamageLevel)) & 7)));
+        return static_cast<int16_t>(XPrimeFraction(worth, 100, 1));
+    }
+
+    // The game's own attack before the handicaps
+    int16_t StockAttack(M68K &c, uint32_t player, uint16_t score) {
         // More as the round goes on: a tenth of the score added for each step of time passed
         int step = 0;
         while (static_cast<int16_t>(Ram16(player + kRoundSeconds) + 15) > static_cast<int16_t>(Mem16(c, kAttackTimes + 2 * step))) {
@@ -135,6 +169,12 @@ namespace {
         if (!Ram8(player + kComputer) && (Ram8(player + kCharacter) == 8 || Ram8(player + kCharacter) == 9)) {
             attack = static_cast<int16_t>((attack >> 1) + (attack >> 2));
         }
+        return attack;
+    }
+
+    // The attack a score makes, in counter gems
+    uint16_t AttackFor(M68K &c, uint32_t player, uint16_t score) {
+        int16_t attack = XPrime() ? XPrimeAttack(c, player, score) : StockAttack(c, player, score);
         // Handicaps: a tenth more for each level the opponent is above the player, and one more
         if (Ram8(Var(c, kMode)) == kModeHandicap) {
             const int16_t levels = static_cast<int16_t>(Ram8(Ram32(player + kOpponent) + kHandicap) - Ram8(player + kHandicap));
@@ -281,13 +321,13 @@ namespace {
 void RegisterAttack() {
     // (the last number is the time a call is charged: the average the check measured for the game's own code)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeA0 | kFreeA1 | kFreeA2 | kFreeA3 | kFreeFlags;
-    AddRewrite(0x00F8E0, "BigGemBonus", BigGemBonus, kScratch, 3313);
-    AddRewrite(0x00FF14, "ManyGemsBonus", ManyGemsBonus, kScratch, 125);
-    AddRewrite(0x00FEE4, "ChainBonus", ChainBonus, kScratch, 75);
-    AddRewrite(0x00FEA8, "ColourBonus", ColourBonus, kScratch, 268);
-    AddRewrite(0x00FD64, "AddAttack", AddAttack, kScratch, 5050);
-    AddRewrite(0x00FCC6, "CounterStrength", CounterStrength, kFreeD2 | kFreeD3 | kFreeD4 | kFreeFlags, 40);
-    AddRewrite(0x00FAB0, "ScoreBreak", ScoreBreak, kScratch, 11300);
+    AddRewrite(At(0x00F8E0), "BigGemBonus", BigGemBonus, kScratch, 3313);
+    AddRewrite(At(0x00FF14), "ManyGemsBonus", ManyGemsBonus, kScratch, 125);
+    AddRewrite(At(0x00FEE4), "ChainBonus", ChainBonus, kScratch, 75);
+    AddRewrite(At(0x00FEA8), "ColourBonus", ColourBonus, kScratch, 268);
+    AddRewrite(At(0x00FD64), "AddAttack", AddAttack, kScratch, 5050);
+    AddRewrite(At(0x00FCC6), "CounterStrength", CounterStrength, kFreeD2 | kFreeD3 | kFreeD4 | kFreeFlags, 40);
+    AddRewrite(At(0x00FAB0), "ScoreBreak", ScoreBreak, kScratch, 11300);
 }
 
 } // namespace cps2recomp

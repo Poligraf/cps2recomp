@@ -18,6 +18,10 @@ void ModesBeforeFrame(Machine &machine);
 void ModesFrame(Machine &machine);
 void ModesState(Archive &ar);
 void BoardFrame(Machine &machine);
+void RegisterFour(); // four.cpp
+void FourFrame(Machine &machine);
+bool FourPlayers();
+uint32_t FourthRecord();
 
 namespace {
     using namespace dino;
@@ -60,24 +64,34 @@ namespace {
         }
     }
 
+    // The board's own free play: the free play bit of the settings' third byte (kSwitches, as the test menu's coin choice
+    // FREE PLAY leaves it), which the game plays by (the players' screens say FREE PLAY, Start takes no credit). It is put
+    // in at once, as the board's start would have it; off, the board's own is put back (the settings memory may still hold
+    // the last free play the test menu saved, which the port has taken out of the coin mode but not out of this byte)
+    void FreePlay(const Machine &machine) {
+        if (machine.testSwitch) {
+            return; // (the test menu shows and saves the board's own)
+        }
+        const uint8_t c = Ram8(kSwitches + 2);
+        if (FeatureOn("free_play")) {
+            SetRam8(kSwitches + 2, c | kFreePlayBit);
+        } else if (BoardKeepsFreePlay() && (c & kFreePlayBit)) {
+            SetRam8(kSwitches + 2, c & static_cast<uint8_t>(~kFreePlayBit));
+        }
+    }
+
     void Frame(Machine &machine) {
         BoardFrame(machine);
+        FourFrame(machine);
         ModesFrame(machine);
         ViewerFrame(machine);
         if (ChoicesLeftOut()) {
             TitleFrame(machine);
             return; // (free play and the cheats are not the board's own game)
         }
-        if (FeatureOn("free_play")) {
-            for (int n = 0; n < 3; n++) {
-                const uint32_t credits = kChute + kChuteSize * static_cast<uint32_t>(n) + kChuteCredits;
-                if (Ram8(credits) < 2) {
-                    SetRam8(credits, 2);
-                }
-            }
-        }
-        for (int n = 0; n < kPlayers; n++) {
-            const uint32_t p = Player(n);
+        FreePlay(machine);
+        for (int n = 0; n < (FourPlayers() ? kPlayers + 1 : kPlayers); n++) {
+            const uint32_t p = n < kPlayers ? Player(n) : FourthRecord();
             if (Ram8(p + kInPlay) != 1) {
                 continue;
             }
@@ -101,10 +115,10 @@ void RegisterGame() {
     RegisterMusic();
     RegisterBoard();
     RegisterModes();
+    RegisterFour();
     game.features.push_back({"free_play", "Game", "Free play", "Start works without a coin.", kFeatureEnhanced});
     game.features.push_back({"skip_intro", "Game", "Straight to the title",
-                             "When the game starts, and when it is reset, goes straight to the title: the board's start, its version "
-                             "and its warning are run unseen.",
+                             "Goes straight to the title when the game starts or resets.",
                              0});
     game.features.push_back({"start_stage", "Game", "Start at stage",
                              "A new game starts at the beginning of the stage chosen (the board starts at stage 1).", 0,
@@ -112,7 +126,7 @@ void RegisterGame() {
     game.features.push_back({"infinite_health", "Cheats", "Infinite health", "No player's health goes down."});
     game.features.push_back({"infinite_lives", "Cheats", "Infinite lives", "A player who goes down always has another life."});
     game.features.push_back({"infinite_time", "Cheats", "Infinite time", "The stage's clock stands still."});
-    AddHook(0x00A9F2, "GameBegins", GameBegins);
+    AddHook(At(0x00A9F2), "GameBegins", GameBegins);
     game.beforeFrame = ModesBeforeFrame;
     game.frame = Frame;
     game.state = ModesState;

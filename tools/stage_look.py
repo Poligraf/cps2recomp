@@ -103,10 +103,34 @@ def steps(frames, layer):
     return out
 
 
+def drifting(frames):
+    # The scroll screens that move by themselves (the classic Street Fighter II stages' clouds, a step every four frames):
+    # those that change in one frame in ten or more of the frames in which the others stay put
+    out = []
+    for n in range(3):
+        alone = moved = 0
+        for (n0, k0, _, _), (n1, k1, _, _) in zip(frames, frames[1:]):
+            if n1 == n0 + 1 and all(place(k0, m) == place(k1, m) for m in range(3) if m != n):
+                alone += 1
+                moved += place(k0, n) != place(k1, n)
+        if alone >= 30 and moved * 10 >= alone:
+            out.append(n)
+    return out
+
+
+def without(frames, layers):
+    # (the frames' keys without those screens' places: where the camera is is the others')
+    if not layers:
+        return frames
+    return [(n, tuple(0 if i // 2 in layers else v for i, v in enumerate(k)), rgb, front) for n, k, rgb, front in frames]
+
+
 def compare(own_path, shown_path, name, pictures=""):
     own, shown = read(own_path), read(shown_path)
     if not own or not shown:
         return False, [f"{name}: FAIL: no frames ({len(own)} of the own game's, {len(shown)} shown)"]
+    drift = drifting(own)
+    own, shown = without(own, drift), without(shown, drift)
     # (the scroll screen that moves most across in the own game's: where its camera is)
     spans = [max(place(k, n)[0] for _, k, _, _ in own) - min(place(k, n)[0] for _, k, _, _ in own) for n in range(3)]
     layer = max(range(3), key=lambda n: spans[n])
@@ -152,6 +176,8 @@ def compare(own_path, shown_path, name, pictures=""):
         lines.append(f"camera: {step} a frame typically, {max(shown_steps)} at most (own game {own_step}, {max(own_steps)})")
         if step > own_step * STEP_MOST or max(shown_steps) > max(own_steps) * STEP_MOST + 8:
             problems.append("its camera goes too fast")
+    if drift:
+        lines.append(f"scroll screens moving by themselves, left out of where the camera is: {', '.join(str(n + 1) for n in drift)}")
     shown_front = sum(1 for _, _, _, f in shown if f.any())
     lines.append(f"in front of the fighters in {shown_front} of {len(shown)} frames")
     if pictures and worst:
@@ -212,7 +238,8 @@ def sweep(argv):
         if args.only and gid not in args.only:
             continue
         own = os.path.join(args.build, gid, gid)
-        own_names = [n for n in stage_names(own, ["--rom", roms]) if ": " not in n and n != "Infinite"]
+        own_all = stage_names(own, ["--rom", roms])
+        own_names = [n for n in own_all if ": " not in n and n != "Infinite"]
         # (its stages in the other game's list are "<its name>: <stage>", "The" there "the": the name the most of its stages
         # are found under)
         prefixes = {}
@@ -220,7 +247,9 @@ def sweep(argv):
             for n in shown_names:
                 if n.lower().endswith(": " + name.lower()):
                     prefixes[n[:-len(name)]] = prefixes.get(n[:-len(name)], 0) + 1
-        prefix = max(prefixes, key=prefixes.get) if prefixes else ""
+        # (games whose stages are named alike, the classic Street Fighter IIs': of those found as often, the one the own
+        # game's list has not, as a game leaves its own out of the other games' stages)
+        prefix = max(prefixes, key=lambda p: (prefixes[p], not any(n.startswith(p) for n in own_all))) if prefixes else ""
         for i, name in enumerate(own_names):
             at = [j for j, n in enumerate(shown_names) if n.lower() == (prefix + name).lower()]
             if len(at) != 1:

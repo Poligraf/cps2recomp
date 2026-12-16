@@ -16,6 +16,7 @@ namespace cps2recomp {
 void DescribeEngine(); // engine.cpp
 void RegisterCoins(); // coins.cpp
 void CoinsFrame(Machine &machine);
+void CheatsFrame(Machine &machine); // cheats.cpp
 void RegisterCheats(); // cheats.cpp
 void RegisterTitle(); // title.cpp
 void TitleFrame(Machine &machine);
@@ -27,12 +28,14 @@ void RegisterModes(); // modes.cpp
 void ModesState(Archive &ar);
 void RegisterTraining(); // training.cpp
 void RegisterChoosing(); // choosing.cpp
+void RegisterWinPose();  // win_pose.cpp
 void RegisterColours(); // colours.cpp
 void RegisterCourt();  // court.cpp (before the battle's: its page is among theirs)
 void CourtBeforeFrame(Machine &machine);
 void RegisterBattle(); // battle.cpp
 void ChoosingBeforeFrame(Machine &machine);
 void RegisterTag(); // tag.cpp
+void RegisterEarlyPicture(); // early_picture.cpp
 void TagState(Archive &ar);
 void RegisterCrossFever(); // crossfever.cpp
 void CrossFeverInputs(const uint16_t *players);
@@ -54,6 +57,7 @@ void RegisterGame() {
     RegisterModes();
     RegisterTraining();
     RegisterChoosing();
+    RegisterWinPose();
     // (the model viewer: the camera's way across chosen at 0CB2B2, down at 0CB4F8; the characters are about twice as tall
     // as the Alpha games')
     marvel::RegisterModel(HookAt(0x0CB2B2), 80, HookAt(0x0CB4F8));
@@ -73,6 +77,7 @@ void RegisterGame() {
     RegisterTitle();
     RegisterBoard();
     RegisterMusic();
+    RegisterEarlyPicture();
     TheGame().beforeFrame = [](Machine &machine) {
         CrossFeverInputs(machine.players);
         tag::BeforeFrame(machine);
@@ -95,6 +100,7 @@ void RegisterGame() {
         TitleFrame(machine);
         CoinsFrame(machine);
         tag::Frame(machine);
+        CheatsFrame(machine);
     };
     // (what the sources keep between frames, with save states and run-ahead's frames taken back)
     TheGame().state = [](Archive &ar) {

@@ -37,7 +37,9 @@
 #include "report.h"
 #include "run_program.h"
 #include "countries.h"
+#include "covers.h"
 #include "flags.h"
+#include "startup.h"
 #include "steam.h"
 #include "ui.h"
 
@@ -198,7 +200,9 @@ struct Target {
     std::string id, name, folder_name, exe, genre, series, released, hardware, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
     bool version = false;
     std::string mod_author, mod_url;
+    std::string cover_name;  // (CollectionGame::cover_name, or "")
     std::filesystem::path folder;
+    bool full_screen = false;  // (the game full screen, its Display switch as it is: the Start up card's game)
 };
 
 std::vector<Target> targets() {
@@ -215,6 +219,7 @@ std::vector<Target> targets() {
             target.exe = game.exe;
             target.series = game.series ? game.series : "";
             target.genre = game.genre ? game.genre : "";
+            target.cover_name = game.cover_name ? game.cover_name : "";
             target.released = game.released ? game.released : "";
             target.hardware = game.hardware ? game.hardware : "";
             target.mod_of = game.mod_of ? game.mod_of : "";
@@ -268,8 +273,12 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     const launcher::Description& about = *target.about;
     launcher::Launch launch;
     launch.file = prefs.get(target.file_section, about.file_key);
+    launch.file_version = prefs.get(target.file_section, std::string(about.file_key) + "_version");
     launch.folder = target.folder;
     launch.on = [&](const char* key) {
+        if (target.full_screen && std::strcmp(key, "fullscreen") == 0) {
+            return true;
+        }
         for (const launcher::Toggle& toggle : about.display) {
             if (std::strcmp(toggle.key, key) == 0) {
                 // (a switch that needs another is only on with it)
@@ -297,6 +306,9 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     set_variable("RECOMP_LAUNCHER_INI", prefs.path().u8string());
     set_variable("RECOMP_LAUNCHER_VIDEO", target.video_section);
     set_variable("RECOMP_LAUNCHER_GLOBAL", global);
+    // (the games' menu offers Restart and Shut down the computer, writing the request here: the Start up card's)
+    set_variable("RECOMP_POWER_FILE",
+                 prefs.get("launcher", "power_menu") == "1" ? launcher::power_request_file(prefs.path().parent_path()).u8string() : std::string());
     if (about.mute_argument && prefs.get("audio", "muted") == "1") {
         arguments.push_back(about.mute_argument);
     }
@@ -529,6 +541,25 @@ static std::string stopped_meaning(int code, const std::string& reason) {
     return std::string();
 }
 
+// A lobby match's ping, to add to its line: the service's guess from how far apart the two players are (its "~"
+// says so), or nothing when it couldn't tell where one of them is
+// What an invitation says of its match's set (launcher::Invitation::set), after "invites you to GAME": "a casual
+// match", "a first-to-3 set"; "" when it doesn't say
+static std::string set_said(const std::string& set) {
+    if (set == "Casual") {
+        return Tr("a casual match");
+    }
+    // ("FT3": a first-to-3 set)
+    if (set.size() > 2 && set.compare(0, 2, "FT") == 0 && set.find_first_not_of("0123456789", 2) == std::string::npos) {
+        return TrFormat("a first-to-{} set", {set.substr(2)});
+    }
+    return set;
+}
+
+static std::string ping_text(const launcher::OpenMatch& match) {
+    return match.ping < 0 ? std::string() : TrFormat(". Ping ~{} ms", {std::to_string(match.ping)});
+}
+
 #ifdef LAUNCHER_ISSUES_REPO
 // A new GitHub issue in the port's repository, its title filled in
 static std::string issue_url(const std::string& title) {
@@ -588,12 +619,25 @@ static recomp::MenuButtons chosen_menu_buttons(const recomp::Ini& prefs) {
     return recomp::ParseMenuButtons(prefs.get("launcher", "menu_button").c_str(), recomp::DefaultMenuButtons());
 }
 
+// Whether a gamepad's LB and RB change tab, in the launcher and the games' menus (menu_buttons.h): on unless the
+// player switched it off ([launcher] menu_tabs = 0)
+static bool shoulder_tabs(const recomp::Ini& prefs) {
+    return recomp::ParseMenuTabButtons(prefs.get("launcher", "menu_tabs").c_str());
+}
+
 static void use_menu_buttons(const recomp::Ini& prefs) {
     const char* key = recomp::MenuButtonsKey(chosen_menu_buttons(prefs));
 #ifdef _WIN32
     _putenv_s("RECOMP_MENU_BUTTON", key);
 #else
     setenv("RECOMP_MENU_BUTTON", key, 1);
+#endif
+    // (and whether LB and RB change tab, here and in the games' menus: [launcher] menu_tabs, on unless "0")
+    const char* tabs = shoulder_tabs(prefs) ? "1" : "0";
+#ifdef _WIN32
+    _putenv_s("RECOMP_MENU_TABS", tabs);
+#else
+    setenv("RECOMP_MENU_TABS", tabs, 1);
 #endif
 }
 
@@ -637,12 +681,21 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra) 
     launcher::rotate_logs(target->folder / "logs");  // (the runs before kept: report.h)
     std::vector<std::string> arguments = arguments_for(prefs, *target);
     arguments.insert(arguments.end(), extra.begin(), extra.end());
+    launcher::take_power_request(prefs.path().parent_path());  // (one left from before: not this game's)
     if (!game.start(program_path(target->exe), arguments, target->folder, message, target->folder / "logs" / "game.log")) {
         say(SDL_MESSAGEBOX_ERROR, target->name, message);
         return 1;
     }
     while (game.running()) {
         SDL_Delay(100);
+    }
+    // (its menu's Restart or Shut down the computer: the game has quit as it always does, and now the computer)
+    if (const launcher::Power asked = launcher::take_power_request(prefs.path().parent_path()); asked != launcher::Power::None) {
+        std::string why;
+        if (!launcher::power(asked, why)) {
+            say(SDL_MESSAGEBOX_ERROR, LAUNCHER_GAME_NAME, why);
+        }
+        return 0;
     }
     // (stopped with an error: no launcher window is open to say so, so a box says what to send and where)
     const int code = game.exit_code();
@@ -741,6 +794,7 @@ App::App(SDL_Window* window)
         slot->exe = target.exe;
         slot->series = target.series;
         slot->genre = target.genre;
+        slot->cover_name = target.cover_name;
         slot->released = target.released;
         slot->hardware = target.hardware;
         slot->mod_of = target.mod_of;
@@ -762,17 +816,36 @@ App::App(SDL_Window* window)
         }
     }
     load_order();
-    // (each game's list of features from its program, all at once: one program after another took a second)
+    // (each game's list of features from its program, all at once: one program after another took a second.
+    // Each program is asked once, however many games, versions and mods share it: on Android the program is a
+    // library opened in the launcher's own process, and two threads setting up the same library at once broke its
+    // lists and stopped the launcher)
     {
         std::vector<std::thread> listing;
+        std::vector<size_t> asked_for;  // by slot: the slot whose program's answer it takes
         feature_lists_.assign(slots_.size(), std::string());
+        asked_for.assign(slots_.size(), slots_.size());
         for (size_t which = 0; which < slots_.size(); which++) {
-            if (slots_[which]->has_program()) {
+            if (!slots_[which]->has_program()) {
+                continue;
+            }
+            for (size_t earlier = 0; earlier < which && asked_for[which] == slots_.size(); earlier++) {
+                if (asked_for[earlier] == earlier && slots_[earlier]->program() == slots_[which]->program()) {
+                    asked_for[which] = earlier;
+                }
+            }
+            if (asked_for[which] == slots_.size()) {
+                asked_for[which] = which;
                 listing.emplace_back([this, which] { feature_lists_[which] = GameProcess::output_of(slots_[which]->program(), {"--list-features"}); });
             }
         }
         for (std::thread& one : listing) {
             one.join();
+        }
+        for (size_t which = 0; which < slots_.size(); which++) {
+            if (asked_for[which] < slots_.size() && asked_for[which] != which) {
+                feature_lists_[which] = feature_lists_[asked_for[which]];
+            }
         }
     }
     start_checks_ = static_cast<int>(std::clamp(std::thread::hardware_concurrency(), 2u, 8u));
@@ -858,6 +931,11 @@ App::~App() {
             SDL_DestroyTexture(picture.behind);
         }
     }
+    for (auto& [path, texture] : scene_pictures_) {
+        if (texture) {
+            SDL_DestroyTexture(texture);
+        }
+    }
     stopping_ = true;  // (a look in the folder the download was unpacked to ends after the game it is on)
     for (auto& one : slots_) {
         if (one->checker.joinable()) {
@@ -869,6 +947,9 @@ App::~App() {
     }
     if (beside_.joinable()) {
         beside_.join();
+    }
+    if (covers_thread_.joinable()) {
+        covers_thread_.join();  // (stopping_: it stops after the game it is on)
     }
 }
 
@@ -888,12 +969,14 @@ bool App::busy() const {
         return true;
     }
 #endif
-    return finding_ || beside_running_ || any_running();
+    // (not a game that is running: the launcher behind it draws only when something happens, as when idle, so it takes
+    // nothing from the game; the game's end wakes it, game_process.cpp)
+    return finding_ || beside_running_;
 }
 
 bool App::ready_for_keys() const {
     if (!collection_) {
-        return !busy();
+        return !busy() && !any_running();
     }
     return !finding_ && !beside_running_ &&
            std::none_of(slots_.begin(), slots_.end(), [](const auto& one) { return one->checking.load(); });
@@ -912,6 +995,17 @@ bool App::navigation_paused() const {
         return any_running() && interactive_ && !(SDL_GetWindowFlags(window_) & SDL_WINDOW_INPUT_FOCUS);
     }
     return any_running();
+}
+
+// Games for a list to choose one from (the Online page's Host and Invite to): A to Z by name, whatever the
+// sidebar's order, as a long collection's sidebar order (by series) is no help in a list (cps2recomp)
+std::vector<size_t> App::by_name(std::vector<size_t> games) const {
+    const auto lower = [](std::string text) {
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return text;
+    };
+    std::stable_sort(games.begin(), games.end(), [&](size_t a, size_t b) { return lower(slots_[a]->name) < lower(slots_[b]->name); });
+    return games;
 }
 
 std::vector<size_t> App::titled() const {
@@ -985,8 +1079,41 @@ bool App::shown(size_t which) const {
     return !one.file_path.empty() && (one.checking || one.file.usable());
 }
 
+// The player's favourite games ([games] favorites: their ids, a space between), a game's versions and mods its own
+std::string App::favorite_id(size_t which) const {
+    const size_t base = mod_base(which);
+    return slots_[base == std::string::npos ? which : base]->id;
+}
+
+bool App::favorite(size_t which) const {
+    std::istringstream ids(prefs_.get("games", "favorites"));
+    const std::string id = favorite_id(which);
+    for (std::string one; ids >> one;) {
+        if (one == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void App::set_favorite(size_t which, bool on) {
+    std::istringstream ids(prefs_.get("games", "favorites"));
+    const std::string id = favorite_id(which);
+    std::string kept;
+    for (std::string one; ids >> one;) {
+        if (one != id) {
+            kept += (kept.empty() ? "" : " ") + one;
+        }
+    }
+    if (on) {
+        kept += (kept.empty() ? "" : " ") + id;
+    }
+    prefs_.set("games", "favorites", kept);
+    prefs_.save();
+}
+
 int App::fixed_pages() const {
-    return collection_ ? 3 + (collection_->multi.empty() ? 0 : 1) + (collection_->lobby ? 1 : 0) : 0;
+    return collection_ ? 3 + (collection_->multi.empty() ? 0 : 1) + (collection_->lobby ? 1 : 0) + (tabbed() ? 1 : 0) : 0;
 }
 
 int App::page_count() const {
@@ -1038,24 +1165,31 @@ int App::place_of(Page kind) const {
     return 0;
 }
 
+// A game's row is in the list (and so has a page) only with its series open, and a mod's or a version's only with its
+// game's mods open too
+void App::open_to(size_t which) {
+    if (!slots_[which]->series.empty() && !series_open(slots_[which]->series)) {
+        open_series(slots_[which]->series, true);
+    }
+    const size_t parent = mod_parent(which);
+    if (parent != std::string::npos && !mods_open(slots_[parent]->id)) {
+        open_mods(slots_[parent]->id, true);
+    }
+}
+
 void App::set_page(const std::string& id) {
     if (id == "multi" && !collection_->multi.empty()) {
+        page_ = fixed_pages() - (tabbed() ? 2 : 1);
+    }
+    if (id == "tools" && collection_ && tabbed()) {
         page_ = fixed_pages() - 1;
     }
     if (id == "online" && collection_ && collection_->lobby) {
         page_ = 1;
     }
-    // (a game in a closed series: the series opened; a mod: its game's mods too)
     for (size_t which : titled()) {
-        if (slots_[which]->id != id) {
-            continue;
-        }
-        if (!slots_[which]->series.empty() && !series_open(slots_[which]->series)) {
-            open_series(slots_[which]->series, true);
-        }
-        size_t parent = mod_parent(which);
-        if (parent != std::string::npos && !mods_open(slots_[parent]->id)) {
-            open_mods(slots_[parent]->id, true);
+        if (slots_[which]->id == id) {
+            open_to(which);
         }
     }
     std::vector<Row> list = rows();
@@ -1371,12 +1505,13 @@ Page App::own_page(int index, size_t* which) const {
     if (collection_) {
         int fixed = fixed_pages();
         if (index < fixed) {
-            // (Games, then Online where there is one: the pages played from; then the settings, then Multi game)
+            // (Games, then Online where there is one: the pages played from; then the settings, then Multi game and, as tabs, Tools)
             int online = collection_->lobby ? 1 : 0;
             return index == 0          ? Page::Library
                    : index < 1 + online ? Page::Online
                    : index == 1 + online ? Page::Features
                    : index == 2 + online ? Page::Controllers
+                   : tabbed() && index == fixed - 1 ? Page::Tools
                                          : Page::Multi;
         }
         std::vector<Row> list = rows();
@@ -1661,7 +1796,7 @@ void App::set_folder_choice(size_t which, int choice, const std::string& path) {
     prefs_.save();
 }
 
-void App::use_game_file(size_t which, const std::string& path, bool starting) {
+void App::use_game_file(size_t which, const std::string& path, bool starting, const launcher::FileCheck* checked) {
     Slot& one = *slots_[which];
     if (one.checking) {
         return;
@@ -1669,10 +1804,18 @@ void App::use_game_file(size_t which, const std::string& path, bool starting) {
     if (one.checker.joinable()) {
         one.checker.join();
     }
+    if (path != prefs_.get(one.file_section, one.about->file_key)) {
+        set_file_version(one, "");  // (another file: the version is the one it is)
+    }
     one.file_path = path;
     // Remember where it is; the file itself is only ever read.
     prefs_.set(one.file_section, one.about->file_key, path);
     prefs_.save();
+    if (checked) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        one.file = *checked;
+        return;
+    }
     if (!one.about->check_on_thread && !starting) {
         one.file = one.about->check(path);
         return;
@@ -1719,6 +1862,7 @@ void App::clear_game_file(size_t which) {
         one.file = FileCheck{};
     }
     prefs_.set(one.file_section, one.about->file_key, "");
+    set_file_version(one, "");
     prefs_.save();
 }
 
@@ -1738,14 +1882,17 @@ void App::adopt_file(size_t which, const std::string& path, const launcher::File
         one.file_path = path;
         one.file = file;
     }
+    set_file_version(one, "");
     // Remember where it is; the file itself is only ever read.
     prefs_.set(one.file_section, one.about->file_key, path);
     prefs_.save();
 }
 
 // A collection's: the file or folder dropped or chosen, for whichever of the games it is. A folder is looked in
-// for each game's file (its description's candidates); the folder itself may be one game's. On a thread (a
-// check may read a large file); frame() takes what was found.
+// for each game's file (its description's candidates), and so are the folders in it (folders.h, FoldersWithin: a
+// player's sets sorted into CPS1, CPS2, CPS2 HACKS...); the folder itself may be one game's. A game's first
+// candidate in any of those folders comes before its second in any (its own set, wherever it is, before its
+// parent's), the nearer folder first. On a thread (a check may read a large file); frame() takes what was found.
 void App::find_in(const std::string& path) {
     if (finding_) {
         return;
@@ -1762,18 +1909,34 @@ void App::find_in(const std::string& path) {
         }
     }
     finder_ = std::thread([this, path, games] {
-        std::vector<std::pair<size_t, std::string>> found;
+        std::vector<FoundBeside> found;
         std::error_code error;
         std::filesystem::path given = std::filesystem::u8path(path);
+        const std::vector<std::filesystem::path> folders = recomp::FoldersWithin(given);
         for (const auto& [which, about] : games) {
             std::vector<std::filesystem::path> tries = {given};
-            if (about->candidates && std::filesystem::is_directory(given, error)) {
-                std::vector<std::filesystem::path> more = about->candidates(given);
-                tries.insert(tries.end(), more.begin(), more.end());
+            if (about->candidates && !folders.empty()) {
+                std::vector<std::vector<std::filesystem::path>> each;
+                size_t longest = 0;
+                for (const std::filesystem::path& folder : folders) {
+                    each.push_back(about->candidates(folder));
+                    longest = std::max(longest, each.back().size());
+                }
+                for (size_t n = 0; n < longest; n++) {
+                    for (const std::vector<std::filesystem::path>& in : each) {
+                        if (n < in.size()) {
+                            tries.push_back(in[n]);
+                        }
+                    }
+                }
             }
             for (const std::filesystem::path& one : tries) {
-                if (std::filesystem::exists(one, error) && about->check(one.u8string()).usable()) {
-                    found.push_back({which, one.u8string()});
+                if (!std::filesystem::exists(one, error)) {
+                    continue;
+                }
+                launcher::FileCheck file = about->check(one.u8string());
+                if (file.usable()) {
+                    found.push_back({which, one.u8string(), std::move(file)});
                     break;
                 }
             }
@@ -1850,12 +2013,24 @@ void App::look_beside() {
     });
 }
 
-void App::play(size_t which, const std::vector<std::string>& extra) {
+void App::play(size_t which, const std::vector<std::string>& extra, bool full_screen) {
     Slot& one = *slots_[which];
     if (one.game.running()) {
         return;  // (one of each game at a time: a second would share its settings and saves)
     }
     one.play_error.clear();
+    one.online_refused = false;
+    // (hosting or joining: one online match at a time, see Slot::online_run; watching one is not playing it)
+    const launcher::Online& online = one.about->online;
+    const bool hosting = !extra.empty() && online.host_argument && extra[0] == online.host_argument;
+    const bool joining = !extra.empty() && online.join_argument && extra[0] == online.join_argument;
+    if (hosting || joining) {
+        if (const Slot* other = online_elsewhere(which)) {
+            one.play_error = online_busy(*other);
+            one.online_refused = true;
+            return;
+        }
+    }
 #ifdef LAUNCHER_UPDATE_REPO
     if (updater_->status().state == launcher::Updater::State::Installing || updater_->status().state == launcher::Updater::State::Installed) {
         one.play_error = "The update is being installed: the games start again after it.";
@@ -1876,12 +2051,32 @@ void App::play(size_t which, const std::vector<std::string>& extra) {
     target.file_section = one.file_section;
     target.video_section = one.video_section;
     target.folder = one.folder;
+    target.full_screen = full_screen;
     std::vector<std::string> arguments = arguments_for(prefs_, target);
     arguments.insert(arguments.end(), extra.begin(), extra.end());
+    launcher::take_power_request(folder_);  // (one left from before: not this game's)
     one.stopped_log.clear();
     one.stopped_reason.clear();
     // (seen as running from here: a game that stops before the next frame still has its end noticed, and its log kept)
     one.was_running = one.game.start(one.program(), arguments, one.folder, one.play_error, one.folder / "logs" / "game.log");
+    one.online_run = hosting ? Slot::Online::Hosting : joining ? Slot::Online::Joined : Slot::Online::None;
+}
+
+const App::Slot* App::online_elsewhere(size_t which) const {
+    for (size_t i = 0; i < slots_.size(); i++) {
+        if (i != which && slots_[i]->online_run != Slot::Online::None && slots_[i]->game.running()) {
+            return slots_[i].get();
+        }
+    }
+    return nullptr;
+}
+
+std::string App::online_busy(const Slot& other) const {
+    return other.online_run == Slot::Online::Hosting
+               ? TrFormat("{} is already hosting a match. A computer hosts one match at a time (a second one is never reached), so "
+                          "close it first. To play while you wait for someone, host one game with Arcade while waiting on.",
+                          {other.name})
+               : TrFormat("{} is in an online match: close it first.", {other.name});
 }
 
 bool App::toggle_on(const Slot& one, const launcher::Toggle& toggle) const {
@@ -1987,7 +2182,7 @@ void App::find_shared() {
     for (size_t which = 0; which < slots_.size(); which++) {
         const Slot& one = *slots_[which];
         for (size_t i = 0; i < one.features.size(); i++) {
-            if (one.features[i].flags & recomp::kFeatureOwn) {
+            if (one.features[i].flags & recomp::kFeatureOwn || own_controls(one, one.features[i].name)) {
                 continue;
             }
             auto known = std::find_if(shared_.begin(), shared_.end(), [&](const Shared& s) {
@@ -2000,7 +2195,61 @@ void App::find_shared() {
             known->where.push_back({which, i});
         }
     }
-    shared_.erase(std::remove_if(shared_.begin(), shared_.end(), [](const Shared& s) { return s.where.size() < 2; }), shared_.end());
+    // (a Controllers page feature is kept for one game too: the others may each have their own)
+    shared_.erase(std::remove_if(shared_.begin(), shared_.end(),
+                                 [&](const Shared& s) { return s.where.size() < (controller_feature(s.info.name) ? 1u : 2u); }),
+                  shared_.end());
+}
+
+bool App::controller_feature(const std::string& name) const {
+    return std::any_of(about_.controller_features.begin(), about_.controller_features.end(), [&](const char* n) { return name == n; });
+}
+
+// A game with its own Controllers page features ([games] own_controls: ids, a space between): Guwange's autofire off,
+// say, where holding the shot is the game. They are left out of the rows for every game (find_shared), so that what
+// is set there, or in another game's menu, is not its too.
+bool App::own_controls(const Slot& one, const std::string& feature) const {
+    if (!collection_ || !feature.empty() && !controller_feature(feature)) {
+        return false;
+    }
+    std::istringstream ids(prefs_.get("games", "own_controls"));
+    for (std::string id; ids >> id;) {
+        if (id == one.id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void App::set_own_controls(Slot& one, bool own) {
+    std::istringstream ids(prefs_.get("games", "own_controls"));
+    std::string kept;
+    for (std::string id; ids >> id;) {
+        if (id != one.id) {
+            kept += (kept.empty() ? "" : " ") + id;
+        }
+    }
+    if (!own) {
+        // (back to every game's: their values, from one that has them)
+        for (const Shared& shared : shared_) {
+            if (!controller_feature(shared.info.name) || shared.where.empty()) {
+                continue;
+            }
+            const auto& [from, at] = shared.where[0];
+            const int value = recomp::FeatureValues(slots_[from]->settings, slots_[from]->features)[at];
+            for (size_t i = 0; i < one.features.size(); i++) {
+                if (one.features[i].name == shared.info.name && one.features[i].choices == shared.info.choices) {
+                    recomp::SetFeature(one.settings, one.features, i, value);
+                }
+            }
+        }
+        one.settings.save();
+    } else {
+        kept += (kept.empty() ? "" : " ") + one.id;
+    }
+    prefs_.set("games", "own_controls", kept);
+    prefs_.save();
+    find_shared();
 }
 
 // A game new to the collection (a mod, or a game an update added) has none of the shared features' values the player
@@ -2182,12 +2431,14 @@ bool App::consume(const SDL_Event& event) {
 }
 
 void App::frame() {
+    saved_step();
     tool_step();  // (a Tool's job for every game, whichever page shows: tools_card)
+    covers_step();
     forget_filters();  // (a game set up or left, or launcher.ini changed, since the last frame)
     std::string picked;
     bool picked_folder = false;
     int picked_choice = -1;
-    std::vector<std::pair<size_t, std::string>> found;
+    std::vector<FoundBeside> found;
     bool found_ready = false;
     std::vector<FoundBeside> beside;
     bool beside_ready = false;
@@ -2216,8 +2467,10 @@ void App::frame() {
         }
     }
     if (found_ready) {
-        for (const auto& [which, path] : found) {
-            use_game_file(which, path);
+        // (checked on the finder's thread already: not again here, where a check of each game's set would hold the
+        // window still)
+        for (const FoundBeside& one : found) {
+            use_game_file(one.which, one.path, false, &one.file);
         }
         int here = 0;
         for (const auto& one : slots_) {
@@ -2228,7 +2481,7 @@ void App::frame() {
         } else {
             std::string names;
             for (size_t i = 0; i < found.size(); i++) {
-                names += (i == 0 ? "" : i + 1 == found.size() ? Tr(" and ") : ", ") + slots_[found[i].first]->name;
+                names += (i == 0 ? "" : i + 1 == found.size() ? Tr(" and ") : ", ") + slots_[found[i].which]->name;
             }
             find_message_ = TrFormat("Found {} ({} of {}).", {names, std::to_string(found.size()), std::to_string(here)});
         }
@@ -2275,6 +2528,7 @@ void App::frame() {
             // (a switch its menu changed, Widescreen: in launcher.ini, which this launcher keeps in memory)
             launcher::reread_switches(prefs_, one.about->display, one.video_section);
             after_game(one);
+            bindings_after_game(which);
             show_focus_ = interactive_ && SDL_HasGamepad();  // (back from the game with a gamepad in hand)
             one.was_running = false;
             if (one.game.exit_code() != 0 &&
@@ -2285,9 +2539,11 @@ void App::frame() {
             if (multi_.mode >= 0 && multi_.at < multi_.games.size() && multi_.games[multi_.at] == which) {
                 multi_after(one.game.exit_code() == collection_->multi[static_cast<size_t>(multi_.mode)].next_code);
             }
+            power_after_game();
         }
         one.was_running = one.game.running();
     }
+    start_game_step();
 #ifdef LAUNCHER_UPDATE_REPO
     // The new version installed: it is started, and this one quits (not for pictures, which start nothing)
     if (interactive_ && !relaunched_ && updater_->status().state == launcher::Updater::State::Installed && updater_->relaunch()) {
@@ -2311,8 +2567,13 @@ void App::frame() {
         constexpr float kBar = 64.0f;
         ImGui::GetWindowDrawList()->AddRectFilled(viewport->Pos, viewport->Pos + viewport->Size, p.background);
         top_bar(viewport->Size.x);
-        ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(0, px(kBar)));
-        page(viewport->Size.x, height - px(kBar));
+        float top = px(kBar);
+#ifdef LAUNCHER_UPDATE_REPO
+        ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(0, top));
+        top += update_banner(viewport->Size.x);
+#endif
+        ImGui::SetCursorScreenPos(viewport->Pos + ImVec2(0, top));
+        page(viewport->Size.x, height - top);
         ImGui::End();
         popup_was_open_ = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
         return;
@@ -2340,6 +2601,13 @@ bool App::scroll_sidebar(float x, float by) {
 void App::set_interactive() {
     interactive_ = true;
     show_focus_ = SDL_HasGamepad();
+    // The Start up card's: the launcher full screen, its sign-in entry made again for wherever it now is, and its game
+    if (prefs_.get("launcher", "fullscreen") == "1") {
+        SDL_SetWindowFullscreen(window_, true);
+    }
+    launcher::refresh_starts_with_computer();
+    launcher::take_power_request(folder_);  // (one left from before: not for now)
+    start_game_pending_ = !prefs_.get("launcher", "start_game").empty();
 #ifdef LAUNCHER_UPDATE_REPO
     if (prefs_.get("update", "check") != "0" && updater_->status().state == launcher::Updater::State::Idle) {
         updater_->check();
@@ -2361,7 +2629,9 @@ void App::pad_test_frame() {
             test_back_since_ = 0;
             nav_hold_ = nav_hold_ || held;
         }
-        ui::request_frames(2);  // (the hold is timed while frames are drawn)
+        if (back) {
+            ui::request_frames(2);  // (the hold is timed while frames are drawn)
+        }
     }
     test_shown_ = false;
     if (pad_setup_on_) {
@@ -2407,6 +2677,7 @@ void App::begin_pad_setup(SDL_JoystickID id) {
             SDL_free(now);
         }
     }
+    pad_setup_.Ask(about_.pad_setup_buttons);
     pad_setup_.Begin(joystick);
     SDL_CloseJoystick(joystick);  // (the gamepad stays open, and the raw events come with it)
     pad_setup_on_ = true;
@@ -2427,7 +2698,7 @@ void App::end_pad_setup(bool save) {
         return;
     }
     const char* name = SDL_GetJoystickNameForID(id);
-    const std::string line = recomp::BuildPadMapping(pad_guid(id), name ? name : "", SDL_GetPlatform(), pad_setup_.inputs());
+    const std::string line = recomp::BuildPadMapping(pad_guid(id), name ? name : "", SDL_GetPlatform(), pad_setup_.inputs(), pad_setup_.other());
     if (SDL_AddGamepadMapping(line.c_str()) < 0) {
         pad_setup_note_ = "That layout could not be used.";
         return;
@@ -2546,7 +2817,9 @@ void App::navigation() {
         ui::request_frames(3);
     }
     // The shoulder buttons: the page before, the page after
-    int turn = (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? 1 : 0);
+    // (unless the player switched them off on the Controllers page: a cabinet's buttons wired as LB and RB)
+    int turn = !shoulder_tabs(prefs_) ? 0
+                                      : (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? 1 : 0);
     if (turn != 0 && tabbed()) {
         // (the Tabs layout: through the tabs, around; a game's page is the Library tab's)
         const int tabs = tab_count();
@@ -2582,7 +2855,7 @@ void App::sidebar(float height) {
     ImGui::SetCursorScreenPos(ImVec2(origin.x + px(24), ImGui::GetCursorScreenPos().y));
     ui::text(TrFormat("Version {}", {LAUNCHER_VERSION}).c_str(), Font::Regular, ui::size::kSmall, p.tertiary);
 #endif
-    const char* own[] = {"Game", about_.features_name, "Controllers", "Games", "", "Multi game", "Online", "", ""};
+    const char* own[] = {"Game", about_.features_name, "Controllers", "Games", "", "Multi game", "Online", "", "Tools", ""};
     float fixed = static_cast<float>(fixed_pages());
     float top = std::max(collection_ ? px(108) : px(100), ImGui::GetCursorScreenPos().y - origin.y + px(24));
     float step = px(38);
@@ -2827,8 +3100,29 @@ void App::sidebar(float height) {
     }
     in_sidebar_ = in_sidebar;
     focus_seen_ = focused;
+    if (full_screen()) {
+        // (full screen there is no window's close button: one here, which a gamepad's ring reaches, below the rows)
+        ImGui::SetCursorScreenPos(origin + ImVec2(px(24), height - px(46)));
+        if (ui::button("Close the launcher##close", Kind::Secondary, inner)) {
+            close_launcher();
+        }
+        return;
+    }
     ImGui::SetCursorScreenPos(origin + ImVec2(px(24), height - px(36)));
     ui::text(LAUNCHER_DISCLAIMER, Font::Regular, ui::size::kSmall, p.tertiary, px(inner));
+}
+
+// Full screen (the Start up card's, or the system's): the window has no close button of its own
+bool App::full_screen() const {
+    // (pictures for a test, never full screen: as the player's launcher.ini would open it)
+    return interactive_ ? (SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN) != 0 : prefs_.get("launcher", "fullscreen") == "1";
+}
+
+// As the window's close button: the launcher quits (a game it started goes on)
+void App::close_launcher() {
+    SDL_Event quit{};
+    quit.type = SDL_EVENT_QUIT;
+    SDL_PushEvent(&quit);
 }
 
 void App::page(float width, float height) {
@@ -2877,8 +3171,8 @@ void App::page(float width, float height) {
         break;
     case Page::Features:
         features_page(content);
-        // (the Tabs layout: what a collection's Games page has below its games in the Sidebar layout, the tools,
-        // the language and the files, is in the Library's drawers: library_grid)
+        // (the Tabs layout: what a collection's Games page has below its games in the Sidebar layout, the tools
+        // and the files, is on the Tools tab: tools_page)
         break;
     case Page::Controllers:
         controllers_page(content);
@@ -2902,6 +3196,9 @@ void App::page(float width, float height) {
     case Page::Multi:
         multi_page(content);
         break;
+    case Page::Tools:
+        tools_page(content);
+        break;
     case Page::Count:
         break;
     }
@@ -2915,6 +3212,31 @@ void App::page(float width, float height) {
 }
 
 // ---- Game --------------------------------------------------------------------------------
+
+// Which of the file's versions is played: the one chosen, if it is still there, else the file's own
+size_t App::file_version(const Slot& one, const FileCheck& file) const {
+    const std::string chosen = prefs_.get(one.file_section, file_version_key(one));
+    for (size_t n = 0; !chosen.empty() && n < file.versions.size(); n++) {
+        if (file.versions[n].id == chosen) {
+            return n;
+        }
+    }
+    return file.version;
+}
+
+// What the check said of the file, as the version chosen
+std::string App::file_message(const Slot& one, const FileCheck& file) const {
+    const size_t now = file_version(one, file);
+    return now != file.version && now < file.versions.size() && !file.versions[now].full.empty() ? file.versions[now].full : file.message;
+}
+
+void App::set_file_version(Slot& one, const std::string& id) {
+    const std::string key = file_version_key(one);
+    if (prefs_.get(one.file_section, key) != id) {
+        prefs_.set(one.file_section, key, id);
+        prefs_.save();
+    }
+}
 
 // The card with the game's file in it, and the button that chooses it
 void App::file_card(size_t which, float width) {
@@ -2934,7 +3256,7 @@ void App::file_card(size_t which, float width) {
     if (one.checking) {
         status = "Checking…";
     } else if (!one.file_path.empty()) {
-        status = file.message;
+        status = file_message(one, file);
     }
     ImVec2 row_top = ImGui::GetCursorScreenPos();
     const bool clearable = !one.file_path.empty() && !one.checking && !one.game.running();
@@ -2964,6 +3286,19 @@ void App::file_card(size_t which, float width) {
         } else {
             ui::cross_mark(center, px(12), p.danger);
         }
+    }
+    if (!one.checking && file.usable() && file.versions.size() > 1) {
+        inset_separator(width);
+        std::vector<std::string> labels;
+        for (const launcher::FileVersion& version : file.versions) {
+            labels.push_back(version.name);
+        }
+        int now = static_cast<int>(file_version(one, file));
+        row(width, one.about->file_versions, "Which of those found is played.", 230.0f, 36.0f, [&] {
+            if (ui::dropdown("##file-version", labels, now, 230.0f)) {
+                set_file_version(one, file.versions[static_cast<size_t>(now)].id);
+            }
+        });
     }
     card.end();
 }
@@ -3311,8 +3646,12 @@ void App::online_card(size_t which, float width, bool ready) {
                                                  "address, with that port forwarded to this machine.",
                                                  {(here.empty() ? Tr("its address") : here) + port});
     const bool lobby = online.lobby && online.list_argument;
+    const Slot* busy = online_elsewhere(which);
+    if (busy) {
+        detail = online_busy(*busy);
+    }
     row(width, "Host a match", detail.c_str(), 130.0f, 36.0f, [&] {
-        if (ui::button("Host", Kind::Secondary, 130.0f, ready)) {
+        if (ui::button("Host", Kind::Secondary, 130.0f, ready && !busy)) {
             play(which, host_arguments(online));
         }
     });
@@ -3490,17 +3829,40 @@ void App::load_online() {
     }
 }
 
+int App::online_refresh() const {
+    const std::string chosen = prefs_.get("online", "refresh");
+    return chosen == "0" ? 0 : chosen == "5" ? 5 : chosen == "10" ? 10 : 3;
+}
+
 Uint64 App::online_every() const {
-    return (SDL_GetWindowFlags(window_) & SDL_WINDOW_INPUT_FOCUS) ? 3000 : 10000;
+    // (Off: the lists stay as they are, but the waiting room is still checked in at, so as not to be let go)
+    const int every = online_refresh() == 0 ? 10 : online_refresh();
+    return static_cast<Uint64>((SDL_GetWindowFlags(window_) & SDL_WINDOW_INPUT_FOCUS) ? every : std::max(every, 10)) * 1000;
+}
+
+void App::refresh_lists() {
+    lists_asked_ = true;
+    lobby_at_ = 0;
+    room_at_ = 0;
 }
 
 void App::live_label(const char* text, float width, bool fetching) {
     const ui::Palette& p = ui::palette();
-    const char* every = "Updates every 3 seconds";
+    const int refresh = online_refresh();
+    const std::string every = refresh == 0 ? std::string(Tr("Refresh")) : TrFormat("Updates every {} seconds", {std::to_string(refresh)});
     const ImVec2 top = ImGui::GetCursorScreenPos();
-    const ImVec2 size = ui::text_size(every, Font::Regular, ui::size::kDetail);
+    const ImVec2 size = ui::text_size(every.c_str(), Font::Regular, ui::size::kDetail);
     ImGui::SetCursorScreenPos(ImVec2(top.x + width - size.x - px(4), top.y));
-    ui::text(every, Font::Regular, ui::size::kDetail, p.tertiary);
+    if (refresh == 0) {
+        // (Off, under the Online page's You: a link that fetches the lists now)
+        ImGui::PushID(text);
+        if (ui::link("##refresh-lists", every.c_str())) {
+            refresh_lists();
+        }
+        ImGui::PopID();
+    } else {
+        ui::text(every.c_str(), Font::Regular, ui::size::kDetail, p.tertiary);
+    }
     if (fetching) {
         ui::spinner(ImVec2(top.x + width - size.x - px(16), top.y + size.y * 0.5f), px(5), p.tertiary);
     }
@@ -3528,6 +3890,7 @@ void App::follow_lobby(const std::string& url) {
             lobby_ = std::move(matches);
         }
         lobby_at_ = now;
+        lists_asked_ = false;
     }
     if (lobby_url_ != url) {
         // (another list: the one being fetched is for the last, and is let go when it comes)
@@ -3545,7 +3908,7 @@ void App::follow_lobby(const std::string& url) {
     if (online_page && room_in_ && room_lists_) {
         return; // (follow_room's check-in brings it)
     }
-    if (!lobby_fetch_.valid() && (lobby_at_ == 0 || now - lobby_at_ > online_every())) {
+    if (!lobby_fetch_.valid() && (lobby_at_ == 0 || (online_refresh() != 0 && now - lobby_at_ > online_every()))) {
         lobby_fetch_ = std::async(std::launch::async, [url] {
             std::vector<launcher::OpenMatch> matches;
             const bool ok = launcher::fetch_lobby(url, matches);
@@ -3598,6 +3961,18 @@ void App::online_page(float width) {
     const ui::Palette& p = ui::palette();
     load_online();
     layout::heading("Online", collection_->online_intro, width);
+    // (a match not hosted or joined, as another game is in one: said up top, where the lobby's Join was pressed)
+    for (size_t which = 0; which < slots_.size(); which++) {
+        Slot& one = *slots_[which];
+        if (one.online_refused && !online_elsewhere(which)) {
+            one.online_refused = false;  // (that game has stopped: nothing in the way now)
+            one.play_error.clear();
+        }
+        if (one.online_refused) {
+            ui::text((one.name + ": " + one.play_error).c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
+            ui::gap(16);
+        }
+    }
     // (the games that can be played now, in the sidebar's order, for hosting; a game's Online, for its arguments)
     std::vector<size_t> playable;
     for (size_t which : titled()) {
@@ -3606,8 +3981,9 @@ void App::online_page(float width) {
         }
     }
 #ifdef LAUNCHER_UPDATE_REPO
-    // A new version: said first, as both players of a match need the same one (the Games page has the update)
-    if (update_news()) {
+    // A new version: said first, as both players of a match need the same one (the Games page has the update; in the
+    // Tabs layout the banner above says it)
+    if (update_news() && !tabbed()) {
         const launcher::Updater::Status status = updater_->status();
         ui::text("NEW VERSION", Font::Semibold, ui::size::kDetail, p.accent);
         ui::gap(10);
@@ -3616,7 +3992,7 @@ void App::online_page(float width) {
         row(width, title.c_str(), "Both players of a match need the same version. Update to play the players who have the new one.", 130.0f,
             36.0f, [&] {
                 if (ui::button("Update…", Kind::Primary, 130.0f)) {
-                    page_ = 0;  // (the Games page: the update card)
+                    show_update();  // (the Games page: the update card)
                 }
             });
         news.end();
@@ -3655,9 +4031,9 @@ void App::online_page(float width) {
     bool first = true;
     int n = 0;
     const auto waited = [](const launcher::OpenMatch& match) {
-        if (match.watching) return std::string(Tr("match in progress"));
+        if (match.watching) return std::string(Tr("match in progress")) + ping_text(match);
         const int minutes = match.waiting / 60;
-        return minutes < 1 ? Tr("waiting for a player") : TrFormat("waiting {} min", {std::to_string(minutes)});
+        return (minutes < 1 ? Tr("waiting for a player") : TrFormat("waiting {} min", {std::to_string(minutes)})) + ping_text(match);
     };
     for (size_t which : order_) {
         const Slot& one = *slots_[which];
@@ -3727,7 +4103,7 @@ void App::online_page(float width) {
             [&] {
 #ifdef LAUNCHER_UPDATE_REPO
                 if (ui::button("Update…", Kind::Secondary, 130.0f)) {
-                    page_ = 0;  // (the Games page: the update card)
+                    show_update();  // (the Games page: the update card)
                 }
 #endif
             },
@@ -3787,21 +4163,28 @@ void App::online_page(float width) {
         std::vector<std::string> names;
         int chosen = 0;
         const std::string last = prefs_.get("online", "game");
-        for (size_t n = 0; n < playable.size(); n++) {
-            names.push_back(slots_[playable[n]]->name);
-            if (slots_[playable[n]]->id == last) {
+        const std::vector<size_t> games = by_name(playable);
+        for (size_t n = 0; n < games.size(); n++) {
+            names.push_back(slots_[games[n]]->name);
+            if (slots_[games[n]]->id == last) {
                 chosen = static_cast<int>(n);
             }
         }
-        const size_t which = playable[static_cast<size_t>(chosen)];
+        const size_t which = games[static_cast<size_t>(chosen)];
         const launcher::Online& online = slots_[which]->about->online;
-        row(width, "Host a match", "In the game chosen. It's listed above for others to join, under your name.", 400.0f, 36.0f, [&] {
+        const Slot* busy = online_elsewhere(which);
+        const bool running = slots_[which]->game.running();
+        const std::string said = busy ? online_busy(*busy)
+                                 : running && slots_[which]->online_run == Slot::Online::Hosting
+                                     ? TrFormat("You're hosting a match in {}. It's listed above for others to join, under your name.", {slots_[which]->name})
+                                     : std::string(Tr("In the game chosen. It's listed above for others to join, under your name."));
+        row(width, "Host a match", said.c_str(), 400.0f, 36.0f, [&] {
             if (ui::dropdown("##online_game", names, chosen, 260.0f)) {
-                prefs_.set("online", "game", slots_[playable[static_cast<size_t>(chosen)]]->id);
+                prefs_.set("online", "game", slots_[games[static_cast<size_t>(chosen)]]->id);
                 prefs_.save();
             }
             ImGui::SameLine(0.0f, px(10));
-            if (ui::button("Host", Kind::Primary, 130.0f)) {
+            if (ui::button("Host", Kind::Primary, 130.0f, !busy && !running)) {
                 play(which, host_arguments(online));
             }
         });
@@ -3892,6 +4275,25 @@ void App::you_card(float width) {
             });
         }
     }
+    // (how often the matches and the waiting room's players are fetched again: [online] refresh, seconds, 0 for never)
+    {
+        if (!first || collection_->room) {
+            inset_separator(width);
+        }
+        static const char* const kEvery[] = {"0", "3", "5", "10"};
+        std::vector<std::string> names = {Tr("Off"), TrFormat("{} seconds", {"3"}), TrFormat("{} seconds", {"5"}), TrFormat("{} seconds", {"10"})};
+        const int refresh = online_refresh();
+        int index = refresh == 0 ? 0 : refresh == 5 ? 2 : refresh == 10 ? 3 : 1;
+        row(width, "Refresh the lists",
+            "How often the online matches and the waiting room's players are fetched again. Off: only when you press Refresh above them. "
+            "Invitations still come.",
+            190.0f, 36.0f, [&] {
+                if (ui::dropdown("##online_refresh", names, index, 190.0f)) {
+                    prefs_.set("online", "refresh", kEvery[index]);
+                    prefs_.save();
+                }
+            });
+    }
     card.end();
 }
 
@@ -3965,6 +4367,13 @@ void App::join_code_card(float width) {
     join.end();
 }
 
+void App::minimized() {
+    // (the page isn't drawn, and it is what follows the room: without this the others stop seeing the player)
+    if (room_in_) {
+        follow_room(!any_running());
+    }
+}
+
 void App::follow_room(bool here) {
     const std::string url = room_url();
     if (room_fetch_.valid() && room_fetch_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
@@ -4002,9 +4411,17 @@ void App::follow_room(bool here) {
             if (fresh && prefs_.get("audio", "muted") != "1") {
                 launcher::play_chime();
             }
+            // (the lists' refresh Off: the players and matches shown stay as they were, until Refresh; the invitations
+            // still come)
+            const bool kept = online_refresh() == 0 && !lists_asked_ && room_.ok;
+            lists_asked_ = false;
+            if (kept) {
+                room.players = room_.players;
+                room.others = room_.others;
+            }
             // (the Online page's lobby list, with it: shown if that page's list is the one followed)
             room_lists_ = room.listed;
-            if (room.listed && collection_ && collection_->lobby && lobby_url_ == collection_->lobby) {
+            if (room.listed && !kept && collection_ && collection_->lobby && lobby_url_ == collection_->lobby) {
                 lobby_ = std::move(room.matches);
                 lobby_failed_ = false;
                 lobby_at_ = room_at_;
@@ -4030,7 +4447,9 @@ void App::follow_room(bool here) {
         return;
     }
     room_in_ = true;
-    if (room_fetch_.valid() || (room_at_ != 0 && SDL_GetTicks() - room_at_ < online_every())) {
+    // (a check-in that failed is tried again soon, focused or not: the service lets go of a player it doesn't hear from)
+    const Uint64 every = room_.ok ? online_every() : 3000;
+    if (room_fetch_.valid() || (room_at_ != 0 && SDL_GetTicks() - room_at_ < every)) {
         return;
     }
     // (who this player is: a secret of their own, kept, from which the service makes their id)
@@ -4038,6 +4457,7 @@ void App::follow_room(bool here) {
         prefs_.set("online", "room", launcher::new_room_secret());
         prefs_.save();
     }
+    load_online(); // (the page, which loads the player's name, is drawn after this: the first check-in had none)
     launcher::RoomCheckIn me;
     me.secret = prefs_.get("online", "room");
     me.name = online_name_;
@@ -4110,8 +4530,9 @@ void App::block(const std::string& id) {
     prefs_.set("online", "blocked", blocked.empty() ? id : blocked + "," + id);
     prefs_.save();
     // (gone from here at once; the service's next answer leaves them out too)
-    room_.players.erase(std::remove_if(room_.players.begin(), room_.players.end(), [&](const launcher::RoomPlayer& player) { return player.id == id; }),
-                        room_.players.end());
+    for (std::vector<launcher::RoomPlayer>* list : {&room_.players, &room_.others}) {
+        list->erase(std::remove_if(list->begin(), list->end(), [&](const launcher::RoomPlayer& player) { return player.id == id; }), list->end());
+    }
     for (const launcher::Invitation& invitation : room_.invitations) {
         if (invitation.from == id) {
             launcher::room_decline(room_url(), prefs_.get("online", "room"), invitation.code);
@@ -4170,7 +4591,9 @@ void App::invitations_card(float width) {
             file = !slots_[which]->checking && slots_[which]->file.usable();
         }
         const std::string game = known ? slots_[which]->name : invitation->title;
-        const std::string title = TrFormat("{} invites you to {}", {invitation->name, game});
+        const std::string set = set_said(invitation->set);
+        const std::string title = set.empty() ? TrFormat("{} invites you to {}", {invitation->name, game})
+                                              : TrFormat("{} invites you to {} of {}", {invitation->name, set, game});
         const std::string detail = !known ? TrFormat("Your version of {} hasn't {}: update to play it.", {LAUNCHER_GAME_NAME, game})
                                    : file ? Tr("Accept starts the game and joins their match.")
                                           : TrFormat("Add your {} {} to accept.", {game, Tr(collection_ ? collection_->file_name : "game files")});
@@ -4221,17 +4644,18 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
         std::vector<std::string> names;
         int chosen = 0;
         const std::string last = prefs_.get("online", "invite_game").empty() ? prefs_.get("online", "game") : prefs_.get("online", "invite_game");
-        for (size_t n = 0; n < playable.size(); n++) {
-            names.push_back(slots_[playable[n]]->name);
-            if (slots_[playable[n]]->id == last) {
+        const std::vector<size_t> games = by_name(playable);
+        for (size_t n = 0; n < games.size(); n++) {
+            names.push_back(slots_[games[n]]->name);
+            if (slots_[games[n]]->id == last) {
                 chosen = static_cast<int>(n);
             }
         }
-        which = playable[static_cast<size_t>(chosen)];
+        which = games[static_cast<size_t>(chosen)];
         row(width, "Invite to", "The game a player you invite is asked to play. You host the match; they see your invitation in their launcher.",
             260.0f, 36.0f, [&] {
                 if (ui::dropdown("##invite_game", names, chosen, 260.0f)) {
-                    prefs_.set("online", "invite_game", slots_[playable[static_cast<size_t>(chosen)]]->id);
+                    prefs_.set("online", "invite_game", slots_[games[static_cast<size_t>(chosen)]]->id);
                     prefs_.save();
                 }
             });
@@ -4254,7 +4678,7 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
         });
         inset_separator(width);
     }
-    if (room_.players.empty()) {
+    if (room_.players.empty() && room_.others.empty()) {
         const char* empty = room_at_ == 0 ? "Looking…"
                             : !room_.ok   ? "Couldn't reach the online service."
                             : collection_ ? "Nobody else is here right now. Players show here while their Online page is open, a few seconds "
@@ -4263,20 +4687,33 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
                                             "few seconds after they open it.";
         empty_row(width, empty, room_at_ == 0);
     }
-    for (size_t n = 0; n < room_.players.size(); n++) {
-        const launcher::RoomPlayer& player = room_.players[n];
+    // (those on another version last: they can't be invited until both have the same)
+    std::vector<launcher::RoomPlayer> everyone = room_.players;
+    everyone.insert(everyone.end(), room_.others.begin(), room_.others.end());
+    for (size_t n = 0; n < everyone.size(); n++) {
+        const launcher::RoomPlayer& player = everyone[n];
+        const bool other = n >= room_.players.size();
         if (n > 0) {
             inset_separator(width);
         }
         std::string detail;
-        if (which < slots_.size()) {
+        if (!other && which < slots_.size()) {
             const std::string& game = slots_[which]->name;
             detail = std::find(player.games.begin(), player.games.end(), room_game(which)) != player.games.end()
                          ? TrFormat("Has {}.", {game})
                          : TrFormat("Hasn't added {} yet: they can when invited.", {game});
         }
-        if (!named) {
+        if (!other && !named) {
             detail += std::string(detail.empty() ? "" : " ") + Tr("Give yourself a name to invite.");
+        }
+        const std::string version = player.version.empty() && !other ? own_version() : player.version;
+        if (!version.empty()) {
+            detail = TrFormat("Version {}", {version}) +
+                     (other ? TrFormat(" (you have {}): both need the same version.", {own_version()}) : detail.empty() ? "" : " · " + detail);
+        }
+        // (the service's guess from how far apart the two are, as with a lobby's match: its "~" says so)
+        if (player.ping >= 0) {
+            detail = TrFormat("Ping ~{} ms", {std::to_string(player.ping)}) + (detail.empty() ? "" : " · " + detail);
         }
         const int country = launcher::flags::find(player.country);
         if (country >= 0) {
@@ -4284,25 +4721,31 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
         }
         const launcher::Online* online = which < slots_.size() ? &slots_[which]->about->online : nullptr;
         // (a collection's: the games they have, those this player can play too first and marked, so as to know what to
-        // invite them to)
-        std::vector<ui::Piece> theirs;
+        // invite them to; clicking one both players have selects it in the Invite to dropdown)
+        struct TheirGame {
+            ui::Piece piece;
+            size_t slot = 0;
+        };
+        std::vector<TheirGame> theirs;
         size_t both = 0;
         if (collection_ && !player.games.empty()) {
-            std::vector<ui::Piece> others;
+            std::vector<TheirGame> others;
             for (const std::string& id : player.games) {
                 std::string name = id;
                 bool mine = false;
+                size_t found = slots_.size();
                 for (size_t slot = 0; slot < slots_.size(); slot++) {
                     if (room_game(slot) == id) {
                         name = slots_[slot]->name;
                         mine = std::find(playable.begin(), playable.end(), slot) != playable.end();
+                        found = slot;
                         break;
                     }
                 }
-                (mine ? theirs : others).push_back({name, mine});
+                (mine ? theirs : others).push_back({{name, mine, mine}, found});
             }
             both = theirs.size();
-            const auto by_name = [](const ui::Piece& a, const ui::Piece& b) { return a.text < b.text; };
+            const auto by_name = [](const TheirGame& a, const TheirGame& b) { return a.piece.text < b.piece.text; };
             std::sort(theirs.begin(), theirs.end(), by_name);
             std::sort(others.begin(), others.end(), by_name);
             theirs.insert(theirs.end(), others.begin(), others.end());
@@ -4325,8 +4768,21 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             ui::text(count.c_str(), ui::Font::Regular, ui::size::kDetail, p.secondary, text_width);
             if (open || both > 0) {
                 ui::gap(2);
-                const std::vector<ui::Piece> shown(theirs.begin(), open ? theirs.end() : theirs.begin() + static_cast<std::ptrdiff_t>(both));
-                ui::pieces(shown, ", ", ui::size::kDetail, p.secondary, p.accent, text_width);
+                const size_t shown_count = open ? theirs.size() : both;
+                std::vector<ui::Piece> shown;
+                shown.reserve(shown_count);
+                for (size_t i = 0; i < shown_count; i++) {
+                    shown.push_back(theirs[i].piece);
+                }
+                const int clicked = ui::pieces(shown, ", ", ui::size::kDetail, p.secondary, p.accent, text_width);
+                if (clicked >= 0 && static_cast<size_t>(clicked) < shown_count) {
+                    const size_t slot = theirs[static_cast<size_t>(clicked)].slot;
+                    if (slot < slots_.size()) {
+                        prefs_.set("online", "invite_game", slots_[slot]->id);
+                        prefs_.save();
+                        ui::request_frames(2);
+                    }
+                }
             }
             if (folds) {
                 const std::string label = open ? Tr("Show fewer") : TrFormat("Show all {}", {total});
@@ -4346,8 +4802,23 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(7)));
             launcher::flags::draw(SDL_GetRenderer(window_), player.country, 22.0f);
             ImGui::SetCursorScreenPos(ImVec2(at.x + px(44), at.y));
-            if (ui::button("Invite", Kind::Secondary, 130.0f, named && online && online->invite_argument && !room_.id.empty() && can_play(which))) {
-                play(which, invite_arguments(*online, player));
+            if (ui::button("Invite", Kind::Secondary, 130.0f, !other && named && online && online->invite_argument && !room_.id.empty() && can_play(which))) {
+                // (they have invited this player to the same game already, the invitation not answered: theirs joined,
+                // not a second match hosted, which would leave both waiting for each other. Invitations made at the
+                // same moment, before either has seen the other's, the service puts together: online/)
+                const launcher::Invitation* theirs = nullptr;
+                for (const launcher::Invitation& invitation : room_.invitations) {
+                    if (invitation.from == player.id && invitation.game == room_game(which) &&
+                        std::find(room_answered_.begin(), room_answered_.end(), invitation.code) == room_answered_.end()) {
+                        theirs = &invitation;
+                    }
+                }
+                if (theirs) {
+                    room_answered_.push_back(theirs->code);
+                    play(which, join_arguments(*online, theirs->code));
+                } else {
+                    play(which, invite_arguments(*online, player));
+                }
             }
             ImGui::SameLine(0.0f, px(10));
             if (ui::button("Block", Kind::Secondary, 100.0f)) {
@@ -4392,7 +4863,7 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
     card.end();
 }
 
-// The lobby's open matches for the game, fetched every 3 seconds while they are shown
+// The lobby's open matches for the game, fetched every few seconds while they are shown (online_every)
 void App::lobby_card(size_t which, float width, bool ready) {
     const ui::Palette& p = ui::palette();
     Slot& one = *slots_[which];
@@ -4417,6 +4888,7 @@ void App::lobby_card(size_t which, float width, bool ready) {
         const int minutes = match.waiting / 60;
         std::string waited = minutes < 1 ? Tr("Waiting for a player") : TrFormat("Waiting {} min", {std::to_string(minutes)});
         if (match.watching) waited = Tr("Match in progress");
+        waited += ping_text(match);
         const bool other = !version_matches(match.version);
         if (!match.version.empty()) {
             waited += TrFormat(". Version {}", {match.version}) +
@@ -4453,6 +4925,7 @@ void App::game_page(float width) {
     board_card(0, width);
     play_cards(0, width, ready);
     language_card(width);
+    startup_card(width);
     files_card(width);
 }
 
@@ -4483,6 +4956,192 @@ void App::language_card(float width) {
             }
         });
     card.end();
+}
+
+// Start up (startup.h): for a computer that does nothing but play, from a pad alone. The launcher opened when the player
+// signs in, full screen, straight into a game (full screen; quitting it comes back here); the computer restarted or
+// shut down from the games' menu (its System tab) and from here, each asking for a second press.
+void App::startup_card(float width) {
+    const ui::Palette& p = ui::palette();
+    ui::gap(36);
+    ui::text("START UP", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    Card card(width);
+    if (launcher::can_start_with_computer()) {
+        bool on = launcher::starts_with_computer();
+        row(width, "Open with the computer", "Opens the launcher when you sign in to the computer.", 42.0f, 24.0f, [&] {
+            if (ui::toggle("##startup_with_computer", on) && interactive_) {
+                startup_error_.clear();
+                launcher::set_starts_with_computer(!on, startup_error_);
+            }
+        });
+        inset_separator(width);
+    }
+    {
+        bool on = prefs_.get("launcher", "fullscreen") == "1";
+        row(width, "Launcher full screen", "Opens the launcher filling the screen.", 42.0f, 24.0f, [&] {
+            if (ui::toggle("##startup_fullscreen", on)) {
+                prefs_.set("launcher", "fullscreen", on ? "0" : "1");
+                prefs_.save();
+                if (interactive_) {
+                    SDL_SetWindowFullscreen(window_, !on);
+                }
+            }
+        });
+    }
+    inset_separator(width);
+    {
+        // (a port's one game is "1"; a collection's, its id)
+        std::vector<std::string> names = {Tr("None")};
+        std::vector<std::string> ids = {""};
+        if (collection_) {
+            // (another every time: any game whose ROM set is found, or any of the favourites (the star in a game's pane))
+            names.push_back(Tr("Random game"));
+            ids.push_back(kRandomGame);
+            names.push_back(Tr("Random favorite"));
+            ids.push_back(kRandomFavorite);
+        }
+        for (const auto& one : slots_) {
+            if (!collection_ || one->has_program()) {
+                names.push_back(collection_ ? one->name : std::string(Tr("Play")));
+                ids.push_back(collection_ ? one->id : std::string("1"));
+            }
+        }
+        const std::string chosen = prefs_.get("launcher", "start_game");
+        int index = 0;
+        for (size_t i = 0; i < ids.size(); i++) {
+            index = ids[i] == chosen ? static_cast<int>(i) : index;
+        }
+        row(width, collection_ ? "Start a game" : "Start the game",
+            collection_ ? "Starts it full screen as soon as the launcher opens. Quitting it comes back to the launcher. Random favorite: one of "
+                          "the games starred in the Library (any game while none is)."
+                        : "Starts it full screen as soon as the launcher opens. Quitting it comes back to the launcher.",
+            220.0f, 36.0f, [&] {
+                if (ui::dropdown("##startup_game", names, index, 220.0f)) {
+                    prefs_.set("launcher", "start_game", ids[static_cast<size_t>(index)]);
+                    prefs_.save();
+                }
+            });
+    }
+    inset_separator(width);
+    const bool power_menu = prefs_.get("launcher", "power_menu") == "1";
+    row(width, "Restart and shut down", "Restart and Shut down the computer in the game's menu (its System tab) and here, each asking for a second press.",
+        42.0f, 24.0f, [&] {
+            if (ui::toggle("##startup_power", power_menu)) {
+                prefs_.set("launcher", "power_menu", power_menu ? "0" : "1");
+                prefs_.save();
+                power_armed_ = 0;
+            }
+        });
+    if (power_menu) {
+        inset_separator(width);
+        row(width, "The computer", power_armed_ ? "Press again to go on, or anything else to stay." : "Quits the launcher too.", 352.0f, 36.0f,
+            [&] {
+                // (the ids after ###: the same button, its words changed, so that the ring stays on it)
+                const int was = power_armed_;
+                bool near = false;  // (the one pressed once still has the ring or the mouse: else it is put down)
+                if (ui::button(was == 1 ? "Press again: restart###power_restart" : "Restart###power_restart", Kind::Danger, 170.0f)) {
+                    power_armed_ = was == 1 ? 0 : 1;
+                    if (was == 1 && interactive_) {
+                        startup_error_.clear();
+                        launcher::power(launcher::Power::Restart, startup_error_);
+                    }
+                }
+                near = near || (was == 1 && (ImGui::IsItemFocused() || ImGui::IsItemHovered()));
+                ImGui::SameLine(0, px(12));
+                if (ui::button(was == 2 ? "Press again: shut down###power_shutdown" : "Shut down###power_shutdown", Kind::Danger, 170.0f)) {
+                    power_armed_ = was == 2 ? 0 : 2;
+                    if (was == 2 && interactive_) {
+                        startup_error_.clear();
+                        launcher::power(launcher::Power::Shutdown, startup_error_);
+                    }
+                }
+                near = near || (was == 2 && (ImGui::IsItemFocused() || ImGui::IsItemHovered()));
+                if ((was == 1 || was == 2) && power_armed_ == was && !near) {  // (3: the top bar's, its own)
+                    power_armed_ = 0;
+                }
+            });
+    }
+    card.end();
+    if (!startup_error_.empty()) {
+        ui::gap(10);
+        ui::text(startup_error_.c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
+    }
+}
+
+// The Start up card's game, once, when the launcher opens: started as soon as its file is checked and usable (given up
+// after a while without one, so that the launcher is left as it is)
+void App::start_game_step() {
+    if (!start_game_pending_ || !interactive_) {
+        return;
+    }
+    static const Uint64 opened = SDL_GetTicks();
+    std::string id = prefs_.get("launcher", "start_game");
+    if (collection_ && (id == kRandomGame || id == kRandomFavorite)) {
+        // (a random one: chosen once every game's set is checked, from those that can be played; the favourites', if
+        // any of them can)
+        if (SDL_GetTicks() - opened > 15000) {
+            start_game_pending_ = false;
+            return;
+        }
+        std::vector<size_t> any, favorites;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (size_t i = 0; i < slots_.size(); i++) {
+                if (slots_[i]->checking) {
+                    return;
+                }
+            }
+            for (size_t i = 0; i < slots_.size(); i++) {
+                const Slot& one = *slots_[i];
+                if (one.has_program() && mod_base(i) == std::string::npos && !one.file_path.empty() && one.file.usable()) {
+                    any.push_back(i);
+                    if (favorite(i)) {
+                        favorites.push_back(i);
+                    }
+                }
+            }
+        }
+        const std::vector<size_t>& from = id == kRandomFavorite && !favorites.empty() ? favorites : any;
+        if (from.empty()) {
+            start_game_pending_ = false;
+            return;
+        }
+        std::random_device seed;
+        const size_t pick = from[std::uniform_int_distribution<size_t>(0, from.size() - 1)(seed)];
+        // (a game folded with its versions plays the version chosen on its tile)
+        id = slots_[fold_versions() ? tile_choice(pick) : pick]->id;
+    }
+    size_t which = slots_.size();
+    for (size_t i = 0; i < slots_.size(); i++) {
+        if (collection_ ? slots_[i]->id == id : id == "1") {
+            which = i;
+        }
+    }
+    if (which == slots_.size() || SDL_GetTicks() - opened > 15000) {
+        start_game_pending_ = false;
+        return;
+    }
+    Slot& one = *slots_[which];
+    bool usable;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        usable = !one.checking && one.file.usable();
+    }
+    if (!usable || !one.has_program() || any_running()) {
+        return;
+    }
+    start_game_pending_ = false;
+    play(which, {}, true);
+}
+
+// A game's menu asked for the computer to restart or shut down (startup.h): the game has quit, so now the computer
+void App::power_after_game() {
+    const launcher::Power asked = launcher::take_power_request(folder_);
+    if (asked != launcher::Power::None && interactive_) {
+        startup_error_.clear();
+        launcher::power(asked, startup_error_);
+    }
 }
 
 // The port's notice (Description::notice), highlighted as an invitation is, its button opening the port's page
@@ -4664,7 +5323,7 @@ void App::library_page(float width) {
             file = one.file;
         }
         bool usable = !one.checking && !one.file_path.empty() && file.usable();
-        std::string status = one.checking ? std::string("Checking…") : one.file_path.empty() ? std::string(one.about->file_empty) : file.message;
+        std::string status = one.checking ? std::string("Checking…") : one.file_path.empty() ? std::string(one.about->file_empty) : file_message(one, file);
         if (!one.program_note.empty()) {
             status += "  ·  " + one.program_note; // (what the program says of itself: its row shows it)
         }
@@ -4719,23 +5378,8 @@ void App::library_page(float width) {
     tools_card(width);
     global_display_card(width);
     language_card(width);
+    startup_card(width);
     files_card(width);
-}
-
-// Whether any of the collection's tools is beside the programs (tools_card shows them)
-bool App::has_tools() const {
-#ifdef __ANDROID__
-    return false;
-#else
-    for (const launcher::Tool& tool : collection_->tools) {
-        std::error_code error;
-        if (!tool.each_game.empty() || std::filesystem::is_regular_file(program_folder_ / tool.file, error) ||
-            std::filesystem::is_regular_file(program_folder_ / ".." / "Resources" / tool.file, error)) {
-            return true;
-        }
-    }
-    return false;
-#endif
 }
 
 // A Tool's job for every game (Tool::each_game): the games whose file is set up and whose program is there, queued
@@ -4877,6 +5521,524 @@ void App::tools_card(float width) {
 #else
     (void)width;
 #endif
+}
+
+// ---- Covers (covers.h) ---------------------------------------------------------------------------
+
+// Downloads every game's cover from where the collection says (Collection::covers_url) that it has none of (`again`:
+// every downloaded one again), a game at a time, on a thread of its own; the player's own covers are never fetched over
+void App::start_covers(bool again) {
+    if (covers_running_ || !collection_ || !collection_->covers_url) {
+        return;
+    }
+    if (covers_thread_.joinable()) {
+        covers_thread_.join();
+    }
+    const std::filesystem::path covers = launcher::covers_folder(folder_);
+    std::vector<std::pair<std::filesystem::path, std::string>> games;  // (where it goes, its cover's address)
+    for (const auto& one : slots_) {
+        if (one->id.empty() || !one->mod_of.empty() || one->cover_name.empty() || launcher::own_cover(covers, one->id)) {
+            continue;  // (a mod or a version shows its game's; the player's own is the one shown)
+        }
+        // (each of its covers to choose from, those not downloaded yet)
+        const std::vector<std::string> names = launcher::cover_names(one->cover_name);
+        for (size_t n = 0; n < names.size(); n++) {
+            const std::filesystem::path to = launcher::downloaded_cover(covers, one->id, static_cast<int>(n));
+            std::error_code error;
+            if (again || !std::filesystem::is_regular_file(to, error)) {
+                games.emplace_back(to, launcher::cover_url(collection_->covers_url, names[n]));
+            }
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        covers_note_.clear();
+    }
+    covers_done_ = covers_got_ = covers_missing_ = 0;
+    covers_total_ = static_cast<int>(games.size());
+    if (games.empty()) {
+        return;
+    }
+    covers_stop_ = false;
+    covers_running_ = true;
+    covers_thread_ = std::thread([this, games] {
+        std::string stopped;
+        for (const auto& game : games) {
+            if (stopping_ || covers_stop_) {
+                break;
+            }
+            std::string error;
+            const launcher::Downloaded got = launcher::download_cover(game.second, game.first, error);
+            if (got == launcher::Downloaded::Got) {
+                covers_got_++;
+            } else if (got == launcher::Downloaded::NotFound) {
+                covers_missing_++;
+            } else {
+                stopped = error;  // (no answer: the rest would be the same)
+                break;
+            }
+            covers_done_++;
+        }
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            covers_note_ = stopped;
+        }
+        covers_running_ = false;
+    });
+}
+
+// The download's thread, ended; the tiles' pictures looked for again while it downloads. The first time in a run that
+// the Library shows covers, those missing are downloaded by themselves.
+void App::covers_step() {
+    // (Android too: its curl is the app's, Curl.java, which -o and -w as this asks for)
+    if (!covers_asked_ && cover_pictures() && collection_->covers_url) {
+        covers_asked_ = true;
+        start_covers(false);
+    }
+    if (covers_done_ != covers_seen_) {
+        covers_seen_ = covers_done_;
+        for (auto& picture : pictures_) {
+            picture.second.looked = 0;
+        }
+    }
+    if (!covers_running_ && covers_thread_.joinable()) {
+        covers_thread_.join();
+        for (auto& picture : pictures_) {
+            picture.second.looked = 0;
+        }
+    }
+}
+
+// The Tools tab's Covers card: the folder of the player's own covers, and the download of the others
+void App::covers_card(float width) {
+    if (!collection_) {
+        return;
+    }
+    const ui::Palette& p = ui::palette();
+    const std::filesystem::path covers = launcher::covers_folder(folder_);
+    ui::gap(24);
+    ui::text("COVERS", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    Card card(width);
+#ifndef __ANDROID__
+    row(width, "Your own covers",
+        "A PNG named after a game (the folder's games.txt lists each one's name, as sf2.png) is its cover, in place of any other. "
+        "Tall ones look best, 2:3, as 600 x 900. Shown with Filter & Sort > Pictures > Cover.",
+        110.0f, 36.0f, [&] {
+            if (ui::button("Show", Kind::Secondary, 110.0f) && interactive_) {
+                std::error_code error;
+                std::filesystem::create_directories(covers, error);
+                std::ofstream list(covers / "games.txt");
+                list << "Each game's cover file. Shown with Filter & Sort > Pictures > Cover.\n\n";
+                for (size_t which : order_) {
+                    const Slot& one = *slots_[which];
+                    if (!one.id.empty() && one.mod_of.empty()) {
+                        list << one.id << ".png  " << one.name << "\n";
+                    }
+                }
+                SDL_OpenURL(file_url(covers).c_str());
+            }
+        });
+#else
+    // (no file manager: the covers folder, filled from a computer over USB)
+    std::string shown = ui::fit_start(covers.u8string(), Font::Regular, ui::size::kDetail, width - px(18 * 2));
+    row(width, "Your own covers", shown.c_str(), 0.0f, 0.0f, [] {});
+#endif
+    if (collection_->covers_url) {
+        inset_separator(width);
+        std::string detail = TrFormat("The games' covers are downloaded from {} when the Library first shows covers. They are "
+                                      "not part of this launcher.",
+                                      {Tr(collection_->covers_from)});
+        std::string note;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            note = covers_note_;
+        }
+        if (covers_running_) {
+            detail = TrFormat("{} of {} games", {std::to_string(covers_done_.load()), std::to_string(covers_total_.load())});
+        } else if (covers_total_ > 0 || !note.empty()) {
+            detail = TrFormat("Downloaded {} covers; {} games have none there.", {std::to_string(covers_got_.load()), std::to_string(covers_missing_.load())});
+            if (!note.empty()) {
+                detail += " " + TrFormat("Stopped: {}.", {Tr(note)});
+            }
+        }
+        layout::row_more(
+            width, "Download covers", detail.c_str(), 150.0f, 36.0f,
+            [&] {
+                if (covers_running_) {
+                    if (ui::button(covers_stop_ ? "Stopping..." : "Stop", Kind::Secondary, 150.0f)) {
+                        covers_stop_ = true;  // (after the game it is on)
+                    }
+                } else if (ui::button("Download", Kind::Secondary, 150.0f) && interactive_) {
+                    start_covers(ImGui::GetIO().KeyShift);  // (with Shift: every downloaded one again)
+                }
+            },
+            [&](float text_width) {
+                if (covers_running_) {
+                    ui::gap(8);
+                    ui::progress_bar(ImHashStr("covers-progress"),
+                                     covers_total_ ? static_cast<float>(covers_done_) / static_cast<float>(covers_total_) : 0.0f,
+                                     text_width / ui::scale(), 6.0f);
+                }
+            });
+    }
+    card.end();
+}
+
+// ---- The Tools tab -------------------------------------------------------------------------------
+
+// Every game's saved scenes and replays, looked for again every few seconds while the tab shows
+void App::saved_look() {
+    const Uint64 now = SDL_GetTicks();
+    if (saved_looking_.valid() || (saved_looked_ && now - saved_looked_ < 5000)) {
+        return;
+    }
+    saved_looked_ = now ? now : 1;
+    // (a game keeps them in the saves folder the launcher gives it, --saves, or in its own folder: tile_picture)
+    std::vector<std::pair<size_t, std::filesystem::path>> folders;
+    std::set<std::filesystem::path> seen;
+    for (size_t which = 0; which < slots_.size(); which++) {
+        if (!slots_[which]->has_program() || !seen.insert(slots_[which]->folder).second) {
+            continue;
+        }
+        folders.push_back({which, slots_[which]->folder / "saves"});
+        folders.push_back({which, slots_[which]->folder});
+    }
+    const bool scenes = collection_->scene_viewer != nullptr;
+    const auto replays = collection_->replay_argument ? collection_->replays : nullptr;
+    saved_looking_ = std::async(std::launch::async, [folders = std::move(folders), scenes, replays] {
+        SavedThings found;
+        for (const auto& [which, folder] : folders) {
+            if (scenes) {
+                for (recomp::scenes::Saved& one : recomp::scenes::List(folder / "exports")) {
+                    found.scenes.push_back({which, std::move(one)});
+                }
+            }
+            if (replays) {
+                for (launcher::SavedReplay& one : replays(folder)) {
+                    found.replays.push_back({which, std::move(one)});
+                }
+            }
+        }
+        std::stable_sort(found.scenes.begin(), found.scenes.end(),
+                         [](const SavedScene& a, const SavedScene& b) { return a.scene.when > b.scene.when; });
+        std::stable_sort(found.replays.begin(), found.replays.end(),
+                         [](const SavedReplay& a, const SavedReplay& b) { return a.replay.when > b.replay.when; });
+        wake();
+        return found;
+    });
+}
+
+// Each frame: what the threads have done (a scene opened goes on to the browser whichever tab shows)
+void App::saved_step() {
+    const auto ready = [](const auto& future) {
+        return future.valid() && future.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    };
+    if (ready(saved_looking_)) {
+        saved_ = saved_looking_.get();
+        videos_made_.clear();
+        saved_known_ = true;
+    } else if (saved_looking_.valid() || scene_opening_.valid()) {
+        ui::request_frames(2);
+    }
+    if (ready(scene_opening_)) {
+        const Opened opened = scene_opening_.get();
+        scene_opened_.clear();
+        scene_error_ = opened.why;
+        if (opened.why.empty()) {
+            if (!interactive_) {  // (pictures for a test open nothing)
+                std::fprintf(stderr, "scene viewer: %s\n", opened.page.u8string().c_str());
+            } else if (!SDL_OpenURL(file_url(opened.page).c_str())) {
+                scene_error_ = SDL_GetError();
+            }
+        }
+    }
+}
+
+void App::open_scene(const recomp::scenes::Saved& scene) {
+    if (scene_opening_.valid()) {
+        return;
+    }
+    scene_error_.clear();
+    scene_opened_ = scene.folder;
+    scene_opening_ = std::async(std::launch::async, [viewer = recomp::scenes::Shipped(program_folder_, collection_->scene_viewer), folder = scene.folder] {
+        Opened opened;
+        opened.page = folder.parent_path().parent_path() / recomp::scenes::kPageFile;  // (beside scenes/ and stages/)
+        recomp::scenes::WritePage(viewer, folder, opened.page, opened.why);
+        wake();
+        return opened;
+    });
+}
+
+SDL_Texture* App::scene_picture(const std::filesystem::path& path) {
+    const auto known = scene_pictures_.find(path);
+    if (known != scene_pictures_.end()) {
+        return known->second;
+    }
+    SDL_Texture* texture = nullptr;
+    const auto name = path.u8string();
+    if (SDL_Surface* surface = path.empty() ? nullptr : SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()))) {
+        texture = SDL_CreateTextureFromSurface(SDL_GetRenderer(window_), surface);
+        SDL_DestroySurface(surface);
+    }
+    scene_pictures_[path] = texture;
+    return texture;
+}
+
+// How many rows of each list show before Show all
+static constexpr size_t kSavedRows = 6;
+
+// "2026-12-03 21:40", in the player's time
+static std::string saved_when(std::time_t when) {
+    char text[32] = "";
+    if (const std::tm* local = std::localtime(&when)) {
+        std::strftime(text, sizeof text, "%Y-%m-%d %H:%M", local);
+    }
+    return text;
+}
+
+void App::scenes_card(float width) {
+    const ui::Palette& p = ui::palette();
+    ui::text("SAVED SCENES", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    Card card(width);
+    std::vector<const SavedScene*> list;
+    for (const SavedScene& one : saved_.scenes) {
+        if (saved_shown(one.slot)) {
+            list.push_back(&one);
+        }
+    }
+    if (list.empty()) {
+        row(width, saved_known_ ? "No scenes saved yet" : "Looking…", saved_known_ ? collection_->scenes_hint : "", 0.0f, 0.0f, [] {});
+    }
+    const size_t shown = all_scenes_ ? list.size() : std::min(list.size(), kSavedRows);
+    const ImVec2 size(px(80), px(60));
+    for (size_t n = 0; n < shown; n++) {
+        const SavedScene& one = *list[n];
+        if (n) {
+            inset_separator(width);
+        }
+        ImGui::PushID(one.scene.folder.u8string().c_str());
+        // (its picture at the left, as on a 4:3 screen: the middle of one wider than the board's, a whole stage say)
+        const ImVec2 top = ImGui::GetCursorScreenPos();
+        const ImVec2 at = top + ImVec2(px(18), px(10));
+        const float across = size.x + px(18);
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(at, at + size, p.control, px(6));
+        if (ImGui::IsRectVisible(at, at + size)) {
+            float w = 0, h = 0;
+            SDL_Texture* texture = scene_picture(one.scene.picture);
+            if (texture && SDL_GetTextureSize(texture, &w, &h) && w > 0 && h > 0) {
+                constexpr float kBoard = 384.0f / 224.0f;
+                const float shape = w / h;
+                const float cut = shape > kBoard ? (1.0f - kBoard / shape) / 2 : 0.0f;
+                const float inset = shape < 1.0f ? (size.x - size.y * shape) / 2 : 0.0f;  // (an upright board's)
+                draw->AddImageRounded(reinterpret_cast<ImTextureID>(texture), at + ImVec2(inset, 0), at + ImVec2(size.x - inset, size.y),
+                                      ImVec2(cut, 0), ImVec2(1 - cut, 1), IM_COL32_WHITE, px(6));
+            }
+        }
+        std::string what = Tr("Scene");
+        if (one.scene.kind == recomp::scenes::Saved::Clip) {
+            char seconds[16];
+            std::snprintf(seconds, sizeof seconds, "%.1f", one.scene.seconds);
+            what = TrFormat("Clip, {} seconds", {seconds});
+        } else if (one.scene.kind == recomp::scenes::Saved::Stage) {
+            what = one.scene.stage.empty() ? Tr("Whole stage") : TrFormat("Whole stage: {}", {one.scene.stage});
+        }
+        what += " · " + saved_when(one.scene.when);
+        ImGui::SetCursorScreenPos(top + ImVec2(across, px(8)));  // (its two lines beside the picture's middle)
+        const bool opening = scene_opened_ == one.scene.folder;
+        row(width - across, slots_[one.slot]->name.c_str(), what.c_str(), 110.0f, 36.0f, [&] {
+            if (ui::button(opening ? "Opening…" : "Open", Kind::Secondary, 110.0f, !scene_opening_.valid())) {
+                open_scene(one.scene);
+            }
+        });
+        const float bottom = std::max(ImGui::GetItemRectMax().y, at.y + size.y + px(10));
+        ImGui::SetCursorScreenPos(top);
+        ImGui::Dummy(ImVec2(width, bottom - top.y));
+        ImGui::PopID();
+    }
+    if (list.size() > kSavedRows) {
+        inset_separator(width);
+        row(width, TrFormat("{} of {} shown", {std::to_string(shown), std::to_string(list.size())}).c_str(), "", 110.0f, 28.0f, [&] {
+            if (ui::button(all_scenes_ ? "Show fewer##scenes" : "Show all##scenes", Kind::Secondary, 110.0f, true, 28.0f)) {
+                all_scenes_ = !all_scenes_;
+            }
+        });
+    }
+    card.end();
+    if (!scene_error_.empty()) {
+        ui::gap(10);
+        ui::text(scene_error_.c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
+    }
+    ui::gap(24);
+}
+
+void App::replays_card(float width) {
+    const ui::Palette& p = ui::palette();
+    ui::text("REPLAYS", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    Card card(width);
+    std::vector<const SavedReplay*> list;
+    for (const SavedReplay& one : saved_.replays) {
+        if (saved_shown(one.slot)) {
+            list.push_back(&one);
+        }
+    }
+    if (list.empty()) {
+        row(width, saved_known_ ? "No matches kept yet" : "Looking…", saved_known_ ? collection_->replays_hint : "", 0.0f, 0.0f, [] {});
+    }
+    const size_t shown = all_replays_ ? list.size() : std::min(list.size(), kSavedRows);
+    for (size_t n = 0; n < shown; n++) {
+        const SavedReplay& one = *list[n];
+        Slot& game = *slots_[one.slot];
+        if (n) {
+            inset_separator(width);
+        }
+        ImGui::PushID(one.replay.path.u8string().c_str());
+        std::string detail = one.replay.detail;
+        const bool running = game.game.running();
+        const bool playable = one.replay.playable && (running || can_play(one.slot));
+        if (one.replay.playable && !playable) {
+            detail += "\n" + std::string(Tr("This game isn't set up: choose its file first."));
+        }
+        const bool exporting = exporting_.slot == one.slot && running;
+        const bool exportable = playable && collection_->export_argument;
+        row(
+            width, game.name.c_str(), detail.c_str(), playable ? (exportable ? 230.0f : 110.0f) : 0.0f, 36.0f,
+            [&] {
+                if (playable && ui::button(exporting ? "Exporting##watch" : running ? "Running" : "Watch", Kind::Secondary, 110.0f, !running)) {
+                    replay_slot_ = one.slot;
+                    play(one.slot, {collection_->replay_argument, one.replay.path.u8string()});
+                }
+                if (exportable) {
+                    ImGui::SameLine(0.0f, px(10));
+                    export_button(one, running);
+                }
+            },
+            !playable);
+        ImGui::PopID();
+    }
+    if (list.size() > kSavedRows) {
+        inset_separator(width);
+        row(width, TrFormat("{} of {} shown", {std::to_string(shown), std::to_string(list.size())}).c_str(), "", 110.0f, 28.0f, [&] {
+            if (ui::button(all_replays_ ? "Show fewer##replays" : "Show all##replays", Kind::Secondary, 110.0f, true, 28.0f)) {
+                all_replays_ = !all_replays_;
+            }
+        });
+    }
+    card.end();
+    if (replay_slot_ < slots_.size()) {
+        Slot& game = *slots_[replay_slot_];
+        if (!game.play_error.empty()) {
+            ui::gap(10);
+            ui::text((game.name + ": " + game.play_error).c_str(), Font::Regular, ui::size::kDetail, p.danger, width);
+        } else if (!game.game.running() && game.game.exit_code() != 0) {
+            stopped_note(game, width);
+        }
+    }
+    ui::gap(24);
+}
+
+// Where a replay's video goes: the saves folder's videos/ (beside replays/, where the game's own videos go), named as
+// the replay is
+std::filesystem::path App::replay_video(const std::filesystem::path& replay) {
+    std::filesystem::path name = replay.filename();
+    name.replace_extension(".mp4");
+    return replay.parent_path().parent_path() / "videos" / name;
+}
+
+// A replay's Export button: the match made into a video by its game's program with no window (how far it is, from
+// what the program prints into its log), then Show video, which opens it
+void App::export_button(const SavedReplay& one, bool running) {
+    const std::filesystem::path video = replay_video(one.replay.path);
+    Slot& game = *slots_[one.slot];
+    if (exporting_.slot == one.slot && exporting_.replay == one.replay.path) {
+        if (game.game.running()) {
+            const Uint64 now = SDL_GetTicks();
+            if (now - exporting_.read >= 500) {
+                // (the last "export: FRAME/FRAMES" line in the end of its log)
+                exporting_.read = now;
+                std::ifstream log(game.folder / "logs" / "game.log", std::ios::binary);
+                log.seekg(0, std::ios::end);
+                const std::streamoff size = log.tellg();
+                log.seekg(std::max<std::streamoff>(0, size - 4096));
+                const std::string tail((std::istreambuf_iterator<char>(log)), std::istreambuf_iterator<char>());
+                const size_t at = tail.rfind("export: ");
+                unsigned done = 0, all = 0;
+                if (at != std::string::npos && std::sscanf(tail.c_str() + at, "export: %u/%u", &done, &all) == 2 && all) {
+                    exporting_.percent = static_cast<int>(std::min<unsigned long long>(99, done * 100ull / all));
+                }
+            }
+            ui::button((std::to_string(exporting_.percent) + "%##export").c_str(), Kind::Secondary, 110.0f, false);
+            return;
+        }
+        exporting_ = {};  // (over: made, or it says why on the card, as a replay that would not play does)
+        videos_made_.clear();
+    }
+    auto made = videos_made_.find(one.replay.path);
+    if (made == videos_made_.end()) {
+        std::error_code error;
+        made = videos_made_.emplace(one.replay.path, std::filesystem::exists(video, error)).first;
+    }
+    if (made->second) {
+        if (ui::button("Show video", Kind::Secondary, 110.0f)) {
+            SDL_OpenURL(file_url(video).c_str());
+        }
+    } else if (ui::button("Export", Kind::Secondary, 110.0f, !running && exporting_.slot == std::string::npos)) {
+        replay_slot_ = one.slot;
+        exporting_ = {};
+        exporting_.slot = one.slot;
+        exporting_.replay = one.replay.path;
+        exporting_.video = video;
+        play(one.slot, {collection_->replay_argument, one.replay.path.u8string(), collection_->export_argument, video.u8string()});
+        if (!slots_[one.slot]->game.running()) {
+            exporting_ = {};  // (it did not start: the card says why)
+        }
+    }
+}
+
+void App::tools_page(float width) {
+    const bool scenes = collection_->scene_viewer && !recomp::scenes::Shipped(program_folder_, collection_->scene_viewer).empty();
+    const bool replays = collection_->replays && collection_->replay_argument;
+    if (scenes || replays) {
+        saved_look();
+        // (one game's, or every game's: those that have any)
+        std::set<size_t> have;
+        for (const SavedScene& one : saved_.scenes) {
+            have.insert(one.slot);
+        }
+        for (const SavedReplay& one : saved_.replays) {
+            have.insert(one.slot);
+        }
+        std::vector<std::string> labels = {Tr("All games")}, ids = {""};
+        for (size_t which : order_) {
+            if (have.count(which)) {
+                labels.push_back(slots_[which]->name);
+                ids.push_back(slots_[which]->id);
+            }
+        }
+        const auto chosen = std::find(ids.begin(), ids.end(), saved_game_);
+        int index = chosen == ids.end() ? 0 : static_cast<int>(chosen - ids.begin());
+        saved_game_ = ids[static_cast<size_t>(index)];
+        if (ids.size() > 2) {
+            if (ui::dropdown("##saved-game", labels, index, 300.0f)) {
+                saved_game_ = ids[static_cast<size_t>(index)];
+                all_scenes_ = all_replays_ = false;
+            }
+            ui::gap(20);
+        }
+    }
+    if (scenes) {
+        scenes_card(width);
+    }
+    if (replays) {
+        replays_card(width);
+    }
+    find_card(width);
+    tools_card(width);
+    covers_card(width);
+    files_card(width);
 }
 
 // Where the player's things are, and portable mode (folders.h)
@@ -5084,6 +6246,9 @@ void App::update_card(float width, bool top, bool always, bool titled) {
     if (news != top && !always) {
         return;
     }
+    if (news && titled && tabbed()) {
+        return;  // (the banner under the tabs says it, on this page too: update_banner)
+    }
     if (!top) {
         ui::gap(36);
     }
@@ -5153,6 +6318,92 @@ void App::update_card(float width, bool top, bool always, bool titled) {
         ui::gap(24);
     }
 }
+
+// The Tabs layout's word of a new version: in a drawer of the Library's, or a card, players didn't notice it
+float App::update_banner(float width) {
+    using State = launcher::Updater::State;
+    const launcher::Updater::Status status = updater_->status();
+    if (status.state == State::Installing) {
+        update_tried_ = true;
+    } else if (status.state != State::Failed) {
+        update_tried_ = false;
+    }
+    const bool failed = status.state == State::Failed && update_tried_;
+    const bool shown = update_news() || failed;
+    const ImGuiID slide = ImHashStr("update-banner");
+    if (!shown) {
+        ui::set_value(slide, 0.0f);
+        return 0.0f;
+    }
+    const float open = ui::animate(slide, 1.0f, 10.0f);
+    const bool running = any_running();
+    const bool working = status.state == State::Installing || status.state == State::Installed;
+    const bool roomy = width >= px(760);
+    const std::string title = failed                             ? std::string(Tr("The update didn't work"))
+                              : status.state == State::Installed ? TrFormat("Version {}, installed", {status.version})
+                                                                 : TrFormat("Version {} is out", {status.version});
+    std::string detail = Tr(status.message);
+    if ((status.state == State::Available || status.state == State::Downloaded) && running) {
+        detail += Tr(" Quit the games that are running first.");
+    } else if (status.state == State::Available && collection_ && own_page(std::clamp(page_, 0, page_count() - 1)) == Page::Online) {
+        detail = Tr("Both players of a match need the same version. Update to play the players who have the new one.");
+    }
+    // (the buttons at the right, or under the words where there's no room beside them)
+    const float side = roomy ? px(24) : px(16);
+    const float controls = px(working ? 250 : failed ? 130 : 250);
+    const float words = roomy ? width - side * 2 - controls - px(24) : width - side * 2;
+    const ImVec2 title_size = ui::text_size(title.c_str(), Font::Semibold, 16.0f, words);
+    const ImVec2 detail_size = ui::text_size(detail.c_str(), Font::Regular, ui::size::kDetail, words);
+    const float text_height = title_size.y + px(2) + detail_size.y;
+    const float control_height = working ? px(6) : px(36);
+    const float height = std::round(roomy ? std::max(text_height, px(36)) + px(22) : text_height + px(10) + control_height + px(22));
+    const float visible = std::round(height * open);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 at = origin - ImVec2(0, height - visible);  // (it comes down from behind the tabs)
+    ImGui::PushClipRect(origin, origin + ImVec2(width, visible), true);
+    ImGui::GetWindowDrawList()->AddRectFilled(at, at + ImVec2(width, height), ui::notice_color());
+    ImGui::SetCursorScreenPos(at + ImVec2(side, roomy ? std::round((height - text_height) / 2) : px(11)));
+    ui::text(title.c_str(), Font::Semibold, 16.0f, ui::notice_ink(), words);
+    ImGui::SetCursorScreenPos(at + ImVec2(side, (roomy ? std::round((height - text_height) / 2) : px(11)) + title_size.y + px(2)));
+    ui::text(detail.c_str(), Font::Regular, ui::size::kDetail, ui::notice_ink(), words);
+    const ImVec2 control = at + (roomy ? ImVec2(width - side - controls, std::round((height - control_height) / 2)) : ImVec2(side, px(11) + text_height + px(10)));
+    ImGui::SetCursorScreenPos(control);
+    ImGui::PushID("update-banner");
+    if (working) {
+        const float filled = std::clamp(static_cast<float>(status.fraction), 0.0f, 1.0f) * controls;
+        ImDrawList* list = ImGui::GetWindowDrawList();
+        list->AddRectFilled(control, control + ImVec2(controls, control_height), ui::fade(ui::notice_ink(), 0.25f), control_height / 2);
+        if (filled > 0.0f) {
+            list->AddRectFilled(control, control + ImVec2(std::max(filled, control_height), control_height), ui::notice_ink(), control_height / 2);
+        }
+    } else if (failed) {
+        if (ui::button("Check now", Kind::Notice, 130.0f, !updater_->busy())) {
+            updater_->check();
+        }
+    } else {
+        const bool releases = status.state == State::NotInstalled;
+        if (ui::button(releases ? "Releases" : "What's new", Kind::NoticeQuiet, 120.0f, !status.notes_url.empty()) && interactive_) {
+            SDL_OpenURL(status.notes_url.c_str());  // (pictures for a test open nothing)
+        }
+        ImGui::SameLine(0.0f, px(10));
+        if (releases) {
+            // (Android, a release without checksums: the new APK, for the browser to download)
+            if (!status.download_url.empty() && ui::button("Download", Kind::Notice, 120.0f) && interactive_) {
+                SDL_OpenURL(status.download_url.c_str());
+            }
+        } else if (ui::button(status.state == State::Downloaded ? "Install" : "Update", Kind::Notice, 120.0f, !running)) {
+            updater_->install();
+        }
+    }
+    ImGui::PopID();
+    ImGui::PopClipRect();
+    return visible;
+}
+
+void App::show_update() {
+    page_ = 0;
+    update_open_ = true;  // (the Tabs layout's Library: its Update drawer)
+}
 #endif
 
 bool App::update_news() const {
@@ -5205,7 +6456,71 @@ void App::controller_features_card(float width) {
     const auto wanted = [&](const std::string& name) {
         return std::any_of(about_.controller_features.begin(), about_.controller_features.end(), [&](const char* n) { return name == n; });
     };
+    // (a collection: for every game, or one game's own, its autofire off where the others have it, say)
+    size_t own_game = slots_.size();
     if (collection_) {
+        const ui::Palette& p = ui::palette();
+        std::vector<std::string> names = {Tr("Every game")};
+        std::vector<size_t> games = {slots_.size()};
+        for (size_t which : titled()) {
+            const Slot& one = *slots_[which];
+            if (mod_base(which) == std::string::npos &&
+                std::any_of(one.features.begin(), one.features.end(), [&](const recomp::FeatureInfo& f) { return wanted(f.name); })) {
+                names.push_back(own_controls(one, "") ? TrFormat("{} (its own)", {one.name}) : one.name);
+                games.push_back(which);
+            }
+        }
+        if (controls_for_ != slots_.size() && std::find(games.begin(), games.end(), controls_for_) == games.end()) {
+            controls_for_ = slots_.size();
+        }
+        int index = static_cast<int>(std::find(games.begin(), games.end(), controls_for_) - games.begin());
+        ui::text("WHICH GAMES", Font::Semibold, ui::size::kDetail, p.secondary);
+        ui::gap(10);
+        Card card(width);
+        row(width, "Set for", "Every game, or one game that keeps its own: autofire off in one game, say, where holding the button does something of its own.", 300.0f,
+            36.0f, [&] {
+                if (ui::dropdown("##controls-for", names, index, 300.0f)) {
+                    controls_for_ = games[static_cast<size_t>(index)];
+                }
+            });
+        if (controls_for_ != slots_.size()) {
+            Slot& one = *slots_[controls_for_];
+            const bool own = own_controls(one, "");
+            inset_separator(width);
+            row(width, "Its own", own ? "This game keeps these below, whatever is set for every game. Off: back to every game's."
+                                      : "Off: this game has every game's. Changing one below gives it its own.",
+                42.0f, 24.0f, [&] {
+                    if (ui::toggle("##controls-own", own)) {
+                        set_own_controls(one, !own);
+                    }
+                });
+            own_game = controls_for_;
+        }
+        card.end();
+        ui::gap(24);
+    }
+    if (own_game != slots_.size()) {
+        Slot& one = *slots_[own_game];
+        std::vector<int> values = recomp::FeatureValues(one.settings, one.features);
+        for (size_t i = 0; i < one.features.size(); i++) {
+            if (wanted(one.features[i].name)) {
+                rows.push_back({&one.features[i], values[i], "", i});
+            }
+        }
+        if (rows.empty()) {
+            return;
+        }
+        feature_list(
+            width, rows, "",
+            [&](const FeatureRow& feature, int value) {
+                if (!own_controls(one, "")) {
+                    set_own_controls(one, true);
+                }
+                set_feature(one, feature.index, value);
+            },
+            [&](const FeatureRow& feature) { return recomp::MenuChoices(one.settings, one.features[feature.index]); },
+            [&](const FeatureRow& feature, const std::vector<bool>& offered) { set_menu_choices(one, feature.index, offered); }, false);
+    } else if (collection_) {
         for (size_t i = 0; i < shared_.size(); i++) {
             if (wanted(shared_[i].info.name) && !shared_[i].where.empty()) {
                 const auto& [which, index] = shared_[i].where[0];
@@ -5780,17 +7095,25 @@ void App::browser() {
                 ui::focus_item();
             }
         }
-        for (size_t i = 0; i < browse_entries_.size(); i++) {
-            const BrowseEntry& entry = browse_entries_[i];
-            ImGui::PushID(static_cast<int>(i));
-            std::string label = ui::fit_start(entry.folder ? entry.name + "/" : entry.name, Font::Regular, ui::size::kBody, row - px(24));
-            if (ui::list_item(label.c_str(), false, row)) {
-                chosen = static_cast<int>(i);
+        // (only the rows in view are drawn: a folder of a full ROM collection has thousands of files)
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(browse_entries_.size()));
+        if (moved && !up && !browse_entries_.empty()) {
+            clipper.IncludeItemByIndex(0);
+        }
+        while (clipper.Step()) {
+            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++) {
+                const BrowseEntry& entry = browse_entries_[static_cast<size_t>(i)];
+                ImGui::PushID(i);
+                std::string label = ui::fit_start(entry.folder ? entry.name + "/" : entry.name, Font::Regular, ui::size::kBody, row - px(24));
+                if (ui::list_item(label.c_str(), false, row)) {
+                    chosen = i;
+                }
+                if (moved && !up && i == 0) {
+                    ui::focus_item();
+                }
+                ImGui::PopID();
             }
-            if (moved && !up && i == 0) {
-                ui::focus_item();
-            }
-            ImGui::PopID();
         }
         if (browse_entries_.empty()) {
             ui::gap(8);
@@ -5832,6 +7155,30 @@ void App::browser() {
     ImGui::PopStyleVar(2);
 }
 
+// Whose a setting is, the same in every place that says it: a game's own (amber, a cartridge) or every game's (the
+// accent, a globe)
+static ImU32 scope_own_color() {
+    return IM_COL32(242, 177, 82, 255);
+}
+
+static ImU32 with_alpha(ImU32 colour, int alpha) {
+    return (colour & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha) << IM_COL32_A_SHIFT);
+}
+
+static void draw_scope_icon(ImDrawList* list, ImVec2 centre, float radius, ImU32 colour, bool every) {
+    const float line = std::max(1.0f, ui::px(1.3f));
+    if (every) {
+        list->AddCircle(centre, radius, colour, 20, line);
+        list->AddLine(centre - ImVec2(radius, 0), centre + ImVec2(radius, 0), colour, line);
+        list->AddEllipse(centre, ImVec2(radius * 0.45f, radius), colour, 0.0f, 16, line);
+    } else {
+        const ImVec2 half(radius * 0.8f, radius);
+        list->AddRect(centre - half, centre + half, colour, ui::px(1.5f), line);
+        list->AddLine(centre + ImVec2(-half.x * 0.5f, -radius * 0.35f), centre + ImVec2(half.x * 0.5f, -radius * 0.35f), colour, line);
+        list->AddLine(centre + ImVec2(-half.x * 0.5f, radius * 0.2f), centre + ImVec2(half.x * 0.5f, radius * 0.2f), colour, line);
+    }
+}
+
 // ---- Features ----------------------------------------------------------------------------
 
 void App::features_page(float width) {
@@ -5853,10 +7200,42 @@ void App::features_page(float width) {
     }
     layout::heading(about_.features_name, intro.c_str(), width);
     if (tabbed() && collection_) {
+        // (whose these are: every game's, as the Library pane's EVERY GAME box says; a game's own are in its pane)
+        int game_count = 0;
+        for (size_t i = 0; i < slots_.size(); i++) {
+            game_count += slots_[i]->has_program() && shown(i) ? 1 : 0;
+        }
+        ui::gap(14);
+        ImDrawList* list = ImGui::GetWindowDrawList();
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const float text_w = width - px(56);
+        list->ChannelsSplit(2);
+        list->ChannelsSetCurrent(1);
+        draw_scope_icon(list, at + ImVec2(px(22), px(21)), px(6.5f), p.accent, true);
+        ImGui::SetCursorScreenPos(at + ImVec2(px(40), px(13)));
+        ui::text(Tr("For every game"), Font::Semibold, ui::size::kBody, p.text, text_w);
+        ImGui::SetCursorScreenPos(ImVec2(at.x + px(40), ImGui::GetCursorScreenPos().y + px(2)));
+        const std::string line = TrFormat("Everything on this page is shared by all {} games. A game's own settings are in the THIS GAME "
+                                          "ONLY box beside it in the Library, and in its in-game menu.",
+                                          {std::to_string(game_count)});
+        ui::text(line.c_str(), Font::Regular, ui::size::kDetail, p.secondary, text_w);
+        const ImVec2 end(at.x + width, ImGui::GetCursorScreenPos().y + px(13));
+        list->ChannelsSetCurrent(0);
+        list->AddRectFilled(at, end, with_alpha(p.accent, 20), px(12));
+        list->AddRect(at, end, with_alpha(p.accent, 80), px(12), std::max(1.0f, px(1)));
+        list->ChannelsMerge();
+        ImGui::SetCursorScreenPos(ImVec2(at.x, end.y));
+        ui::gap(12);
+    }
+    // (the search first, at the top of the page: above the cards and the preset, not under them)
+    feature_search_box(width);
+    ui::gap(20);
+    if (tabbed() && collection_) {
 #ifdef LAUNCHER_UPDATE_REPO
         update_card(width, true, true);  // (first, new version or not: below the features nobody saw it)
 #endif
         language_card(width);  // (every game's: at the top, not below the features)
+        startup_card(width);
         ui::gap(24);
     }
 
@@ -5903,7 +7282,8 @@ void App::features_page(float width) {
         feature_list(
             width, rows, "No optional features yet.", [&](const FeatureRow& feature, int value) { set_feature(one, feature.index, value); },
             [&](const FeatureRow& feature) { return recomp::MenuChoices(one.settings, one.features[feature.index]); },
-            [&](const FeatureRow& feature, const std::vector<bool>& offered) { set_menu_choices(one, feature.index, offered); });
+            [&](const FeatureRow& feature, const std::vector<bool>& offered) { set_menu_choices(one, feature.index, offered); }, true,
+            false);
         return;
     }
     // A collection's: each as the first game that has it has it (a note where the games differ, or not every
@@ -5937,11 +7317,25 @@ void App::features_page(float width) {
         bool differ = std::any_of(where.begin(), where.end(), [&](const auto& at) { return values[at.first][at.second] != value; });
         std::string note;
         if (where.size() < here) {
-            std::string names;
-            for (size_t k = 0; k < where.size(); k++) {
-                names += (k == 0 ? "" : k + 1 == where.size() ? Tr(" and ") : ", ") + slots_[where[k].first]->name;
+            // (the games named when there are a few, on either side; else only how many: a list of fifty names buried
+            // the row)
+            constexpr size_t kNamed = 3;
+            std::vector<size_t> in, out;
+            for (size_t which = 0; which < slots_.size(); which++) {
+                if (shown(which)) {
+                    (std::any_of(where.begin(), where.end(), [&](const auto& at) { return at.first == which; }) ? in : out).push_back(which);
+                }
             }
-            note = TrFormat("Only in {}.", {names});
+            const auto list = [&](const std::vector<size_t>& games) {
+                std::string names;
+                for (size_t k = 0; k < games.size(); k++) {
+                    names += (k == 0 ? "" : k + 1 == games.size() ? Tr(" and ") : ", ") + slots_[games[k]]->name;
+                }
+                return names;
+            };
+            note = in.size() <= kNamed    ? TrFormat("Only in {}.", {list(in)})
+                   : out.size() <= kNamed ? TrFormat("Not in {}.", {list(out)})
+                                          : TrFormat("In {} of the {} games.", {std::to_string(in.size()), std::to_string(here)});
         }
         if (differ) {
             note += std::string(note.empty() ? "" : " ") + Tr("Not the same in every game yet: what you choose here is.");
@@ -5972,7 +7366,8 @@ void App::features_page(float width) {
             for (const auto& [which, index] : shared_[feature.index].where) {
                 set_menu_choices(*slots_[which], index, offered);
             }
-        });
+        },
+        true, false);
 }
 
 // Under a kFeatureMenuChoices feature: how many of its choices the game's menu offers, and (opened) a switch for each
@@ -6019,7 +7414,10 @@ void App::menu_choices(float width, const FeatureRow& feature, std::vector<bool>
 template <typename Set, typename Offered, typename SetOffered>
 void App::feature_row(float width, const FeatureRow& feature, Set set, Offered offered, SetOffered set_offered) {
     const recomp::FeatureInfo& info = *feature.info;
+    // (by its name and its place: two rows can have one name, a collection's Slowdown with each set of choices, and their
+    // dropdowns would be one to ImGui, the second never opening)
     ImGui::PushID(info.name.c_str());
+    ImGui::PushID(static_cast<int>(feature.index));
     // (in the player's language before anything is put after it: the whole is not in the tables)
     std::string detail = Tr(info.description);
     if (!feature.note.empty()) {
@@ -6060,6 +7458,7 @@ void App::feature_row(float width, const FeatureRow& feature, Set set, Offered o
             menu_choices(width, feature, offered(feature), [&](const std::vector<bool>& to) { set_offered(feature, to); });
         }
     }
+    ImGui::PopID();
     ImGui::PopID();
 }
 
@@ -6134,15 +7533,8 @@ void App::own_shader_rows(float width, const FeatureRow& feature, const std::fun
     ImGui::PopID();
 }
 
-template <typename Set, typename Offered, typename SetOffered>
-void App::feature_list(float width, const std::vector<FeatureRow>& rows, const char* none, Set set, Offered offered, SetOffered set_offered,
-                       bool whole) {
-    const ui::Palette& p = ui::palette();
-    if (rows.empty()) {
-        ui::text(none, Font::Regular, ui::size::kBody, p.secondary, width);
-        return;
-    }
-    // (`whole`: a page of features, with the search box and a heading for each category; else a few, as one card)
+// The box the Features page is narrowed by (feature_list's words), Ctrl+F or Cmd+F going into it
+void App::feature_search_box(float width) {
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F) || ImGui::IsKeyChordPressed(ImGuiMod_Super | ImGuiKey_F)) {
         focus_search_ = true;
     }
@@ -6150,8 +7542,21 @@ void App::feature_list(float width, const std::vector<FeatureRow>& rows, const c
         ImGui::SetKeyboardFocusHere();
         focus_search_ = false;
     }
-    if (whole) {
-        ui::search_box("##search", feature_search_, sizeof(feature_search_), "Search features", width);
+    ui::search_box("##search", feature_search_, sizeof(feature_search_), "Search features", width);
+}
+
+template <typename Set, typename Offered, typename SetOffered>
+void App::feature_list(float width, const std::vector<FeatureRow>& rows, const char* none, Set set, Offered offered, SetOffered set_offered,
+                       bool whole, bool search_here) {
+    const ui::Palette& p = ui::palette();
+    if (rows.empty()) {
+        ui::text(none, Font::Regular, ui::size::kBody, p.secondary, width);
+        return;
+    }
+    // (`whole`: a page of features, with the search box and a heading for each category; else a few, as one card.
+    // `search_here`: the box over the list; else it is drawn higher up, at the top of the page: features_page)
+    if (whole && search_here) {
+        feature_search_box(width);
     }
     std::vector<std::string> words;
     if (whole) {
@@ -6338,6 +7743,33 @@ void App::write_bindings(Slot& slot, const recomp::BindTable& table, const recom
 
 // The layout the Controllers page shows, kept: every game's (a collection's: in each game's settings.ini, but
 // those given their own), or one game's own
+// A game's menu can set its buttons (button_panel.h's Set up buttons), in its own settings.ini: what it left there is the
+// layout now, the Controllers page's, and (a collection's shared one) every other game's too
+void App::bindings_after_game(size_t which) {
+    Slot& one = *slots_[which];
+    if (own_layout(which)) {
+        own_bindings_[which] = recomp::LoadBindings(one.settings.path().u8string(), one.about->bindings);
+        return;
+    }
+    const recomp::BindTable& table = shared_table();
+    const recomp::Bindings now = recomp::LoadBindings(one.settings.path().u8string(), table);
+    bool same = true;
+    for (int player = 0; player < table.players && same; player++) {
+        for (int action = 0; action < table.count && same; action++) {
+            same = now.key[player][action] == bindings_.key[player][action] && now.pad[player][action] == bindings_.pad[player][action];
+        }
+    }
+    if (same) {
+        return;
+    }
+    bindings_ = now;
+    for (size_t other = 0; other < slots_.size(); other++) {
+        if (other != which && !own_layout(other)) {
+            write_bindings(*slots_[other], table, bindings_);
+        }
+    }
+}
+
 void App::save_bindings() {
     if (bind_slot_ >= 0 && own_layout(static_cast<size_t>(bind_slot_))) {
         write_bindings(*slots_[static_cast<size_t>(bind_slot_)], bind_table(), bind_layout());
@@ -6490,8 +7922,7 @@ void App::controllers_page(float width) {
             for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && !held; b++) {
                 held = SDL_GetGamepadButton(open, static_cast<SDL_GamepadButton>(b));
             }
-            slot += held ? std::string("  ·  ") + Tr("button pressed") : "";
-            ui::request_frames(2);  // (kept live)
+            slot += held ? std::string("  ·  ") + Tr("button pressed") : "";  // (kept live by the gamepad's own events)
         }
         ImGui::PushID(i);
         const float control = players > 0 ? 300.0f : 110.0f;
@@ -6518,7 +7949,7 @@ void App::controllers_page(float width) {
         const bool setting_up = pad_setup_on_ && pad_setup_.id() == pads[i];
         if (setting_up) {
             pad_setup_shown_ = true;
-            const std::string asking = std::string(Tr("Press")) + ": " + Tr(recomp::kPadSteps[pad_setup_.step()].name);
+            const std::string asking = std::string(Tr("Press")) + ": " + Tr(pad_setup_.asking());
             const std::string detail = std::string(Tr("Step")) + " " + std::to_string(pad_setup_.step() + 1) + "/" + std::to_string(recomp::kPadStepCount) +
                                        "  ·  " + Tr("Esc cancels, Space skips; or wait 10 seconds.");
             row(width, asking.c_str(), detail.c_str(), 230.0f, 36.0f, [&] {
@@ -6563,87 +7994,12 @@ void App::controllers_page(float width) {
     }
     ui::gap(24);
 
-    if (count > 0) {
-        int index = std::min(selected_pad_, count - 1);
-        SDL_Gamepad* pad = SDL_OpenGamepad(pads[index]);  // stays open while the launcher runs
-        if (pad) {
-            ui::text("TEST", Font::Semibold, ui::size::kDetail, p.secondary);
-            ui::gap(10);
-            Card test(width);
-            const bool testing = testing_pad_ == pads[index];
-            test_shown_ = test_shown_ || testing;
-            row(width, SDL_GetGamepadNameForID(pads[index]) ? SDL_GetGamepadNameForID(pads[index]) : "?",
-                testing ? "Being tested: its buttons only show here, and move nothing else. Hold B (Circle) for a second to stop."
-                        : "Press Test (above) to try every button without moving around the launcher.",
-                0.0f, 0.0f, [] {});
-            inset_separator(width);
-            std::string pressed;
-            for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) {
-                if (SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(b))) {
-                    pressed += pressed.empty() ? "" : "  ";
-                    pressed += Tr(pad_label({b, -1}, SDL_GetGamepadType(pad)));
-                }
-            }
-            // (a trigger is pressed where a game counts it pressed: past halfway, as bindings.h's kTriggerPressed)
-            for (const SDL_GamepadAxis trigger : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
-                if (SDL_GetGamepadAxis(pad, trigger) > recomp::kTriggerPressed) {
-                    pressed += pressed.empty() ? "" : "  ";
-                    pressed += SDL_GetGamepadStringForAxis(trigger);
-                }
-            }
-            row(width, "Buttons", pressed.empty() ? "(press any button)" : pressed.c_str(), 0.0f, 0.0f, [] {});
-            inset_separator(width);
-            auto axis = [&](SDL_GamepadAxis a) { return static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f; };
-            char triggers[64];
-            std::snprintf(triggers, sizeof triggers, "left %.2f   right %.2f", axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
-            row(width, "Triggers", triggers, 0.0f, 0.0f, [] {});
-            inset_separator(width);
-            char sticks[128];
-            std::snprintf(sticks, sizeof sticks, "left %+.2f %+.2f   right %+.2f %+.2f", axis(SDL_GAMEPAD_AXIS_LEFTX), axis(SDL_GAMEPAD_AXIS_LEFTY),
-                          axis(SDL_GAMEPAD_AXIS_RIGHTX), axis(SDL_GAMEPAD_AXIS_RIGHTY));
-            row(width, "Sticks", sticks, 0.0f, 0.0f, [] {});
-            test.end();
-            ui::gap(24);
-            ui::request_frames(2);  // keep the readings live
-        }
-    }
-    // (the face buttons below are named as the gamepad of the player shown prints them: theirs, or the first one
+    // (the face buttons in Buttons are named as the gamepad of the player shown prints them: theirs, or the first one
     // connected when they have none)
     const int bind_pad = bind_player_ >= 0 && bind_player_ < players && whose[bind_player_] >= 0 ? whose[bind_player_] : 0;
     const SDL_GamepadType bind_type = bind_pad < count ? SDL_GetGamepadTypeForID(pads[bind_pad]) : SDL_GAMEPAD_TYPE_UNKNOWN;
-    SDL_free(pads);
 
-    // Which of a gamepad's buttons open the in-game menu (menu_buttons.h), in every game: Start and Select together
-    // always do (Steam often takes Guide), and the keyboard's Esc and F1 are not this choice's
-    ui::text("IN-GAME MENU", Font::Semibold, ui::size::kDetail, p.secondary);
-    ui::gap(10);
-    {
-        Card menu(width);
-        std::vector<std::string> names;
-        int index = 0;
-        const recomp::MenuButtons chosen = chosen_menu_buttons(prefs_);
-        for (const recomp::MenuButtonsChoice& choice : recomp::kMenuButtonsChoices) {
-            index = choice.value == chosen ? static_cast<int>(names.size()) : index;
-            names.push_back(choice.name);
-        }
-        row(width, "Menu button",
-#ifdef __ANDROID__
-            "The gamepad buttons that open the in-game menu. Start and Select together always do; so do the Menu button on the touch controls and the phone's Back key.",
-#else
-            "The gamepad buttons that open the in-game menu. Start and Select together always do; Esc and F1 on the keyboard too.",
-#endif
-            300.0f, 36.0f, [&] {
-                if (ui::dropdown("##menu-button", names, index, 300.0f)) {
-                    prefs_.set("launcher", "menu_button", recomp::kMenuButtonsChoices[static_cast<size_t>(index)].key);
-                    prefs_.save();
-                    use_menu_buttons(prefs_);
-                }
-            });
-        menu.end();
-    }
-    ui::gap(24);
-    controller_features_card(width);
-
+    // (each key and button: right after Connected, where a gamepad is set up, before its test)
     if (bind_slot_ >= static_cast<int>(slots_.size()) || (bind_slot_ >= 0 && !slots_[static_cast<size_t>(bind_slot_)]->has_program())) {
         bind_slot_ = -1;
     }
@@ -6822,6 +8178,95 @@ void App::controllers_page(float width) {
         }
     }
 
+    if (count > 0) {
+        int index = std::min(selected_pad_, count - 1);
+        SDL_Gamepad* pad = SDL_OpenGamepad(pads[index]);  // stays open while the launcher runs
+        if (pad) {
+            ui::text("TEST", Font::Semibold, ui::size::kDetail, p.secondary);
+            ui::gap(10);
+            Card test(width);
+            const bool testing = testing_pad_ == pads[index];
+            test_shown_ = test_shown_ || testing;
+            row(width, SDL_GetGamepadNameForID(pads[index]) ? SDL_GetGamepadNameForID(pads[index]) : "?",
+                testing ? "Being tested: its buttons only show here, and move nothing else. Hold B (Circle) for a second to stop."
+                        : "Press Test (above) to try every button without moving around the launcher.",
+                0.0f, 0.0f, [] {});
+            inset_separator(width);
+            std::string pressed;
+            for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) {
+                if (SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(b))) {
+                    pressed += pressed.empty() ? "" : "  ";
+                    pressed += Tr(pad_label({b, -1}, SDL_GetGamepadType(pad)));
+                }
+            }
+            // (a trigger is pressed where a game counts it pressed: past halfway, as bindings.h's kTriggerPressed)
+            for (const SDL_GamepadAxis trigger : {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
+                if (SDL_GetGamepadAxis(pad, trigger) > recomp::kTriggerPressed) {
+                    pressed += pressed.empty() ? "" : "  ";
+                    pressed += SDL_GetGamepadStringForAxis(trigger);
+                }
+            }
+            row(width, "Buttons", pressed.empty() ? "(press any button)" : pressed.c_str(), 0.0f, 0.0f, [] {});
+            inset_separator(width);
+            auto axis = [&](SDL_GamepadAxis a) { return static_cast<float>(SDL_GetGamepadAxis(pad, a)) / 32767.0f; };
+            char triggers[64];
+            std::snprintf(triggers, sizeof triggers, "left %.2f   right %.2f", axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+            row(width, "Triggers", triggers, 0.0f, 0.0f, [] {});
+            inset_separator(width);
+            char sticks[128];
+            std::snprintf(sticks, sizeof sticks, "left %+.2f %+.2f   right %+.2f %+.2f", axis(SDL_GAMEPAD_AXIS_LEFTX), axis(SDL_GAMEPAD_AXIS_LEFTY),
+                          axis(SDL_GAMEPAD_AXIS_RIGHTX), axis(SDL_GAMEPAD_AXIS_RIGHTY));
+            row(width, "Sticks", sticks, 0.0f, 0.0f, [] {});
+            test.end();
+            ui::gap(24);  // (the readings kept live by the gamepad's own events, each of which draws frames: main.cpp)
+        }
+    }
+    SDL_free(pads);
+
+    // Which of a gamepad's buttons open the in-game menu (menu_buttons.h), in every game: Start and Select together
+    // always do (Steam often takes Guide), and the keyboard's Esc and F1 are not this choice's
+    ui::text("IN-GAME MENU", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    {
+        Card menu(width);
+        std::vector<std::string> names;
+        int index = 0;
+        const recomp::MenuButtons chosen = chosen_menu_buttons(prefs_);
+        for (const recomp::MenuButtonsChoice& choice : recomp::kMenuButtonsChoices) {
+            index = choice.value == chosen ? static_cast<int>(names.size()) : index;
+            names.push_back(choice.name);
+        }
+        row(width, "Menu button",
+#ifdef __ANDROID__
+            "The gamepad buttons that open the in-game menu. Start and Select together always do; so do the Menu button on the touch controls and the phone's Back key.",
+#else
+            "The gamepad buttons that open the in-game menu. Start and Select together always do; Esc and F1 on the keyboard too.",
+#endif
+            300.0f, 36.0f, [&] {
+                if (ui::dropdown("##menu-button", names, index, 300.0f)) {
+                    prefs_.set("launcher", "menu_button", recomp::kMenuButtonsChoices[static_cast<size_t>(index)].key);
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
+        inset_separator(width);
+        // (on, as it always was; off for an arcade cabinet's encoder that gives two of the game's buttons as LB and RB)
+        const bool tabs = shoulder_tabs(prefs_);
+        row(width, "Shoulder buttons change tabs",
+            "LB and RB go to the tab before or after, here and in the in-game menu. Switch it off if your stick or "
+            "cabinet has game buttons wired as LB and RB. Q and E on the keyboard always do.",
+            42.0f, 24.0f, [&] {
+                if (ui::toggle("##menu-tabs", tabs)) {
+                    prefs_.set("launcher", "menu_tabs", tabs ? "0" : "1");
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
+        menu.end();
+    }
+    ui::gap(24);
+    controller_features_card(width);
+
     if (!about_.controls.empty()) {
         ui::text(about_.controls_heading, Font::Semibold, ui::size::kDetail, p.secondary);
         ui::gap(10);
@@ -6840,7 +8285,7 @@ void App::controllers_page(float width) {
 
 // ---- The Tabs layout (Description::layout) ------------------------------------------------------------
 
-// The tabs: a collection's fixed pages (Games, Online, Settings, Controllers, Multi game), a port's every page
+// The tabs: a collection's fixed pages (Games, Online, Settings, Controllers, Multi game, Tools), a port's every page
 int App::tab_count() const {
     return collection_ ? fixed_pages() : page_count();
 }
@@ -6894,10 +8339,10 @@ void App::top_bar(float width) {
     if (named) {
         ui::text(under.c_str(), Font::Regular, ui::size::kSmall, p.secondary);
     }
-    const char* own[] = {"Game", about_.features_name, "Controllers", "Library", "", "Multi game", "Online", "", ""};
+    const char* own[] = {"Game", about_.features_name, "Controllers", "Library", "", "Multi game", "Online", "", "Tools", ""};
     float x = origin.x + (named ? std::max(left + px(198), left + ui::text_size(LAUNCHER_GAME_NAME, Font::Semibold, 16.0f).x + px(34)) : px(8));
     // (a chip naming the shoulder button, where a gamepad is in use)
-    const bool pad = ui::gamepad_in_use();
+    const bool pad = ui::gamepad_in_use() && shoulder_tabs(prefs_);  // (none when LB and RB do not change tab)
     const auto chip = [&](const char* label) {
         const ImVec2 size = ui::text_size(label, Font::Semibold, ui::size::kSmall) + ImVec2(px(14), px(6));
         const ImVec2 at(x, origin.y + (height - size.y) / 2);
@@ -6925,14 +8370,13 @@ void App::top_bar(float width) {
         const float w = text.x + px(32);
         ImGui::SetCursorScreenPos(ImVec2(x, origin.y));
         ImGui::PushID(i + 7000);
+        ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));  // (no box round a tab: its underline is the one mark)
         const bool pressed = ImGui::InvisibleButton("##tab", ImVec2(w, height), ImGuiButtonFlags_EnableNav);
+        ImGui::PopStyleColor();
         const bool hovered = ImGui::IsItemHovered();
         if (focus_sidebar_ && active) {
             ui::focus_item();  // (Back from a page: onto its tab, as the Sidebar layout's rows)
             focus_sidebar_ = false;
-        }
-        if (ImGui::IsItemFocused() && ui::focus_shown()) {
-            list->AddRect(ImVec2(x + px(2), origin.y + px(10)), ImVec2(x + w - px(2), origin.y + height - px(10)), p.accent, px(8), px(2));
         }
         if (pressed && page_ != i) {
             page_ = i;
@@ -6952,10 +8396,85 @@ void App::top_bar(float width) {
         x += px(6);
         chip("RB");
     }
+    // (full screen, at the right end: a close button, as the window's would be, which a gamepad's ring reaches from the
+    // tabs; the links go left of it)
+    float right = width;
+    if (full_screen()) {
+        const float side = px(64);
+        const ImVec2 at = origin + ImVec2(width - side, 0);
+        ImGui::SetCursorScreenPos(at);
+        const bool pressed = ImGui::InvisibleButton("##close-launcher", ImVec2(side, height), ImGuiButtonFlags_EnableNav);
+        const bool hovered = ImGui::IsItemHovered();
+        const bool focused = ImGui::IsItemFocused() && ui::focus_shown();
+        if (hovered || focused) {
+            list->AddRectFilled(at + ImVec2(px(10), px(10)), at + ImVec2(side - px(10), height - px(10)), p.danger, px(8));
+        }
+        if (focused) {
+            list->AddRect(at + ImVec2(px(8), px(8)), at + ImVec2(side - px(8), height - px(8)), p.accent, px(9), px(2));
+        }
+        const ImVec2 mid = at + ImVec2(side / 2, height / 2);
+        const float arm = px(7);
+        const ImU32 ink = hovered || focused ? IM_COL32(255, 255, 255, 255) : p.secondary;
+        list->AddLine(mid - ImVec2(arm, arm), mid + ImVec2(arm, arm), ink, px(2));
+        list->AddLine(mid + ImVec2(-arm, arm), mid + ImVec2(arm, -arm), ink, px(2));
+        if (hovered) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            ImGui::SetTooltip("%s", Tr("Close the launcher"));
+        }
+        if (pressed) {
+            close_launcher();
+        }
+        right = width - side + px(8);
+    }
+    // (the Start up card's Restart and shut down on: Shut down here too, at the right, always to hand; a second press
+    // does it, and the ring or the mouse leaving it puts it down)
+    // (where there's room right of the tabs: in a narrow window, the Start up card's alone)
+    const bool armed = power_armed_ == 3;
+    const char* label = armed ? Tr("Press again: shut down") : Tr("Shut down");
+    const ImVec2 text = ui::text_size(label, Font::Semibold, ui::size::kDetail);
+    const ImVec2 size(text.x + px(48), px(36));
+    const ImVec2 at = origin + ImVec2(right - px(12) - size.x, (height - size.y) / 2);
+    if (prefs_.get("launcher", "power_menu") == "1" && at.x > x + px(16)) {
+        ImGui::SetCursorScreenPos(at);
+        const bool pressed = ImGui::InvisibleButton("##top-shutdown", size, ImGuiButtonFlags_EnableNav);
+        const bool hovered = ImGui::IsItemHovered();
+        const bool focused = ImGui::IsItemFocused() && ui::focus_shown();
+        list->AddRectFilled(at, at + size, armed ? p.danger : hovered ? p.control_hover : p.control, px(8));
+        if (focused) {
+            list->AddRect(at - ImVec2(px(3), px(3)), at + size + ImVec2(px(3), px(3)), p.accent, px(11), px(2));
+        }
+        const ImU32 ink = armed ? IM_COL32(255, 255, 255, 255) : p.danger;
+        // (the power sign: a ring open at the top, a bar through the gap)
+        const ImVec2 mid = at + ImVec2(px(18), size.y / 2);
+        // (in short lines: PathStroke's and AddPolyline's arguments are in another order in each Dear ImGui)
+        for (int i = 0; i < 16; i++) {
+            const float a0 = -1.5707963f + 0.75f + i * (6.2831853f - 1.5f) / 16, a1 = a0 + (6.2831853f - 1.5f) / 16;
+            list->AddLine(mid + ImVec2(std::cos(a0), std::sin(a0)) * px(7), mid + ImVec2(std::cos(a1), std::sin(a1)) * px(7), ink, px(2));
+        }
+        list->AddLine(mid - ImVec2(0, px(9)), mid - ImVec2(0, px(2)), ink, px(2));
+        ImGui::SetCursorScreenPos(at + ImVec2(px(34), (size.y - text.y) / 2));
+        ui::text(label, Font::Semibold, ui::size::kDetail, ink);
+        if (hovered) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            if (!startup_error_.empty()) {
+                ImGui::SetTooltip("%s", startup_error_.c_str());  // (it couldn't: why)
+            }
+        }
+        if (pressed) {
+            power_armed_ = armed ? 0 : 3;
+            if (armed && interactive_) {
+                startup_error_.clear();
+                launcher::power(launcher::Power::Shutdown, startup_error_);
+            }
+        } else if (armed && !hovered && !ImGui::IsItemFocused()) {
+            power_armed_ = 0;
+        }
+        right = at.x - origin.x - px(4);
+    }
     // (right of the tabs: where the players talk and the code, where there's room)
     if (collection_ && (collection_->community_url || collection_->repo_url)) {
         const float links = library_links_width();
-        const float at = origin.x + width - px(24) - links;
+        const float at = origin.x + right - px(24) - links;
         if (at > x + px(16)) {
             ImGui::SetCursorScreenPos(ImVec2(at, origin.y + (height - ui::text_size("Ag", Font::Regular, ui::size::kDetail).y) / 2));
             library_links(links);
@@ -6965,9 +8484,7 @@ void App::top_bar(float width) {
 
 // A game's own page (its file, its board's settings, its place in the list): from the grid's pane
 void App::open_details(size_t which) {
-    if (!slots_[which]->series.empty()) {
-        open_series(slots_[which]->series, true);  // (its row is in the list only with its series open)
-    }
+    open_to(which);
     for (int i = fixed_pages(); i < page_count(); i++) {
         size_t at = 0;
         if (own_page(i, &at) == Page::Title && at == which) {
@@ -6978,9 +8495,49 @@ void App::open_details(size_t which) {
     }
 }
 
+// The Pictures choice: launcher.ini's [games] pictures, or, with no such key, the collection's default (empty = Last
+// screen). A key set to empty is the player's choice of Last screen.
+std::string App::pictures_choice() const {
+    if (!prefs_.has("games", "pictures") && collection_ && collection_->default_pictures) {
+        return collection_->default_pictures;
+    }
+    return prefs_.get("games", "pictures");
+}
+
 // Filter & Sort > Pictures (launcher.ini's [games] pictures=title): the games' titles on their tiles
 bool App::title_pictures() const {
-    return collection_ && collection_->title_picture && prefs_.get("games", "pictures") == "title";
+    return collection_ && collection_->title_picture && pictures_choice() == "title";
+}
+
+// Filter & Sort > Pictures > Cover ([games] pictures=cover): tall tiles, each game's cover (covers.h)
+bool App::cover_pictures() const {
+    return collection_ && pictures_choice() == "cover";
+}
+
+// Which of a game's downloaded covers the player chose (launcher.ini's [covers] <id>, from 1; 0 here: the first)
+int App::cover_choice(const std::string& id) const {
+    return std::max(0, std::atoi(prefs_.get("covers", id).c_str()) - 1);
+}
+
+// A game's covers to choose from in its pane: those of its downloaded covers that are there (none while the player has
+// their own, or while the Library shows other pictures)
+int App::covers_to_choose(const Slot& game) const {
+    if (!cover_pictures() || game.cover_name.empty()) {
+        return 0;
+    }
+    const std::filesystem::path covers = launcher::covers_folder(folder_);
+    if (launcher::own_cover(covers, game.id)) {
+        return 0;
+    }
+    int count = 0;
+    std::error_code error;
+    const int names = static_cast<int>(launcher::cover_names(game.cover_name).size());
+    for (int n = 0; n < names; n++) {
+        if (std::filesystem::is_regular_file(launcher::downloaded_cover(covers, game.id, n), error)) {
+            count = n + 1;
+        }
+    }
+    return count;
 }
 
 // A title picture's pixel's width over its height: the folder's side-art.txt, a line for each picture ("title.png 0.7778")
@@ -7021,8 +8578,18 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
         std::error_code error;
         // (Pictures: Title screen: the title the game's side art was made with, in place of the others where it is there)
         double aspect = 1;
-        bool title = false;
-        if (title_pictures()) {
+        bool title = false, cover = false;
+        // (Pictures: Cover: the game's, else its game's (a mod's or a version's); else the others, whole)
+        if (cover_pictures()) {
+            const std::filesystem::path covers = launcher::covers_folder(folder_);
+            consider(launcher::find_cover(covers, one.id, cover_choice(one.id)));
+            const size_t base = mod_base(which);
+            if (best.empty() && base != std::string::npos) {
+                consider(launcher::find_cover(covers, slots_[base]->id, cover_choice(slots_[base]->id)));
+            }
+            cover = !best.empty();
+        }
+        if (best.empty() && (title_pictures() || (cover_pictures() && collection_->title_picture))) {
             for (const std::filesystem::path& in : {one.folder / "saves", one.folder}) {
                 consider(in / collection_->title_picture);
                 if (!best.empty()) {
@@ -7050,7 +8617,9 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
                 error.clear();
             }
         }
-        if (best != picture.path || best_time != picture.time) {
+        // (the same file shown another way, after Pictures changed: made again too)
+        const bool whole = title || (cover_pictures() && !cover);
+        if (best != picture.path || best_time != picture.time || whole != picture.whole || cover != picture.cover) {
             if (picture.texture) {
                 SDL_DestroyTexture(picture.texture);
                 picture.texture = nullptr;
@@ -7062,13 +8631,18 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
             picture.path = best;
             picture.time = best_time;
             picture.title = title;
+            picture.cover = cover;
+            picture.whole = whole;
+            picture.wide = false;
             if (!best.empty()) {
                 const auto name = best.u8string();  // (UTF-8, as SDL takes paths)
                 if (SDL_Surface* surface = SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()))) {
                     picture.texture = SDL_CreateTextureFromSurface(SDL_GetRenderer(window_), surface);
                     picture.w = std::max(1, static_cast<int>(std::lround(surface->w * aspect)));
                     picture.h = surface->h;
-                    if (title) {
+                    // (a cover far wider than 2:3, a landscape flyer: whole too, not cut)
+                    picture.wide = cover && surface->w * 10 > surface->h * 8;
+                    if (picture.whole || picture.wide) {
                         // (what is behind a title narrower or lower than its tile: itself, blurred, by halving it to a few pixels)
                         SDL_Surface* small = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
                         while (small && (small->w > 16 || small->h > 16)) {
@@ -7092,7 +8666,8 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
                     }
                     SDL_DestroySurface(surface);
                     if (picture.texture) {
-                        SDL_SetTextureScaleMode(picture.texture, SDL_SCALEMODE_NEAREST);  // (the board's pixels, sharp)
+                        // (the board's pixels, sharp; a cover, an illustration made smaller, smooth)
+                        SDL_SetTextureScaleMode(picture.texture, cover ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
                     }
                 }
             }
@@ -7308,11 +8883,29 @@ void App::library_sort(std::vector<size_t>& games) {
 }
 
 // The Library tab: the games as a grid of pictures, the one chosen beside it (Play, its switches, its page)
+// A five-pointed star (a favourite's mark): filled, or its outline
+static void draw_star(ImDrawList* list, ImVec2 centre, float radius, ImU32 colour, bool filled, float thickness = 1.5f) {
+    ImVec2 points[10];
+    for (int i = 0; i < 10; i++) {
+        const float r = i % 2 ? radius * 0.45f : radius;
+        const float angle = -1.5707963f + i * 0.6283185f;
+        points[i] = ImVec2(centre.x + std::cos(angle) * r, centre.y + std::sin(angle) * r);
+    }
+    if (filled) {
+        for (int i = 0; i < 10; i++) {
+            list->AddTriangleFilled(centre, points[i], points[(i + 1) % 10], colour);
+        }
+    } else {
+        for (int i = 0; i < 10; i++) {
+            list->AddLine(points[i], points[(i + 1) % 10], colour, thickness);
+        }
+    }
+}
+
 void App::library_grid(float width) {
     const ui::Palette& p = ui::palette();
     ImDrawList* list = ImGui::GetWindowDrawList();
-    // Above the grid: the links, then two drawers, closed until opened: Update (the update card; it opens by itself
-    // when a new version is found) and Filter (search; every board's games or one's; only those set up; a series,
+    // Above the grid: the links, then two drawers, closed until opened: Update (the update card) and Filter (search; every board's games or one's; only those set up; a series,
     // or Other: the games in none of those)
     {
         const ImVec2 start = ImGui::GetCursorScreenPos();
@@ -7383,30 +8976,11 @@ void App::library_grid(float width) {
             drawer_x += size.x + px(8);
         };
 #ifdef LAUNCHER_UPDATE_REPO
-        if (update_news() && !update_opened_) {
-            update_open_ = update_opened_ = true;  // (once: closed again, it stays closed)
-        }
         drawer("##update-drawer", Tr("Update"), update_open_, update_news());
 #endif
-        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty() || library_mods_;
+        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty() || library_mods_ || library_favorites_;
         drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
-        drawer("##tools-drawer", Tr("Tools"), tools_open_, false);
         line_y += px(28 + 10);
-        // (a card drawn in an open drawer, below the line of drawers: `lead` its own gap above, left out)
-        const auto in_drawer = [&](float lead, const auto& draw) {
-            ImGui::SetCursorScreenPos(start + ImVec2(0, line_y - px(lead)));
-            const float top = ImGui::GetCursorScreenPos().y;
-            draw(std::min(width, px(kContentMaxWidth)));
-            line_y += ImGui::GetCursorScreenPos().y - top - px(lead) + px(12);
-        };
-        if (tools_open_) {
-            // (where the ROM sets are looked for, the player's folder, then the collection's tools: the scene diorama)
-            in_drawer(0, [&](float w) { find_card(w); });
-            in_drawer(36 - 12, [&](float w) { files_card(w); });
-            if (has_tools()) {
-                in_drawer(24 - 12, [&](float w) { tools_card(w); });
-            }
-        }
 #ifdef LAUNCHER_UPDATE_REPO
         if (update_open_) {
             ImGui::SetCursorScreenPos(start + ImVec2(0, line_y));
@@ -7440,6 +9014,12 @@ void App::library_grid(float width) {
                     any_mod = any_mod || !slots_[which]->version;
                 }
             }
+            // (Favorites: the games starred in their panes, there being any)
+            if (!prefs_.get("games", "favorites").empty() || library_favorites_) {
+                if (pill("##favorites", Tr("Favorites"), library_favorites_)) {
+                    library_favorites_ = !library_favorites_;
+                }
+            }
             if (any_mod && pill("##mods", Tr("Has mods"), library_mods_)) {
                 library_mods_ = !library_mods_;
             }
@@ -7458,6 +9038,7 @@ void App::library_grid(float width) {
                 library_search_[0] = 0;
                 library_series_.clear();
                 library_mods_ = false;
+                library_favorites_ = false;
                 prefs_.set("games", "hardware", "");
                 prefs_.set("games", "installed_only", "0");
                 forget_filters();
@@ -7538,18 +9119,42 @@ void App::library_grid(float width) {
                 }
                 ImGui::PopID();
             }
-            // Pictures: what a game's tile shows, where the ports make the games' titles (Collection::title_picture)
-            if (collection_ && collection_->title_picture) {
-                const bool titles = title_pictures();
+            // Pictures: what a game's tile shows: its last screen, its title where the port makes the games' titles
+            // (Collection::title_picture), or its cover (covers.h), on a tall tile
+            if (collection_) {
+                std::string pictures = pictures_choice();
+                if (pictures == "title" && !collection_->title_picture) {
+                    pictures.clear();
+                }
                 heading("PICTURES");
-                for (const bool title : {false, true}) {
-                    if (pill(title ? "##titles" : "##last-screens", Tr(title ? "Title screen" : "Last screen"), titles == title) && titles != title) {
-                        prefs_.set("games", "pictures", title ? "title" : "");
+                static const char* const kPictures[][2] = {{"", "Last screen"}, {"title", "Title screen"}, {"cover", "Cover"}};
+                for (const auto& one : kPictures) {
+                    if (std::string(one[0]) == "title" && !collection_->title_picture) {
+                        continue;
+                    }
+                    ImGui::PushID(one[0]);
+                    if (pill("##pictures", Tr(one[1]), pictures == one[0]) && pictures != one[0]) {
+                        prefs_.set("games", "pictures", one[0]);
                         prefs_.save();
                         for (auto& picture : pictures_) {
                             picture.second.looked = 0;  // (looked for again now)
                         }
                     }
+                    ImGui::PopID();
+                }
+            }
+            // Card size: the games' tiles small (as they always were), medium or large ([games] card_size)
+            {
+                static const char* const kSizes[][2] = {{"", "Small"}, {"medium", "Medium"}, {"large", "Large"}};
+                const std::string size = prefs_.get("games", "card_size");
+                heading("CARD SIZE");
+                for (const auto& one : kSizes) {
+                    ImGui::PushID(one[0]);
+                    if (pill("##card-size", Tr(one[1]), size == one[0]) && size != one[0]) {
+                        prefs_.set("games", "card_size", one[0]);
+                        prefs_.save();
+                    }
+                    ImGui::PopID();
                 }
             }
             line_y += px(48);
@@ -7643,6 +9248,9 @@ void App::library_grid(float width) {
                                        if (library_mods_ && (base == std::string::npos ? !has_mod(which) : one.version)) {
                                            return true;
                                        }
+                                       if (library_favorites_ && !favorite(which)) {
+                                           return true;
+                                       }
                                        if (found(which)) {
                                            return false;
                                        }
@@ -7687,10 +9295,17 @@ void App::library_grid(float width) {
     ImGui::BeginChild("##grid", ImVec2(grid, beside ? avail : avail - pane_h - px(16)), ImGuiChildFlags_NavFlattened);
     {
         const float gap = px(14);
-        const int columns = std::max(2, static_cast<int>((grid - px(12) + gap) / (px(230) + gap)));
+        // (the narrowest a tile may be: Small, as tiles always were, then Medium and Large ([games] card_size); a Large tile
+        // fills a column alone where two would not fit)
+        const std::string card_size = prefs_.get("games", "card_size");
+        // (with Pictures > Cover, tall tiles: a cover's 2:3, narrower so as many show)
+        const bool covers = cover_pictures();
+        const float least = covers ? (card_size == "large" ? px(300) : card_size == "medium" ? px(220) : px(160))
+                                   : (card_size == "large" ? px(440) : card_size == "medium" ? px(320) : px(230));
+        const int columns = std::max(card_size.empty() ? 2 : 1, static_cast<int>((grid - px(12) + gap) / (least + gap)));
         const float tile_w = std::floor((grid - px(12) - gap * (columns - 1)) / columns);
-        const float picture_h = std::round(tile_w * 0.58f);
-        const float tile_h = picture_h + px(58);
+        const float picture_h = std::round(tile_w * (covers ? 1.5f : 0.58f));
+        const float tile_h = picture_h + px(78);  // (under the picture: its name, its series, how it stands)
         const ImVec2 origin = ImGui::GetCursorScreenPos() + ImVec2(px(4), px(4));
         ImDrawList* draw = ImGui::GetWindowDrawList();
         for (size_t k = 0; k < games.size(); k++) {
@@ -7710,6 +9325,7 @@ void App::library_grid(float width) {
             ImGui::SetCursorScreenPos(at);
             ImGui::PushID(static_cast<int>(which));
             ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));  // (the one ring is ours, drawn below)
+            ImGui::SetNextItemAllowOverlap();  // (the favourite's star is a button over it)
             const bool pressed = ImGui::InvisibleButton("##tile", ImVec2(tile_w, tile_h), ImGuiButtonFlags_EnableNav);
             const bool by_nav = pressed && ImGui::GetCurrentContext()->NavActivateId == ImGui::GetItemID();
             ImGui::PopStyleColor();
@@ -7736,6 +9352,19 @@ void App::library_grid(float width) {
             if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && usable && !one.game.running()) {
                 play(chosen);
             }
+            // (the star at the picture's top right: a press makes the game a favourite, or no longer one; the mouse's
+            // only, a gamepad has the pane's)
+            // (on a pixel's middle: the disc and the star's lines spread evenly round it)
+            const ImVec2 star_centre(std::round(at.x + tile_w - px(20)) + 0.5f, std::round(at.y + px(20)) + 0.5f);
+            ImGui::SetCursorScreenPos(star_centre - ImVec2(px(16), px(16)));
+            const bool star_pressed = ImGui::InvisibleButton("##star", ImVec2(px(32), px(32)));
+            const bool star_hovered = ImGui::IsItemHovered();
+            if (star_pressed) {
+                set_favorite(which, !favorite(which));
+            }
+            if (star_hovered) {
+                ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            }
             ImGui::PopID();
             const bool picked = picked_game_ == which;
             draw->AddRectFilled(at, at + ImVec2(tile_w, tile_h), hovered ? p.control : p.surface, px(12));
@@ -7746,7 +9375,7 @@ void App::library_grid(float width) {
             if (texture && pw > 0 && ph > 0) {
                 // (cut to the tile's shape, from the middle; a title's: whole, over that, blurred and dimmed)
                 const Picture& picture = pictures_[slots_[chosen]->id];
-                const bool title = picture.title;
+                const bool title = picture.whole || picture.wide;
                 const ImTextureRef image(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(texture)));
                 const float want = tile_w / picture_h, have = static_cast<float>(pw) / static_cast<float>(ph);
                 ImVec2 uv0(0, 0), uv1(1, 1);
@@ -7779,10 +9408,21 @@ void App::library_grid(float width) {
                 }
                 const ImVec4 tint = ImColor::HSV(static_cast<float>(hash % 360) / 360.0f, 0.32f, usable ? 0.24f : 0.15f);
                 draw->AddRectFilled(pic_min, pic_max, ImGui::ColorConvertFloat4ToU32(tint), px(12), ImDrawFlags_RoundCornersTop);
-                ImGui::PushClipRect(pic_min, pic_max, true);
-                ImGui::SetCursorScreenPos(pic_min + ImVec2(px(14), px(12)));
-                ui::text(game.name.c_str(), Font::Semibold, 18.0f, usable ? p.text : p.secondary, tile_w - px(28));
-                ImGui::PopClipRect();
+            }
+            // (a pill: a label on a dark, see-through ground with round ends, as the picture's tags; its width returned)
+            const auto pill = [&](ImVec2 where, const char* label, ImU32 ink) {
+                const ImVec2 size = ui::text_size(label, Font::Semibold, ui::size::kSmall) + ImVec2(px(14), px(6));
+                draw->AddRectFilled(where, where + size, IM_COL32(8, 10, 14, 200), size.y / 2);
+                ImGui::SetCursorScreenPos(where + ImVec2(px(7), px(3)));
+                ui::text(label, Font::Semibold, ui::size::kSmall, ink);
+                return size.x;
+            };
+            {
+                // (the favourite's star, on a dark disc: filled for a favourite, an outline to make one)
+                const bool on = favorite(which);
+                draw->AddCircleFilled(star_centre, px(14), IM_COL32(8, 10, 14, star_hovered ? 230 : 200));
+                draw_star(draw, star_centre, px(9),
+                          on ? IM_COL32(255, 200, 60, 255) : IM_COL32(255, 255, 255, star_hovered ? 230 : 140), on);
             }
             if (!one.hardware.empty()) {
                 const ImVec2 tag = ui::text_size(one.hardware.c_str(), Font::Semibold, ui::size::kSmall) + ImVec2(px(12), px(6));
@@ -7791,43 +9431,48 @@ void App::library_grid(float width) {
                 ImGui::SetCursorScreenPos(tag_at + ImVec2(px(6), px(3)));
                 ui::text(one.hardware.c_str(), Font::Semibold, ui::size::kSmall, p.secondary);
             }
-            // (a folded tile's versions and mods, counted at its picture's top left: "+1 version · +2 mods")
+            // (how it stands, at the tile's foot, when there is more to say than that it is ready: playing, being
+            // checked, no ROM set, or the version or mod it starts)
+            const std::string status = one.game.running() ? std::string(Tr("Playing…"))
+                                       : one.checking     ? std::string(Tr("Checking…"))
+                                       : !usable          ? std::string(Tr("No ROM set"))
+                                       : fold && chosen != which ? short_name(chosen)
+                                       : mod_base(which) != std::string::npos
+                                           ? TrFormat(one.version ? "Version of {}" : "Mod of {}", {slots_[mod_base(which)]->name})
+                                           : std::string();
+            // (a folded tile's versions and mods at the picture's top left, each a badge of its own)
             if (fold) {
                 int versions = 0, mods = 0;
                 for (size_t other : mods_in_library(which)) {
                     (slots_[other]->version ? versions : mods)++;
                 }
-                std::string badge;
+                float x = px(8);
                 if (versions > 0) {
-                    badge = versions == 1 ? std::string(Tr("+1 version")) : TrFormat("+{} versions", {std::to_string(versions)});
+                    const std::string label = versions == 1 ? std::string(Tr("+1 version")) : TrFormat("+{} versions", {std::to_string(versions)});
+                    x += pill(pic_min + ImVec2(x, px(8)), label.c_str(), p.text) + px(6);
                 }
                 if (mods > 0) {
-                    badge += (badge.empty() ? "" : "  ·  ") + (mods == 1 ? std::string(Tr("+1 mod")) : TrFormat("+{} mods", {std::to_string(mods)}));
-                }
-                if (!badge.empty()) {
-                    const ImVec2 tag = ui::text_size(badge.c_str(), Font::Semibold, ui::size::kSmall) + ImVec2(px(12), px(6));
-                    const ImVec2 tag_at = pic_min + ImVec2(px(8), px(8));
-                    draw->AddRectFilled(tag_at, tag_at + tag, IM_COL32(8, 10, 14, 200), px(6));
-                    ImGui::SetCursorScreenPos(tag_at + ImVec2(px(6), px(3)));
-                    ui::text(badge.c_str(), Font::Semibold, ui::size::kSmall, p.secondary);
+                    const std::string label = mods == 1 ? std::string(Tr("+1 mod")) : TrFormat("+{} mods", {std::to_string(mods)});
+                    pill(pic_min + ImVec2(x, px(8)), label.c_str(), p.text);
                 }
             }
-            // (under the picture its name, which a tile with no picture has on it already, and how it stands)
-            const bool named = texture != nullptr;
-            if (named) {
-                ImGui::SetCursorScreenPos(at + ImVec2(px(12), picture_h + px(10)));
-                ui::text(ui::fit_end(game.name, Font::Semibold, 14.0f, tile_w - px(24)).c_str(), Font::Semibold, 14.0f, usable ? p.text : p.secondary);
+            // Under the picture: its name, its series, and how it stands
+            float y = picture_h + px(10);
+            ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
+            ui::text(ui::fit_end(game.name, Font::Semibold, 18.0f, tile_w - px(24)).c_str(), Font::Semibold, 18.0f, usable ? p.text : p.secondary);
+            y += ui::text_size("A", Font::Semibold, 18.0f).y + px(6);
+            if (!one.series.empty()) {
+                ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
+                const std::string series = TrFormat("Series: {}", {one.series});
+                ui::text(ui::fit_end(series, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
+                         usable ? p.secondary : p.tertiary);
+                y += px(22);
             }
-            ImGui::SetCursorScreenPos(at + ImVec2(px(12), picture_h + (named ? px(31) : px(20))));
-            const std::string status = one.game.running() ? std::string(Tr("Playing…"))
-                                       : one.checking     ? std::string(Tr("Checking…"))
-                                       : usable && fold && chosen != which ? short_name(chosen)
-                                       : usable && mod_base(which) != std::string::npos
-                                           ? TrFormat(one.version ? "Version of {}" : "Mod of {}", {slots_[mod_base(which)]->name})
-                                       : usable           ? (one.series.empty() ? std::string(Tr("Ready")) : one.series)
-                                                          : std::string(Tr("No ROM set"));
-            ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
-                     usable ? p.secondary : p.tertiary);
+            if (!status.empty()) {
+                ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
+                ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
+                         usable ? p.secondary : p.tertiary);
+            }
             if (picked) {
                 draw->AddRect(at - ImVec2(px(2), px(2)), at + ImVec2(tile_w, tile_h) + ImVec2(px(2), px(2)), p.accent, px(14), px(3));
             } else if (focused) {
@@ -7903,9 +9548,11 @@ void App::library_pane(size_t which, float width, float height) {
     }
     if (!one.mod_url.empty()) {
         ui::gap(4);
+        const ImVec2 line = ImGui::GetCursorScreenPos();
         if (noted(ui::link("##mod-url", Tr("Get the patch"))) && interactive_) {
             SDL_OpenURL(one.mod_url.c_str());
         }
+        ImGui::SetCursorScreenPos(ImVec2(line.x, line.y + px(22)));  // (a link leaves the cursor beside it)
     }
     if (const size_t game = base == std::string::npos ? which : base; fold && !mods_in_library(game).empty()) {
         // (the tile's Version list: the game, then its versions, then its mods; the one chosen is what the tile plays)
@@ -7948,9 +9595,23 @@ void App::library_pane(size_t which, float width, float height) {
             ImGui::SetCursorScreenPos(ImVec2(line.x, line.y + px(22)));
         }
     }
+    if (usable && file.versions.size() > 1) {
+        // (the file's own versions: its regions, say)
+        std::vector<std::string> labels;
+        for (const launcher::FileVersion& version : file.versions) {
+            labels.push_back(version.name);
+        }
+        int now = static_cast<int>(file_version(one, file));
+        ui::gap(12);
+        ui::text(one.about->file_versions, Font::Semibold, ui::size::kSmall, p.secondary);
+        ui::gap(4);
+        if (noted(ui::dropdown("##file-version", labels, now, inner / ui::scale()))) {
+            set_file_version(one, file.versions[static_cast<size_t>(now)].id);
+        }
+    }
     ui::gap(12);
     {
-        const std::string status = one.checking ? std::string(Tr("Checking…")) : one.file_path.empty() ? std::string(one.about->file_empty) : file.message;
+        const std::string status = one.checking ? std::string(Tr("Checking…")) : one.file_path.empty() ? std::string(one.about->file_empty) : file_message(one, file);
         const ImVec2 dot = ImGui::GetCursorScreenPos() + ImVec2(px(4), px(8));
         list->AddCircleFilled(dot, px(4), usable ? p.success : one.file_path.empty() ? p.tertiary : p.danger);
         ImGui::SetCursorScreenPos(ImGui::GetCursorScreenPos() + ImVec2(px(16), 0));
@@ -7964,7 +9625,7 @@ void App::library_pane(size_t which, float width, float height) {
         const launcher::Online& online = one.about->online;
         if (online.host_argument) {
             ui::gap(10);
-            if (noted(ui::button("Host online", Kind::Secondary, inner / ui::scale(), !one.game.running()))) {
+            if (noted(ui::button("Host online", Kind::Secondary, inner / ui::scale(), !one.game.running() && !online_elsewhere(which)))) {
                 play(which, host_arguments(online));
             }
         }
@@ -7977,30 +9638,152 @@ void App::library_pane(size_t which, float width, float height) {
             }
         }
     }
-    // (its Display switches: Full screen, Widescreen)
-    if (!one.about->display.empty()) {
+    // (a collection's pane in two boxes, so it is plain whose a setting is: THIS GAME ONLY (its star, its cover, its
+    // own switches, its page) and EVERY GAME (the global switches, Toggle::global, which change every game at once))
+    const bool split = collection_ != nullptr;
+    const float pad = split ? px(12) : 0.0f;
+    const float row_w = inner - 2 * pad;
+    int game_count = 0;
+    for (size_t i = 0; i < slots_.size(); i++) {
+        game_count += collection_ && slots_[i]->has_program() && shown(i) ? 1 : 0;
+    }
+    ImVec2 box_at;
+    auto box_begin = [&](const char* label, ImU32 color, bool every) {
+        ui::gap(16);
+        const ImVec2 head = ImGui::GetCursorScreenPos();
+        draw_scope_icon(list, head + ImVec2(px(6), px(7)), px(5.5f), color, every);
+        ImGui::SetCursorScreenPos(head + ImVec2(px(17), 0));
+        ui::text(label, Font::Semibold, ui::size::kSmall, color);
+        ImGui::SetCursorScreenPos(ImVec2(head.x, ImGui::GetCursorScreenPos().y));
+        ui::gap(6);
+        box_at = ImGui::GetCursorScreenPos();
+        list->ChannelsSplit(2);
+        list->ChannelsSetCurrent(1);
+        ImGui::SetCursorScreenPos(box_at + ImVec2(pad, px(8)));
+    };
+    auto box_end = [&](ImU32 color) {
+        const ImVec2 end(box_at.x + inner, ImGui::GetCursorScreenPos().y + px(6));
+        list->ChannelsSetCurrent(0);
+        list->AddRectFilled(box_at, end, with_alpha(color, 16), px(10));
+        list->AddRect(box_at, end, with_alpha(color, 70), px(10), std::max(1.0f, px(1)));
+        list->ChannelsMerge();
+        ImGui::SetCursorScreenPos(ImVec2(box_at.x, end.y));
+    };
+    const ImU32 own_color = scope_own_color();
+    const ImU32 every_color = p.accent;
+    auto switch_row = [&](const launcher::Toggle& toggle) {
+        const bool on = toggle_on(one, toggle);
+        const ImVec2 row_at = ImGui::GetCursorScreenPos();
+        ImGui::SetCursorScreenPos(row_at + ImVec2(0, px(8)));
+        ui::text(Tr(toggle.title), Font::Regular, ui::size::kBody, p.text);
+        ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(44), 0));
+        ImGui::PushID(toggle.key);
+        if (noted(ui::toggle("##pane-toggle", on))) {
+            set_toggle(one, toggle, !on);
+        }
+        ImGui::PopID();
+        ImGui::SetCursorScreenPos(ImVec2(row_at.x, row_at.y + px(40)));
+    };
+    if (split) {
+        box_begin(Tr("THIS GAME ONLY"), own_color, false);
+    } else {
         ui::gap(18);
-        for (const launcher::Toggle& toggle : one.about->display) {
-            const bool on = toggle_on(one, toggle);
+    }
+    // (Favorite: its star, for the Favorites pill and Start up's Random favorite)
+    {
+        const bool on = favorite(which);
+        const ImVec2 row_at = ImGui::GetCursorScreenPos();
+        draw_star(list, row_at + ImVec2(px(9), px(19)), px(8), on ? IM_COL32(255, 200, 60, 255) : p.secondary, on);
+        ImGui::SetCursorScreenPos(row_at + ImVec2(px(26), px(8)));
+        ui::text("Favorite", Font::Regular, ui::size::kBody, p.text);
+        ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(44), 0));
+        if (noted(ui::toggle("##pane-favorite", on))) {
+            set_favorite(which, !on);
+        }
+        ImGui::SetCursorScreenPos(ImVec2(row_at.x, row_at.y + px(40)));
+    }
+    // (Cover: which of its game's covers its tile shows, where there are several to choose from: Pictures > Cover)
+    {
+        const size_t base = mod_base(which) != std::string::npos ? mod_base(which) : which;
+        const Slot& game = *slots_[base];
+        const int count = covers_to_choose(game);
+        if (count > 1) {
+            const int chosen = std::min(cover_choice(game.id), count - 1);
             const ImVec2 row_at = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(row_at + ImVec2(0, px(8)));
-            ui::text(Tr(toggle.title), Font::Regular, ui::size::kBody, p.text);
-            ImGui::SetCursorScreenPos(row_at + ImVec2(inner - px(44), 0));
-            ImGui::PushID(toggle.key);
-            if (noted(ui::toggle("##pane-toggle", on))) {
-                set_toggle(one, toggle, !on);
+            ui::text("Cover", Font::Regular, ui::size::kBody, p.text);
+            const std::string shown = TrFormat("{} of {}", {std::to_string(chosen + 1), std::to_string(count)});
+            const float label_w = ui::text_size(shown.c_str(), Font::Regular, ui::size::kBody).x;
+            int to = -1;
+            ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(48 * 2 + 16) - label_w, 0));
+            if (noted(ui::button("<##cover-back", Kind::Secondary, 48.0f, true, 32.0f))) {
+                to = (chosen + count - 1) % count;
             }
-            ImGui::PopID();
+            ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(48 + 8) - label_w, px(6)));
+            ui::text(shown.c_str(), Font::Regular, ui::size::kBody, p.secondary);
+            ImGui::SetCursorScreenPos(row_at + ImVec2(row_w - px(48), 0));
+            if (noted(ui::button(">##cover-next", Kind::Secondary, 48.0f, true, 32.0f))) {
+                to = (chosen + 1) % count;
+            }
+            if (to >= 0) {
+                prefs_.set("covers", game.id, std::to_string(to + 1));
+                prefs_.save();
+                for (auto& picture : pictures_) {
+                    picture.second.looked = 0;  // (its tile, and its mods' and versions', shown again now)
+                }
+            }
             ImGui::SetCursorScreenPos(ImVec2(row_at.x, row_at.y + px(40)));
         }
     }
-    ui::gap(14);
-    ui::text("Training, cheats, stages, the modes and every other option are in the game's own menu while playing: Esc, or the menu "
-             "button on a gamepad.",
-             Font::Regular, ui::size::kDetail, p.secondary, inner);
-    ui::gap(16);
-    if (noted(ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale()))) {
-        open_details(which);
+    // (its own Display switches; a port's launcher of one game: all of them)
+    for (const launcher::Toggle& toggle : one.about->display) {
+        if (!split || !toggle.global) {
+            switch_row(toggle);
+        }
+    }
+    if (split) {
+        // (its page: ROM set, board and the rest of what is its own)
+        ImGui::SetCursorScreenPos(ImVec2(box_at.x + pad, ImGui::GetCursorScreenPos().y + px(4)));
+        if (noted(ui::button("ROM set, board and more", Kind::Secondary, row_w / ui::scale()))) {
+            open_details(which);
+        }
+        ui::gap(6);
+        box_end(own_color);
+        // (the switches every game shares: here for the game about to be played, but they are every game's)
+        if (std::any_of(one.about->display.begin(), one.about->display.end(), [](const launcher::Toggle& t) { return t.global; })) {
+            box_begin(Tr("EVERY GAME"), every_color, true);
+            for (const launcher::Toggle& toggle : one.about->display) {
+                if (toggle.global) {
+                    switch_row(toggle);
+                }
+            }
+            const ImVec2 foot = ImGui::GetCursorScreenPos();
+            const std::string changes = TrFormat("Changes all {} games.", {std::to_string(game_count)});
+            ui::text(changes.c_str(), Font::Regular, ui::size::kDetail, p.secondary, row_w * 0.55f);
+            const char* more = Tr("More in Settings");
+            const float more_w = ui::text_size(more, Font::Regular, ui::size::kDetail).x;
+            const float under = ImGui::GetCursorScreenPos().y;
+            ImGui::SetCursorScreenPos(ImVec2(foot.x + row_w - more_w, foot.y));
+            if (noted(ui::link("##pane-settings", more))) {
+                page_ = place_of(Page::Features);
+                focus_page_ = ui::gamepad_in_use();
+            }
+            ImGui::SetCursorScreenPos(ImVec2(foot.x, std::max(under, ImGui::GetCursorScreenPos().y) + px(4)));
+            box_end(every_color);
+        }
+        ui::gap(12);
+        ui::text("Training, cheats, stages, the modes and every other option are in the game's own menu while playing (Esc, or the "
+                 "menu button on a gamepad), and what you change there is kept for this game.",
+                 Font::Regular, ui::size::kDetail, p.secondary, inner);
+    } else {
+        ui::gap(14);
+        ui::text("Training, cheats, stages, the modes and every other option are in the game's own menu while playing: Esc, or the menu "
+                 "button on a gamepad.",
+                 Font::Regular, ui::size::kDetail, p.secondary, inner);
+        ui::gap(16);
+        if (noted(ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale()))) {
+            open_details(which);
+        }
     }
     if (!one.play_error.empty() || (!one.game.running() && one.game.exit_code() != 0)) {
         ui::gap(12);

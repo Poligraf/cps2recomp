@@ -8,11 +8,13 @@
 // means something else, it says so.
 #pragma once
 
+#include "places.h"
 #include "game.h"
 #include "lift.h"
 #include "machine.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace sfa3 {
 
@@ -50,7 +52,7 @@ enum : uint16_t { kGameChoosing = 2, kGameMatch = 4, kMatchRound = 6, kRoundFoug
 // (009BFE: `subq.b #1` off the frames; at nothing a second goes, 009C08)
 constexpr uint32_t kClock = 0xFF8109, kClockFrames = 0xFF810A;
 constexpr uint8_t kClockFull = 99;
-constexpr uint32_t kClockTick = 0x009BFE;
+constexpr uint32_t kClockTick = At(0x009BFE);
 // From A5: the round's result (009BEE: 1 player 1 won, 2 player 2), time over (009C14)
 constexpr uint32_t kRoundResult = 0xFF810C, kTimeOver = 0xFF810D;
 // From A5: a bit for each player whose pose at the round's end is over (029E10, by the player's +101; the next round
@@ -72,6 +74,73 @@ constexpr int kFighters = 28;
 inline constexpr uint8_t kFighterNumbers[kFighters] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09,
                                                        0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x15, 0x16,
                                                        0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F};
+
+// Street Fighter Alpha 3 MAX's fighters (patched/sfa3max.cfg), with that set only: numbers of their own, past the game's
+// and in its gaps. Each seen with the cursor on its cell of the character choice's grid (8 by 8 at 01E724, as the game's;
+// in that set the cells of 40 and over choose at random, E7420) and its name plate there; Shin Akuma, who has no cell,
+// and 25 (Balrog again) with player 2's byte held at the number in a fight.
+constexpr int kAllCharacters = 0x2A;
+struct MaxFighter {
+    uint8_t number;
+    const char *name;
+};
+inline constexpr MaxFighter kMaxFighters[] = {{0x17, "Evil Ryu"}, {0x20, "Guile"},      {0x21, "Fei Long"}, {0x22, "Dee Jay"},
+                                              {0x23, "T. Hawk"},  {0x24, "Shin Akuma"}, {0x26, "Eagle"},    {0x27, "Maki"},
+                                              {0x28, "Yun"},      {0x29, "Ingrid"}};
+inline bool MaxSet() {
+    return cps2recomp::PatchedSet() == "sfa3max";
+}
+// Is `address` in the program (an animation's frame, a box table)? The game's own 4 MB, and on MAX its CPS+ windows
+// too (machine/romset.h, PlusWindowAt: the second ROM at A00000, window E at E00000-FEFFFF, F at 500000-5FFFFF), where
+// its new fighters' frames and boxes are: tested against 0x400000 alone, their moves had no attack (the frame meter
+// all startup, no hit boxes)
+inline bool InProgram(uint32_t address) {
+    if (address < 0x400000) {
+        return true;
+    }
+    return MaxSet() && ((address >= 0xA00000 && address < 0xFF0000) || (address >= 0x500000 && address < 0x600000));
+}
+// A character's name by its number (nullptr: none of the set played), and how many numbers there are
+inline const char *CharacterName(int number) {
+    if (number >= 0 && number < kCharacters && kCharacterNames[number]) {
+        return kCharacterNames[number];
+    }
+    if (MaxSet()) {
+        for (const MaxFighter &one : kMaxFighters) {
+            if (one.number == number) {
+                return one.name;
+            }
+        }
+    }
+    return nullptr;
+}
+// Alpha 3 MAX has the hit's routines (023C00-024A00 here: the stun, the counter-hit test, the damage, its random part and
+// modifiers, the push apart) copied into its second ROM, this far on (B29410 is 0240D2's `sub.w d4,0x50(a1)`, B28F8A
+// 023C4C's, B29484 024146's, B297E6 0244A8's, B29D1E 0249E0's), and its hits go through the copies: a hook on one of
+// those places is on its copy too with that set (MaxHook). Found by the health's writer in a fight (B29410) and the
+// same bytes there for each place hooked.
+constexpr uint32_t kMaxHitCopy = 0xB0533E;
+inline void MaxHook(uint32_t address, const char *name, cps2recomp::HookFn fn) {
+    if (MaxSet()) {
+        cps2recomp::AddHook(address + kMaxHitCopy, name, fn); // (interpreted code: the translator needs no block there)
+    }
+}
+inline int CharacterSpan() {
+    return MaxSet() ? kAllCharacters : kCharacters;
+}
+// The fighters in the order the menus offer them: the game's, then the set's own
+inline const std::vector<uint8_t> &FighterNumbers() {
+    static const std::vector<uint8_t> all = [] {
+        std::vector<uint8_t> list(std::begin(kFighterNumbers), std::end(kFighterNumbers));
+        if (MaxSet()) {
+            for (const MaxFighter &one : kMaxFighters) {
+                list.push_back(one.number);
+            }
+        }
+        return list;
+    }();
+    return all;
+}
 
 // The stage a match is fought on: a word, the stage's number doubled (A5+100, from A5+174 as a round is set up:
 // 0090B8). The match is made at 00B778, which takes the stage from a character (00B7FA: the table at 00BBA8, a
@@ -208,7 +277,7 @@ constexpr int kThrownRecords = 12;
 
 // The damage of a hit or a throw (0240BC: D4 off the health of the player A1; one routine for all of them: the only
 // writer of the health in fights over three made-up games of 30,000 frames, both players)
-constexpr uint32_t kTakeDamage = 0x0240D2;
+constexpr uint32_t kTakeDamage = At(0x0240D2);
 
 // The control panel as the game read it this frame, from A5: a word a player, buttons above (punches in bits 8-10,
 // kicks in 12-14) and the stick below (bit 0 right, 1 left, 2 down, 3 up)
@@ -219,13 +288,13 @@ constexpr uint32_t kPlayersIn = 0xFF80A8, kPlayersChosen = 0xFF80AC;
 
 // --- routines (addresses in the program) ---
 
-constexpr uint32_t kPlayerDispatch = 0x027CBA; // a fighting player's routine goes on by kControl (027C94: once a step for
+constexpr uint32_t kPlayerDispatch = At(0x027CBA); // a fighting player's routine goes on by kControl (027C94: once a step for
                                                // each player, a person's and the computer's; the four records in an
                                                // order drawn by the random number each step, 0277EE: HSFA's index)
-constexpr uint32_t kSetAnimation = 0x02A762;   // D0: the animation of that number in the list at A0
-constexpr uint32_t kSetReelAnimation = 0x02A75E; // D0: the animation of that number in the reelings' list
-constexpr uint32_t kAnimate = 0x02A7EA;        // the animation on by a step
-constexpr uint32_t kFly = 0x01B0C4;            // a step through the air: the place by the speeds, the speeds by their pulls
+constexpr uint32_t kSetAnimation = At(0x02A762);   // D0: the animation of that number in the list at A0
+constexpr uint32_t kSetReelAnimation = At(0x02A75E); // D0: the animation of that number in the reelings' list
+constexpr uint32_t kAnimate = At(0x02A7EA);        // the animation on by a step
+constexpr uint32_t kFly = At(0x01B0C4);            // a step through the air: the place by the speeds, the speeds by their pulls
 
 // The player is free to do anything: in charge of itself, and standing, crouching, walking or in its guarding pose
 enum : uint8_t { kControlOwn = 0x00, kControlReeling = 0x02 };

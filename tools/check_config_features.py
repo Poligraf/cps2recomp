@@ -32,6 +32,7 @@ header = r'''
 #include <iostream>
 #include <array>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>

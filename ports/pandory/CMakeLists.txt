@@ -54,7 +54,7 @@ if (NOT GAME_SOURCES)
 endif ()
 
 set(PORT_SOURCES
-    port/main.cpp port/movie.cpp port/scene.cpp port/frontend_sdl.cpp recomp-common/arcade_screen.cpp port/zoom.cpp port/menu.cpp
+    port/main.cpp port/movie.cpp port/scene.cpp port/frontend_sdl.cpp recomp-common/arcade_screen.cpp port/zoom.cpp port/menu.cpp port/bezel.cpp
     port/hud.cpp port/touch.cpp port/soundtrack.cpp port/netplay.cpp recomp-common/launcher/src/online.cpp
     recomp-common/launcher/src/run_program.cpp port/decoders.cpp recomp-common/menu.cpp recomp-common/settings.cpp runtime/game.cpp
     runtime/board.cpp video/lifts.cpp runtime/spare.cpp runtime/guest.cpp fight/frames.cpp fight/training.cpp fight/colours.cpp

@@ -3,7 +3,7 @@
 Every change to how the game plays, looks or is controlled is a switch, set in the launcher's
 Features page or in the in-game menu (Esc, `F1`, a gamepad's left stick click) and kept in
 `settings.ini`. With every one off the game runs exactly as the arcade board does. The launcher's
-presets: **Pure** (all off), **Enhanced** (the default: free play, up drops the pair and custom
+presets: **Pure** (all off), **Enhanced** (the default: free play and custom
 colours on), **Custom**.
 
 The tables are what `puzzle_fighter --list-features` prints. How features are written is in
@@ -47,7 +47,7 @@ another is started or with the menu's Reset.
 | --- | --- | --- |
 | Free play | `free_play` | Start works without a coin. On in Enhanced. |
 | Landing guide | `landing_guide` | Outlines where the two gems of the pair you are steering would come to rest if you let it fall now. |
-| Up drops the pair | `hard_drop` | Pushing the stick up puts the pair you are steering straight down where it would come to rest, and it lands at once. The computer does it too, where it would push the pair down. On in Enhanced. |
+| Up drops the pair | `hard_drop` | Pushing the stick up puts the pair you are steering straight down where it would come to rest, and it lands at once. The computer does it too, where it would push the pair down. Off unless you choose it, and never in online play. |
 | Hidden characters | `hidden_characters` | At the choice of characters a kick chooses one of the three hidden characters outright, with no code: light kick Devilot, medium kick Akuma, hard kick Dan. (The board's codes still work.) A person playing one of them sends three quarters of the usual attack, as on the board. For player 1, player 2 or both. Choices: Off, Player 1, Player 2, Both. |
 | Straight to the title | `skip_intro` | When the game starts, and when it is reset, goes straight to the title: the board's memory test, the notices, the introduction and its demonstration match are run unseen, in a second or so. |
 | Run-ahead | `run_ahead` | Shows the game a frame or two further on than it is, so that what you press is seen sooner than on the board (input lag taken away). The game runs as it does without it; it takes two or three times the processor. Off by itself in the game's own modes beyond fights and training. Choices: Off, 1 frame, 2 frames. |

@@ -113,7 +113,9 @@ namespace {
         c.a[0] = kGuardTables[Mem8(c, attacker + kInAir) ? 1 : 0];
         SetRam8(attacker + kGuardBits, Mem8(c, c.a[0] + kind));
         if (!Mem8(c, attacker + 0x08)) {
-            c.d[0] = Mem8(c, attacker + kCharacter);
+            if (!PatchCalls(c, At(0x010588))) { // (a patched set's own forms have their first form's)
+                c.d[0] = Mem8(c, attacker + kCharacter);
+            }
             SetRam8(attacker + 0x28E, Code8(c, At(0x01054C) + c.d[0]));
         }
         SetRam8(attacker + 0x5B, 1);

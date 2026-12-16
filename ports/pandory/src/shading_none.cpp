@@ -5,6 +5,7 @@
 namespace port {
 Shading::~Shading() {}
 bool Shading::Available(std::string &error) { error = "shader presets are not on this build"; return false; }
+bool Shading::Beside() { return false; }
 bool Shading::Open(SDL_Window *, std::string &error) { error = "shader presets are not on this build"; return false; }
 void Shading::Close() {}
 bool Shading::Load(const std::string &, std::string &error) { error = "shader presets are not on this build"; return false; }

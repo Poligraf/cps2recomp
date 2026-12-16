@@ -71,7 +71,7 @@ LIBS="$STAGED/jniLibs/arm64-v8a"
 rm -rf "$STAGED" && mkdir -p "$LIBS" "$STAGED/assets"
 cp "$DEPS/sdl-android/lib/libSDL3.so" "$BUILD/launcher/lib$EXE-launcher.so" "$LIBS/"
 for game in $GAMES; do
-    cp "$BUILD/game-$game/lib$game.so" "$LIBS/"
+    cp "$BUILD/games/lib$game.so" "$LIBS/"
 done
 "$STRIP" --strip-unneeded "$LIBS"/*.so
 add_notices "$STAGED/assets" "$BUILD/launcher"

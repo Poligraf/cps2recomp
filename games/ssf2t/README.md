@@ -77,8 +77,10 @@ the same program ([how it was made](PROGRESS.md)).
 - **The board's speed**: the processor runs as on the arcade board, so the game plays at the board's speed and
   slows down where and as much as the board does; **Slowdown → None** (Game page) gives it every clock instead.
   [More →](../../docs/TIMING.md)
-- **Run-ahead** (Game page): what you press seen a frame or two sooner than on the board, with the game running
-  exactly as without it.
+- **Run-ahead** (Game page, Input latency): what you press seen a frame or two sooner than on the board, with the game
+  running exactly as without it.
+- **One frame less** (experimental, Game page, Input latency): the picture the game holds back a frame shown at once,
+  16 ms less lag with the game exactly the same ([how it is measured](../../docs/LATENCY.md)).
 - **A custom soundtrack**: your own music in place of the board's, with the board's sound effects and voices: a
   folder of music plays as a playlist (in order or shuffled), or files named for the game's songs replace those
   songs. [The list of its songs](../../docs/SONGS.md#super-street-fighter-ii-turbo) names the music: each stage's
@@ -176,12 +178,41 @@ and the test menu shows the board's own values.
 | Continue | Off, On | On |
 | Demo sound | Off, On | Off |
 
+## Super Street Fighter II EX
+
+[Super Street Fighter II EX](https://arcadepatches.com/ssf2-ex/) by Steve Gordon (strygo) gives Akuma a place on the character
+screen (Shin and Ten Akuma by code) and adds a random choice, *Super Street Fighter II*'s three bonus stages, two more colours a
+fighter and a console mode with a title menu (Versus, Training and Options). The USA version has Grand Master Challenge's English.
+
+![EX's character screen, with Akuma chosen](../../docs/screenshots/ssf2t/ex-select.png)
+
+![The car bonus stage in EX](../../docs/screenshots/ssf2t/ex-bonus.png)
+
+The patch is not included: its kit makes the sets from your own `ssf2xj.zip`, as its readme says. Show the launcher the
+`ssf2tuc.zip` (USA) or `ssf2xuc.zip` (Japan) it makes in its `hbmame` folder. Each is then in the Version list on this game, with
+everything this port adds. To have the console mode, open the game's own test menu from the in-game menu, set GAME MODE to CONSOLE
+under EX CONFIGURATION, and press Start on EXIT. Version rc15 is the one supported.
+
+- **Hidden characters** is not in EX's menu: Akuma has his own place there, and two buttons at once choose a colour EX adds. The
+  kit's readme has the codes for Shin and Ten Akuma and the old versions.
+- **Custom colours**: the colours EX adds are the old version's two sets in the colour editor.
+- **Tournament Battle**, which links several boards, is not supported.
+
+## Grand Master Challenge, in English
+
+[Super Street Fighter II Turbo: Grand Master Challenge](https://arcadepatches.com/ssf2t-gmc/) by Steve Gordon (strygo) is Japan's
+Super Street Fighter II X in English: its win quotes, continue tips, full endings and Akuma's lines. The patch is not included: its kit makes `ssf2tgmc.zip` from your own `ssf2xj.zip`, as its readme says. Show it to the launcher; it is then
+in the Version list on this game, with everything this port adds. Version rc5 is the one supported.
+
+![A win quote in Grand Master Challenge](../../docs/screenshots/ssf2t/restoration.png)
+
 ## What you need
 
 - The ROM set `ssf2xjr1` (*Super Street Fighter II X: Grand Master Challenge*, Japan 940223): `ssf2xjr1.zip` or a folder
   with the set's files, including `ssf2xj.key`. The launcher checks every file by checksum and tells you which is
   missing or different. These sets work too: `ssf2ta` (Asia 940223), the same release for Asia, and `ssf2xj` (Japan
-  940311), a later revision whose code is the same and a few of its tables are not. Other revisions are refused: the
+  940311), a later revision whose code is the same and a few of its tables are not. The USA's `ssf2tur1` (940223) plays as
+  [a version of its own](../ssf2tur1/README.md), with the World's `ssf2t` of the same date. Other revisions are refused: the
   port is made from this program, and its features use addresses found in it.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with six buttons is recommended.

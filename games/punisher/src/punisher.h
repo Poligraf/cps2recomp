@@ -8,6 +8,7 @@
 #include "game.h"
 #include "lift.h"
 #include "machine.h"
+#include "places.h"
 
 namespace cps2recomp::punisher {
 
@@ -21,7 +22,7 @@ constexpr uint32_t kFreePlay = kVars - 0x24C4, kCoinMode = kVars - 0x24AF;
 constexpr uint8_t kCoinModeFreePlay = 9;
 // The coin set-up: works the settings out into the values the game plays by (lives, its difficulty's level...) as
 // the board starts and on the screen before a game
-constexpr uint32_t kCoinSetUp = 0x006A4E;
+constexpr uint32_t kCoinSetUp = At(0x006A4E);
 
 // The board's settings: the record the settings memory keeps (A5-7CFA, FF0306; 006BEA reads it as the board starts
 // and copies it into the variables below, 006C14), the bytes of the test menu's System Configuration page:
@@ -38,7 +39,7 @@ constexpr uint32_t kSettings = kVars - 0x7CFA;
 constexpr uint32_t kSetContinue = kVars - 0x24BA, kSetDemoSound = kVars - 0x24BB, kSetDifficulty = kVars - 0x24AB,
                    kSetLives = kVars - 0x24AC, kSetExtend = kVars - 0x24AD, kSetPlayerSelect = kVars - 0x24A8;
 // 006848: the settings are in their variables, and the coin set-up is next (the boot's; a hook)
-constexpr uint32_t kSettingsRead = 0x006848;
+constexpr uint32_t kSettingsRead = At(0x006848);
 
 // A credit's screen or a game is on (byte: 09C05A sets it as soon as a credit is in, before Start; 00AA0A clears it at
 // the game over), and the players in the game (bits, set by Start: 09C02C; none but in a game)
@@ -50,9 +51,9 @@ constexpr uint32_t kGameOn = kVars - 0x24C0, kPlayersIn = kVars - 0x24C2;
 constexpr uint32_t kStep = kVars - 0x2532;
 constexpr uint16_t kStepTitle = 4, kStepPlay = 8, kStepEnd = 0x10;
 // 007B90: a game's start (step 0), before it takes the lives and the difficulty's level
-constexpr uint32_t kGameStarts = 0x007B90;
+constexpr uint32_t kGameStarts = At(0x007B90);
 // 007C76: a game's start has set the stage (0 at a game's start; with the game's free play from a switch byte)
-constexpr uint32_t kGameBegins = 0x007C76;
+constexpr uint32_t kGameBegins = At(0x007C76);
 
 // The stage (byte): 0-5 the six stages (the number on each stage's title, less one), 7 the bonus round between
 // stages 3 and 4 (breaking barrels). 007E66 takes the next from the table at 007EA2: 0, 1, 2, 7, 3, 4, 5 in play,

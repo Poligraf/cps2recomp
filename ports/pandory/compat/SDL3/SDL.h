@@ -77,6 +77,13 @@ void *SDL_GetPointerProperty(SDL_PropertiesID id, const char *name, void *fallba
 #define SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER "SDL.process.create.stdout"
 #define SDL_PROP_PROCESS_CREATE_STDERR_NUMBER "SDL.process.create.stderr"
 SDL_PropertiesID SDL_GetWindowProperties(SDL_Window *window);
+bool SDL_MinimizeWindow(SDL_Window *window);
+bool SDL_MaximizeWindow(SDL_Window *window);
+bool SDL_RestoreWindow(SDL_Window *window);
+// (recomp-common/borderless.h takes its SDL 2 branch here: SDL2's headers' version macros are the ones seen)
+using sdl2::SDL_bool; using sdl2::SDL_TRUE; using sdl2::SDL_FALSE;
+bool SDL_SetWindowBordered(SDL_Window *window, SDL_bool bordered);
+const char *SDL_GetPlatform();
 
 // ---- windows and displays ---------------------------------------------------------------------------------------------
 typedef Uint64 SDL_WindowFlags;
@@ -167,6 +174,7 @@ using sdl2::SDL_SCANCODE_PAGEUP; using sdl2::SDL_SCANCODE_PAGEDOWN; using sdl2::
 using sdl2::SDL_SCANCODE_B; using sdl2::SDL_SCANCODE_I; using sdl2::SDL_SCANCODE_K; using sdl2::SDL_SCANCODE_L;
 using sdl2::SDL_SCANCODE_M; using sdl2::SDL_SCANCODE_2;
 using sdl2::SDL_SCANCODE_DELETE; using sdl2::SDL_SCANCODE_H; using sdl2::SDL_SCANCODE_F3;
+using sdl2::SDL_SCANCODE_F4; using sdl2::SDL_SCANCODE_4;
 const bool *SDL_GetKeyboardState(int *numkeys);
 inline Uint16 SDL_GetModState() { return (Uint16) sdl2::SDL_GetModState(); }
 bool SDL_StartTextInput(SDL_Window *window);
@@ -307,6 +315,8 @@ bool SDL_CloseIO(SDL_IOStream *stream);
 constexpr SDL_PixelFormat SDL_PIXELFORMAT_RGBA32 = SDL_PIXELFORMAT_ABGR8888; // (red in the low byte, on a little-endian ARM)
 struct SDL_Surface { Uint32 flags; SDL_PixelFormat format; int w, h, pitch; void *pixels; int refcount; void *reserved; };
 SDL_Surface *SDL_LoadPNG(const char *file);
+#undef SDL_LoadBMP // (SDL2's macro of the same name)
+SDL_Surface *SDL_LoadBMP(const char *file); // (as ABGR8888, the only format asked for)
 SDL_Surface *SDL_LoadPNG_IO(SDL_IOStream *src, bool closeio);
 SDL_Surface *SDL_ConvertSurface(SDL_Surface *surface, SDL_PixelFormat format);
 void SDL_DestroySurface(SDL_Surface *surface);

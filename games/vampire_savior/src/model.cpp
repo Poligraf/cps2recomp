@@ -33,14 +33,13 @@ namespace {
     constexpr int kStartMost = 9000; // frames after which getting to a round is given up
 
     // The characters in the menu's order (family.h), by their numbers in the game
-    consteval std::array<int, std::size(kRoster)> CharacterNumbers() {
-        std::array<int, std::size(kRoster)> numbers{};
-        for (size_t n = 0; n < std::size(kRoster); n++) {
-            numbers[n] = kRoster[n].number;
+    std::vector<int> CharacterNumbers() {
+        std::vector<int> numbers;
+        for (const Character &c : Roster()) {
+            numbers.push_back(c.number);
         }
         return numbers;
     }
-    constexpr std::array<int, std::size(kRoster)> kCharacterNumbers = CharacterNumbers();
     // The "Animation" choice: standing as in a fight, or one of the three tables
     constexpr uint32_t kAnimationTables[3] = {At(0x0BCEFA), At(0x0BCF7A), At(0x0BCE7A)};
     constexpr int kMostAnimations = 256;
@@ -85,6 +84,9 @@ namespace {
         return ExtraBase() && address >= ExtraBase() && InProgram(address);
     }
     bool InRom(uint32_t address) {
+        if (PlusBoard() && address >= Machine::kWindow) { // (Vampire Savior Arrange's own fighters, in its second ROM)
+            return InProgram(address) && !(address & 1);
+        }
         const uint32_t own = InExtra(address) ? address - ExtraBase() : address;
         return own >= At(0x100000) && own < 0x400000 && !(address & 1);
     }
@@ -147,8 +149,9 @@ namespace {
         g.starting = true;
         model::Begin();
         Wanted().stage = model::Plain(model::Background()) ? 1 : model::Background() + 1;
-        Wanted().characters[0] = kCharacterNumbers[model::Character()];
-        Wanted().characters[1] = kCharacterNumbers[(model::Character() + 1) % std::size(kCharacterNumbers)];
+        const std::vector<int> numbers = CharacterNumbers();
+        Wanted().characters[0] = static_cast<uint8_t>(numbers[model::Character()]);
+        Wanted().characters[1] = static_cast<uint8_t>(numbers[(model::Character() + 1) % numbers.size()]);
         machine.Reset();
     }
 
@@ -266,7 +269,7 @@ void RegisterModel() {
                         "a fight, or behind it so that all of it is seen. In front only at the character's own size, and not in the "
                         "colour editor.";
     d.characters = RosterChoices();
-    d.numbers = {kCharacterNumbers.begin(), kCharacterNumbers.end()};
+    d.numbers = CharacterNumbers();
     d.stages = StageChoices({});
     d.start = [](Machine &machine) {
         colours::EndEditor();
@@ -289,7 +292,7 @@ void RegisterModel() {
     d.shift = colours::EditorShift;
     d.linesInSet = kPalettesInSet;
     d.firstLine = [](Machine &) { return static_cast<int>(Ram8(Player(0) + kPaletteSlot)); };
-    d.noScan = [](int character) { return ((kFirstLineOnly >> (character & 31)) & 1) != 0; };
+    d.noScan = [](int character) { return ((FirstLineOnly() >> (character & 31)) & 1) != 0; };
     d.spareFrame = [](Machine &) { SetRam8(kClock, kClockFull); };
     model::Register(d);
 }

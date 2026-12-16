@@ -11,7 +11,7 @@ namespace cps2recomp {
 namespace {
     using namespace spf2;
 
-    constexpr uint32_t kRandom = 0x02DB02;
+    constexpr uint32_t kRandom = At(0x02DB02);
     constexpr uint32_t kLevel = 0xA8;            // byte: how well this computer player plays (0 to 31: difficulty.cpp)
     constexpr uint32_t kCourse = kVars - 0x7374; // byte: the player's choice at the start: 0 EASY, 1 NORMAL, 2 HARD
     constexpr uint32_t kStage = kVars + 0x112;   // word: which opponent of the ladder
@@ -21,12 +21,12 @@ namespace {
     constexpr uint32_t kThinkFrames = 0x31C;     // byte
     constexpr uint32_t kPaceStage = 0x31D, kPacePairs = 0x31E; // bytes
     constexpr uint8_t kPairsAStep = 10, kPaceStageMost = 15;
-    constexpr uint32_t kThinkTable = 0x012E20, kThinkChanges = 0x012498;
+    constexpr uint32_t kThinkTable = At(0x012E20), kThinkChanges = At(0x012498);
     // Slips: two counts of frames drawn by chance for each pair from tables by its level. Once the pair is
     // where it is to go, the computer pushes it down for the first count and then leaves it to fall for the
     // second (ComputerSteers); the second, less 10 or 20 on NORMAL and HARD, is also taken off the wait
     constexpr uint32_t kBeforeLetGo = 0x37E, kLetGo = 0x37F; // bytes
-    constexpr uint32_t kBeforeLetGoTable = 0x013220, kLetGoTable = 0x013420;
+    constexpr uint32_t kBeforeLetGoTable = At(0x013220), kLetGoTable = At(0x013420);
     constexpr uint32_t kPairsWaiting = 0x1C8;    // word: (more than one, and no slips are drawn)
 
     // --- steering ---
@@ -34,14 +34,14 @@ namespace {
     // the right, to the left, and of each turn button. This plays them on the computer's controls.
     constexpr uint32_t kPressRight = 0x15A, kPressLeft = 0x15B, kPressTurnA = 0x15C, kPressTurnB = 0x31B; // bytes
     constexpr uint32_t kStartWait = 0x300, kGap = 0x301;   // bytes: frames before the first press, and to the next
-    constexpr uint32_t kGapTable = 0x012C70;               // bytes: the gap, by course and stage
+    constexpr uint32_t kGapTable = At(0x012C70);               // bytes: the gap, by course and stage
     // At the first stage the gap grows as the round goes on: kGapStep goes up one in every four presses, to
     // nine, and kGapMore is what it adds (table kGapMoreTable); later stages add the most whenever the
     // computer is in danger
     constexpr uint32_t kGapPresses = 0x30E, kGapStep = 0x310, kGapMore = 0x312; // words
-    constexpr uint32_t kGapMoreTable = 0x012CA0;
+    constexpr uint32_t kGapMoreTable = At(0x012CA0);
     constexpr uint16_t kGapStepMost = 9;
-    constexpr uint32_t kPushSound = 0x02BA0C;
+    constexpr uint32_t kPushSound = At(0x02BA0C);
     constexpr uint16_t kStickRightBit = 0x0001, kStickLeftBit = 0x0002, kStickDownBit = 0x0004, kStickUpBit = 0x0008, kTurnA = 0x0100, kTurnB = 0x0200;
     constexpr uint32_t kNoWaiting = kVars + 0x83;          // byte
 
@@ -135,7 +135,7 @@ namespace {
                 return;
             }
         }
-        if (FeatureOn("hard_drop")) {
+        if (HardDropOn()) {
             // ("Up drops the pair", not the game's: where it would push the pair down it drops it at once, as a
             // person can; SteerPair's HardDrop takes the push of the stick up at the next frame)
             SetRam16(player + kPad, kStickUpBit);
@@ -172,7 +172,7 @@ namespace {
     constexpr uint32_t kPressesRight = 0x263, kPressesLeft = 0x264; // bytes
     // The presses for a place: to the right and to the left (bytes). Places 0 to 5 are the columns, counted
     // from the right (2 is the column pairs come in at); 8 to 15 and 16 to 23 are what is taken by chance
-    constexpr uint32_t kPresses = 0x013C30;
+    constexpr uint32_t kPresses = At(0x013C30);
     constexpr uint32_t kStackerKept = 0x356, kStackerTurn = 0x355; // word, byte
     constexpr int32_t kBelow = 16;
     constexpr uint16_t kDiamond = 5;
@@ -454,16 +454,16 @@ namespace {
     constexpr uint32_t kChosen = 0xFF0D18;       // three bytes: the presses chosen (left, right, turns)
     constexpr int32_t kShowThinking = 0x85;      // from A5, byte: a leftover of the game's making (see ShowThinking)
     // Tables. Some are read as the program is (Code8, Code16) and some as data (Mem8...): see spf2.h
-    constexpr uint32_t kCrowdingTable = 0x01604C;   // bytes: by depth (twelve) and column (six, from the right)
-    constexpr uint32_t kSharpChances = 0x0166C4;    // by character: words to rows of longs, by crowding; a bit in 32
-    constexpr uint32_t kWeightSets = 0x015AAE;      // by character: words to rows of longs, the tables by kind of gem
-    constexpr uint32_t kWeightSetOfGem = 0x015AC2;  // bytes: which of the row, by the gem (gems, crash gems, the diamond)
+    constexpr uint32_t kCrowdingTable = At(0x01604C);   // bytes: by depth (twelve) and column (six, from the right)
+    constexpr uint32_t kSharpChances = At(0x0166C4);    // by character: words to rows of longs, by crowding; a bit in 32
+    constexpr uint32_t kWeightSets = At(0x015AAE);      // by character: words to rows of longs, the tables by kind of gem
+    constexpr uint32_t kWeightSetOfGem = At(0x015AC2);  // bytes: which of the row, by the gem (gems, crash gems, the diamond)
     constexpr uint32_t kSharpWeights = 0x40;        // (the sharper way's table follows the usual one)
-    constexpr uint32_t kColumnScore = 0x015B2E;     // bytes: what a column scores to begin with, from the right
-    constexpr uint32_t kNeighbours = 0x015B34;      // words: where the seven neighbours of a cell are, from it
+    constexpr uint32_t kColumnScore = At(0x015B2E);     // bytes: what a column scores to begin with, from the right
+    constexpr uint32_t kNeighbours = At(0x015B34);      // words: where the seven neighbours of a cell are, from it
     constexpr int kNeighbourCount = 7;
-    constexpr uint32_t kColumnPresses = 0x015DA0;   // bytes: presses to the left and to the right, by column
-    constexpr uint32_t kChanceTurns = 0x015DC2, kChancePresses = 0x015E34;
+    constexpr uint32_t kColumnPresses = At(0x015DA0);   // bytes: presses to the left and to the right, by column
+    constexpr uint32_t kChanceTurns = At(0x015DC2), kChancePresses = At(0x015E34);
     // What a neighbour is to the gem, for the weights (a row of eight for each)
     enum : uint32_t { kIsEmpty = 0, kIsSame = 1, kIsSameColour = 2, kIsCounterOfColour = 4, kIsCounter = 5, kIsWall = 6, kIsBreaking = 7 };
     constexpr int kRowsLooked = 12;
@@ -754,17 +754,17 @@ namespace {
 void RegisterComputer() {
     // (the last number is the time a call is charged; the plans count their own time)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeD5 | kFreeA0 | kFreeA1 | kFreeFlags;
-    AddRewrite(0x013620, "PlanPair", PlanPair, kScratch | kFreeD6 | kFreeA2 | kFreeA3 | kFreeA4, 60);
-    AddRewrite(0x01367E, "MatcherLooks", MatcherLooks, kScratch, 1);
-    AddRewrite(0x013B3C, "MatcherPlans", MatcherPlans, kScratch, 1);
-    AddRewrite(0x013846, "StackerPlans", StackerPlans, kScratch, 1);
-    AddRewrite(0x015984, "SeekerPlans", SeekerPlans, kScratch | kFreeD6 | kFreeA2 | kFreeA3 | kFreeA4, 1);
-    AddRewrite(0x013AA8, "KeepFromTheTop", KeepFromTheTopRoutine, kScratch, 50);
-    AddRewrite(0x013AFC, "KeepFromHighSide", KeepFromHighSideRoutine, kScratch, 90);
-    AddRewrite(0x012082, "SetGap", SetGap, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 160);
-    AddRewrite(0x011F34, "ComputerSteers", ComputerSteers, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 210);
-    AddRewrite(0x012424, "SetThinkTime", SetThinkTime, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 262);
-    AddRewrite(0x012314, "DrawSlips", DrawSlips, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 90);
+    AddRewrite(At(0x013620), "PlanPair", PlanPair, kScratch | kFreeD6 | kFreeA2 | kFreeA3 | kFreeA4, 60);
+    AddRewrite(At(0x01367E), "MatcherLooks", MatcherLooks, kScratch, 1);
+    AddRewrite(At(0x013B3C), "MatcherPlans", MatcherPlans, kScratch, 1);
+    AddRewrite(At(0x013846), "StackerPlans", StackerPlans, kScratch, 1);
+    AddRewrite(At(0x015984), "SeekerPlans", SeekerPlans, kScratch | kFreeD6 | kFreeA2 | kFreeA3 | kFreeA4, 1);
+    AddRewrite(At(0x013AA8), "KeepFromTheTop", KeepFromTheTopRoutine, kScratch, 50);
+    AddRewrite(At(0x013AFC), "KeepFromHighSide", KeepFromHighSideRoutine, kScratch, 90);
+    AddRewrite(At(0x012082), "SetGap", SetGap, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 160);
+    AddRewrite(At(0x011F34), "ComputerSteers", ComputerSteers, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 210);
+    AddRewrite(At(0x012424), "SetThinkTime", SetThinkTime, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 262);
+    AddRewrite(At(0x012314), "DrawSlips", DrawSlips, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 90);
 }
 
 } // namespace cps2recomp

@@ -42,8 +42,8 @@ namespace {
     constexpr uint32_t kTurningAcross = 0x248, kTurningDown = 0x24A; // words: where the turning gem is drawn, from its cell
     constexpr uint32_t kTurnShown = 0x247;  // byte: for the picture (0 right, 1 left, 2 none)
     constexpr uint32_t kShortCount = 0x27F;
-    constexpr uint32_t kComputerSteers = 0x011F34, kPushSound = 0x02BA0C, kTurnSound = 0x02B9B0, kLandSound = 0x02BA3A,
-                       kDrawPair = 0x0123BE;
+    constexpr uint32_t kComputerSteers = At(0x011F34), kPushSound = At(0x02BA0C), kTurnSound = At(0x02B9B0), kLandSound = At(0x02BA3A),
+                       kDrawPair = At(0x0123BE);
 
     constexpr uint32_t kLandingTime = 3300; // (what the game's code takes over a landing, more than over other frames)
 
@@ -77,7 +77,7 @@ namespace {
         c.d[3] = UnderPair(player);
         c.d[0] = Ram8(player + kPairTurn) * 2u;
         c.a[0] = PairCell(player) + kOther[Ram8(player + kPairTurn) & 3];
-        c.a[1] = 0x012BC8;
+        c.a[1] = At(0x012BC8);
     }
 
     // 011974. The pair lands: its gems go into the field. A diamond notes what it landed on (that colour
@@ -89,7 +89,24 @@ namespace {
         SetRam16(first, Ram16(player + kPairNow));
         SetRam16(other, Ram16(player + kPairNow + 2));
         uint16_t under = 0;
-        if (Ram16(player + kPairNow) == kDiamond) {
+        if (XPrime()) {
+            // X' (0119A6 in the X' program) has no diamond trick. Either gem of the pair can be the diamond. In both
+            // cases the code sets kHalfAttack, so the attack is 80%. A wall under the diamond counts as the diamond.
+            // This branch is a C++ version of code in KScl's patch (zlib license; see THIRD_PARTY_NOTICES.md). It is
+            // an altered version, not the patch's original code.
+            if (Ram16(player + kPairNow) == kDiamond) {
+                under = Ram16(first + kBelow);
+            } else if (Ram16(player + kPairNow + 2) == kDiamond) {
+                under = Ram16(other + kBelow);
+            } else {
+                return;
+            }
+            SetRam8(player + kHalfAttack, 1);
+            SetRam8(player + kNoCounterBreaks, 1);
+            if (under == kWall) {
+                under = kDiamond;
+            }
+        } else if (Ram16(player + kPairNow) == kDiamond) {
             SetRam8(player + kNoCounterBreaks, 1);
             under = Ram16(first + kBelow);
             if (under == 0 || under == kWall) {
@@ -245,7 +262,7 @@ namespace {
     // first pressed, and again and again once it has been held for kRepeatAfter frames.
     constexpr uint16_t kStickRight = 0x0001, kStickLeft = 0x0002;
     constexpr int16_t kRepeatAfter = 12;
-    constexpr uint32_t kMoveSound = 0x02B9DE;
+    constexpr uint32_t kMoveSound = At(0x02B9DE);
     void MoveSideways(M68K &c, bool right) {
         const uint32_t player = c.a[6];
         const uint16_t way = right ? kStickRight : kStickLeft;
@@ -334,7 +351,7 @@ namespace {
     // 01166C. A frame of the pair: it falls, rests, lands; and the player steers it.
     void SteerPair(M68K &c) {
         const uint32_t player = c.a[6];
-        if (FeatureOn("hard_drop")) {
+        if (HardDropOn()) {
             HardDrop(player);
         }
         bool steer = true; // (false once the pair has landed)
@@ -461,7 +478,7 @@ namespace {
     // turns to the right and one for turns to the left, a row for each place the gem can be going to, and in
     // a row eight distances across and eight down. (The left table's fifth row is for a pair whose gems
     // change places instead: kShownNone.)
-    constexpr uint32_t kTurnPlacesRight = 0x012DA0, kTurnPlacesLeft = 0x012D00;
+    constexpr uint32_t kTurnPlacesRight = At(0x012DA0), kTurnPlacesLeft = At(0x012D00);
     constexpr uint32_t kPlacesRow = 32, kPlacesDown = 16;
     constexpr uint8_t kShownNone = 2;
     void TurnPicture(M68K &c) {
@@ -483,24 +500,25 @@ namespace {
 void RegisterSteer() {
     TheGame().features.push_back({"hard_drop", "Game", "Up drops the pair",
                                   "Pushing the stick up puts the pair you are steering straight down where it would come to rest, "
-                                  "and it lands at once. The computer does it too, where it would push the pair down.",
-                                  kFeatureEnhanced});
-    AddRewrite(0x0123BE, "TurnPicture", TurnPicture, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 22);
+                                  "and it lands at once. The computer does it too, where it would push the pair down. "
+                                  "Off in online play.",
+                                  kFeatureNotOnline});
+    AddRewrite(At(0x0123BE), "TurnPicture", TurnPicture, kFreeD0 | kFreeD1 | kFreeA0 | kFreeFlags, 22);
     // (the last number is the time a call is charged: the average the check measured for the game's own code)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeD7 | kFreeA0 | kFreeA1 |
                                   kFreeA2 | kFreeA3 | kFreeA4 | kFreeFlags;
-    AddRewrite(0x011916, "PairCell", PairCellRoutine, kFreeFlags, 290);
-    AddRewrite(0x011948, "UnderPair", UnderPairRoutine, kFreeD1 | kFreeFlags, 500);
-    AddRewrite(0x011974, "LandPair", LandPair, kScratch, 620);
-    AddRewrite(0x011BBE, "PushDown", PushDown, kScratch, 100);
-    AddRewrite(0x011C80, "SwapPair", SwapPair, kScratch, 100);
-    AddRewrite(0x011E6A, "MakeRoomToTurn", MakeRoomToTurnRoutine, kFreeD1 | kFreeD3 | kFreeD4 | kFreeA1 | kFreeA4 | kFreeFlags, 150);
-    AddRewrite(0x011D06, "TurnLeft", TurnLeft, kScratch, 105);
-    AddRewrite(0x011DB8, "TurnRight", TurnRight, kScratch, 105);
-    AddRewrite(0x012108, "MoveRight", MoveRight, kScratch, 105);
-    AddRewrite(0x0121FA, "MoveLeft", MoveLeft, kScratch, 105);
-    AddRewrite(0x0120F8, "MovePair", MovePair, kScratch, 277);
-    AddRewrite(0x01166C, "SteerPair", SteerPair, kScratch, 977);
+    AddRewrite(At(0x011916), "PairCell", PairCellRoutine, kFreeFlags, 290);
+    AddRewrite(At(0x011948), "UnderPair", UnderPairRoutine, kFreeD1 | kFreeFlags, 500);
+    AddRewrite(At(0x011974), "LandPair", LandPair, kScratch, 620);
+    AddRewrite(At(0x011BBE), "PushDown", PushDown, kScratch, 100);
+    AddRewrite(At(0x011C80), "SwapPair", SwapPair, kScratch, 100);
+    AddRewrite(At(0x011E6A), "MakeRoomToTurn", MakeRoomToTurnRoutine, kFreeD1 | kFreeD3 | kFreeD4 | kFreeA1 | kFreeA4 | kFreeFlags, 150);
+    AddRewrite(At(0x011D06), "TurnLeft", TurnLeft, kScratch, 105);
+    AddRewrite(At(0x011DB8), "TurnRight", TurnRight, kScratch, 105);
+    AddRewrite(At(0x012108), "MoveRight", MoveRight, kScratch, 105);
+    AddRewrite(At(0x0121FA), "MoveLeft", MoveLeft, kScratch, 105);
+    AddRewrite(At(0x0120F8), "MovePair", MovePair, kScratch, 277);
+    AddRewrite(At(0x01166C), "SteerPair", SteerPair, kScratch, 977);
 }
 
 } // namespace cps2recomp

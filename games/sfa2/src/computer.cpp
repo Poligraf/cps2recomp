@@ -206,7 +206,7 @@ namespace {
     }
     // ... from the character's own table of 128 bytes
     bool CharacterChance(M68K &c) {
-        c.a[1] = kCharacterChances;
+        c.a[1] = TableNamedAt(c, At(0x028E84), kCharacterChances);
         SetLow8(c.d[0], Byte(c, kCharacter));
         SetLow16(c.d[0], static_cast<uint16_t>(SignByte(c.d[0]) << 7));
         c.a[1] += SignWord(c.d[0]);
@@ -256,7 +256,7 @@ namespace {
     bool CanDoSpecial(M68K &c) {
         c.d[0] = static_cast<uint8_t>(Byte(c, kCharacter) << 2);
         c.flagX = (Byte(c, kCharacter) >> 6) & 1;
-        c.a[1] = Mem32(c, kCanDoSpecial + c.d[0]);
+        c.a[1] = Mem32(c, TableNamedAt(c, At(0x029BD8), kCanDoSpecial) + c.d[0]);
         Call(c, c.a[1]);
         return !c.flagZ;
     }
@@ -464,7 +464,7 @@ namespace {
     void ChoosePlan(M68K &c) {
         SetByte(c, kSlot, 0);
         SetByte(c, kUnbreakable, 0);
-        CharacterTable(c, kPlans);
+        CharacterTable(c, TableNamedAt(c, At(0x029A58), kPlans));
         SetLow8(c.d[0], Byte(c, kPlan));
         Entry(c);
         SetWord(c, kIfBrokenOff, Operand(c));
@@ -477,7 +477,7 @@ namespace {
     // four times in ten to nine times in ten by the difficulty)
     void ChooseTactic(M68K &c) {
         SetByte(c, kUnbreakable, 0);
-        CharacterTable(c, kTactics);
+        CharacterTable(c, TableNamedAt(c, At(0x029A90), kTactics));
         SetLow8(c.d[0], Byte(c, kPlan));
         Entry(c);
         FromSlots(c);
@@ -494,7 +494,7 @@ namespace {
     // 029AE6. A reaction to the other's attack: the table by the kind of its frame, a slot at random
     void ChooseReaction(M68K &c) {
         SetByte(c, kUnbreakable, 0);
-        CharacterTable(c, kReactionScripts);
+        CharacterTable(c, TableNamedAt(c, At(0x029AEA), kReactionScripts));
         Other(c);
         c.a[4] = Ram32((c.a[4] & 0xFFFFFF) + kFrame);
         SetLow8(c.d[0], Mem8(c, c.a[4] + kThrownAttack));
@@ -506,7 +506,7 @@ namespace {
     // 029B4C. The answer kAnswer
     void ChooseAnswer(M68K &c) {
         SetByte(c, kUnbreakable, 0);
-        CharacterTable(c, kAnswers);
+        CharacterTable(c, TableNamedAt(c, At(0x029B50), kAnswers));
         c.d[0] = Byte(c, kAnswer);
         SetByte(c, kSlot, c.d[0] & 0xFF);
         c.d[0] *= 2;
@@ -520,8 +520,10 @@ namespace {
         c.a[1] = kThinkByLevel;
         SetLow8(c.d[0], Byte(c, kLevel) * 2);
         SetWord(c, kCount, Mem16(c, c.a[1] + (c.d[0] & 0xFFFF)));
-        c.d[0] = Byte(c, kCharacter) * 2u;
-        c.a[1] = kThinkByCharacter;
+        if (!PatchCalls(c, At(0x029B9A))) {
+            c.d[0] = Byte(c, kCharacter) * 2u;
+            c.a[1] = kThinkByCharacter;
+        }
         SetLow16(c.d[0], Mem16(c, c.a[1] + c.d[0]));
         SetWord(c, kCount, Word(c, kCount) + (c.d[0] & 0xFFFF));
         Random(c);

@@ -20,11 +20,15 @@
 #include <string>
 #include <vector>
 
+namespace cps2recomp {
+struct Feature;
+}
+
 namespace port {
 
 class Menu {
 public:
-    enum class Action { None, Save, Load, Coin, Start2, Test, Reset, ResetOptions, Command, Quit, OnlineCommand, Leave, Replay };
+    enum class Action { None, Save, Load, Coin, Start2, Test, Reset, ResetOptions, Command, Quit, OnlineCommand, Leave, Replay, Scene };
 
     Menu();
     // withStates: show the save state rows
@@ -83,6 +87,7 @@ public:
     bool muted = false;
     bool hosting = false; // (a match hosted from the Online page, waited for: its row is Stop hosting)
     bool recordingVideo = false; // (a video being recorded: the Video page's Record video row is Stop recording)
+    bool timerRunning = false;   // (the speedrun timer counting: the Display page's Start timer row is Stop timer)
     bool recordingClip = false; // (a scene clip being recorded: the Scene export page's Record clip row is Stop recording)
     // The Replays tab (the port's match replays, match_replay.h), for a game that keeps them: its rows after the game's
     // commands, a title and what each says, set before the menu is opened (onOpen); Action::Replay with Replay(): which
@@ -99,6 +104,17 @@ public:
     std::vector<ReplayRow> replays;
     std::vector<ReplayPage> replayPages;
     bool replaysTab = false;
+    // The saved scenes (a page under Scene export; scenesPage: there is a browser to open one in), each a row that opens it
+    // in the scene viewer: set before the menu is opened, as the replays; Action::Scene with Scene(): which (none: the row
+    // that says there are none)
+    struct SceneRow {
+        std::string title, detail;
+    };
+    std::vector<SceneRow> scenes;
+    bool scenesPage = false;
+    size_t Scene() const {
+        return m_scene;
+    }
     std::function<void()> onOpen;
     size_t Replay() const {
         return m_replay;
@@ -106,6 +122,8 @@ public:
     // During an online match: whether the match decides this feature (TheGame().features' place) for both players. The
     // menu then shows it as the match has it and doesn't change it (a change on one side alone would leave the games apart).
     std::function<bool(size_t feature)> matchDecides;
+    // A row of the board's settings (the Board page) changed: they are taken when the board starts, so the player is told
+    std::function<void()> boardChanged;
     int Slot() const {
         return m_menu.Slot();
     }
@@ -161,12 +179,15 @@ private:
     recomp::Menu m_menu;
     recomp::Menu m_onlineMenu; // (made afresh at each OpenOnline: on its page, its first row)
     bool m_online = false;
-    size_t m_command = 0, m_replay = 0;
+    size_t m_command = 0, m_replay = 0, m_scene = 0;
     recomp::Hotkeys m_hotkeys;
     std::vector<std::string> m_ids; // (each menu feature's id, for the hotkeys)
     bool m_configured = false;      // (Configure has given m_menu the game's features)
     bool m_hotkeysLoaded = false;
     bool m_withStates = true;
 };
+
+// Whether the in-game menu has a row for the feature (the online match's menu takes each player's own of them as well)
+bool InGameMenuRow(const cps2recomp::Feature &feature);
 
 } // namespace port

@@ -44,8 +44,8 @@ void ChoosingBeforeFrame(Machine &machine) {
 void RegisterChoosing() {
     AddHook(HookAt(0x05064E), "Chosen", Chosen);
     TheGame().features.push_back({"hidden_characters", "Game", "Hidden characters",
-                                  "The bosses and the hidden character with no code: hold Start as you choose a character, and press "
-                                  "light punch for Juggernaut, medium punch for Magneto or hard punch for Akuma."});
+                                  "No codes needed: hold Start as you choose a character and press light, medium or "
+                                  "hard punch for Juggernaut, Magneto or Akuma."});
 }
 
 } // namespace cps2recomp

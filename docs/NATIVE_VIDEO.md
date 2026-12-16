@@ -327,6 +327,14 @@ across the middle. Now:
   started the guest's round over each frame (its pieces running fast with it).
 - **Alpha 3** runs its pools of objects (033696, 033522, 0336D6, 0335E0) and its object list each frame, and its own
   stage viewer shows the stage's objects (the panel and fighters left out as in a match's).
+- **The classic Street Fighter IIs** (World Warrior, Champion Edition, Hyper Fighting) are guests on a board of their own
+  kind: a guest's game.cfg board facts (`board`, `cps_b`, `gfx_map`, `dip`, `cpu_clock`) reach its machine
+  (`GuestGame`), so its CPS-1 video, graphics mapper and YM2151 and OKI sound are its own. Their stage code is that of the program Super
+  Turbo grew out of, the same steps at their own places (`games/sf2*/guest.h`). Champion Edition's first build routine
+  (0026D2) is called in its parts: one frame in four it calls a routine the game writes into video RAM, not there on a
+  board kept at its main loop. Their sound queue is a ring of words (`Guest::soundEntry` 2). `tools/stage_look.py`
+  leaves out of the camera's place a scroll screen that moves by itself (their clouds, a step every four frames), and
+  tells apart guests whose stages are named alike by the one the own game's list leaves out.
 
 And a check that looks at the picture as a person does (`--stage-look FILE`, `tools/stage_look.py`): the stage viewer of
 the game showing another's stage and of that stage's own game each record their stage's picture, the camera held still

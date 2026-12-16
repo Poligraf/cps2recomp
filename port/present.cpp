@@ -873,8 +873,10 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
 }
 
 bool Presenter::Render(const uint32_t *pixels, int width, int height, int outWidth, int outHeight, const SDL_FRect &where,
-                       Scaling scaling, std::vector<uint32_t> &out, std::string &error, const Zoomed *zoomed, int blur) {
+                       Scaling scaling, std::vector<uint32_t> &out, std::string &error, const Zoomed *zoomed, int blur,
+                       const uint32_t *backdrop, int backdropWidth, int backdropHeight) {
     Presenter p;
+    p.SetBackdrop(backdrop, backdropWidth, backdropHeight);
     p.SetBlurredBackdrop(blur >= 0, std::max(blur, 0));
     p.m_scaling = scaling;
     if (!p.OpenGpu(nullptr, error)) {

@@ -8,6 +8,7 @@
 #include "game.h"
 #include "lift.h"
 #include "machine.h"
+#include "places.h"
 
 namespace cps2recomp::dino {
 
@@ -25,13 +26,16 @@ constexpr uint32_t kChute = kVars + 0x47A, kChuteSize = 0x10, kChuteCredits = 3;
 //   B, bits 3-4: game difficulty 2, 0-3 (easy, normal, hard, very hard; 1)
 //   B, bits 5-6: extend, 0-3 (none; 300,000 then 700,000; 500,000 then 1,000,000; only 1,000,000; 2)
 //   C, bits 0-1: number of players (lives), 0-3 for 1-4 (1)
-//   C, bit 5: demo sound (off); C, bit 6: continue (on)
+//   C, bit 2: free play (the test menu's coin choice FREE PLAY, which also keeps its own number, 9, in the coin byte of the
+//   settings memory (byte 8); this bit is byte 0x11 of it: the game plays by the bit); C, bit 5: demo sound (off); C, bit 6:
+//   continue (on)
 constexpr uint32_t kSwitches = kVars + 0x777A, kBoardSwitches = kVars + 0x776D;
+constexpr uint8_t kFreePlayBit = 0x04; // (in the third byte)
 
 // A value that goes 10, 30, 40, 50 as the board starts (traced): 50 when the title is drawn (about frame 312). It
 // counts on through the rest of the show, so only the board's start is told by it.
 constexpr uint32_t kShow = kVars + 0x35;
-constexpr uint8_t kShowTitle = 0x50;
+constexpr uint8_t kShowTitle = family::kShowTitle; // 50, and 40 in Japan's
 
 // The game's step (byte: 4 as a game begins (the choice of characters), 0C while it is played, 08 between stages, 1C
 // at a stage's end, 10 14 18 its game over, up to the show's next demonstration; 0 in the attract, and 0C in its

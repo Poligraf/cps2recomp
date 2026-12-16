@@ -27,7 +27,7 @@ namespace {
 
     bool InGame() {
         const uint16_t mode = Ram16(kMode);
-        return (mode == kModeChoose || mode == kModePlay || mode == kModeContinue) && Ram16(kPlayers) != 0;
+        return (mode == kModeChoose || Playing() || mode == kModeContinue) && Ram16(kPlayers) != 0;
     }
 
     bool PlayerIn(int n) {
@@ -171,14 +171,14 @@ void RegisterModes() {
     d.stages = {"Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5"};
     // (the game's numbers: the pilot times three and the gunner)
     d.fighters = {"Ring with Chain", "Ring with Nail", "Ring with Rivet", "Bolt with Chain", "Bolt with Nail", "Bolt with Rivet"};
-    d.canStart = [](const Machine &) { return Ram16(kMode) != kModeWarning; };
+    d.canStart = [](const Machine &) { return !Starting(); };
     d.credit = [] { SetRam8(kCredits, 1); };
     d.credits = [] { return static_cast<int>(Ram8(kCredits)); };
     d.toPlay = ToPlay;
     d.inGame = InGame;
-    d.playing = [] { return Ram16(kMode) == kModePlay; };
+    d.playing = [] { return Playing(); };
     d.stage = [] { return static_cast<int>(Ram16(kStage)); };
-    d.bossOn = [] { return Ram8(kBossOn) != 0 && Ram16(kMode) == kModePlay; };
+    d.bossOn = [] { return Ram8(kBossOn) != 0 && Playing(); };
     d.score = [](int player) { return FromBcd(Ram32(kScore1 + 4 * static_cast<uint32_t>(player))) * 10; };
     d.setShips = [](int player, int ships) { SetRam16(kShips + 2 * static_cast<uint32_t>(player), static_cast<uint16_t>(ships)); };
     d.setBombs = [](int player, int bombs) { SetRam16(Ship(player) + kShipBombs, static_cast<uint16_t>(bombs)); };
@@ -204,7 +204,7 @@ void RegisterModes() {
     d.shows = {"The demonstrations only"};
     d.showsWords = "What attract mode plays: everything the board does, or only the demonstrations of play, over and over.";
     d.showPart = [] { return Ram16(kMode) == kModeDemo ? 1 : 0; };
-    d.showBegun = [](const Machine &) { return Ram16(kMode) != kModeWarning; };
+    d.showBegun = [](const Machine &) { return !Starting(); };
     d.viewLayers = kStageLayers;
     shmup::Register(d);
     AddHook(HookAt(kHitTest), "BodiesSeen", BodiesSeen);

@@ -77,7 +77,9 @@ void DescribeEngine() {
     e.thrownListSpace = kThrownListSpace;
     e.panel[0] = kPanel[0];
     e.panel[1] = kPanel[1];
-    e.characterNames.assign(std::begin(kCharacterNames), std::end(kCharacterNames));
+    for (int n = 0; n < Characters(); n++) {
+        e.characterNames.push_back(CharacterName(n));
+    }
     e.stageNames.assign(std::begin(kStageNames), std::end(kStageNames));
     e.cameraRecord = CameraRecord;
     e.wideStages = kWideStages;
@@ -103,7 +105,7 @@ void DescribeEngine() {
     e.shadowSet = kShadowSet;
     e.palettes = kPalettesInSet;
     // (the animations: 09E6FE, a long a character, read where 00DBC8 starts one; frames of 0x20 bytes, 001840)
-    e.animationLists = 0x09E6FE;
+    e.animationLists = At(0x09E6FE);
     e.frameBytes = 0x20;
     e.groups = 30;
     e.perGroup = 96;

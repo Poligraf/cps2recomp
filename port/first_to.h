@@ -16,6 +16,8 @@ public:
         int result = -1;
         int rounds = 1;
         bool versus = false;
+        // The rounds each side has won, as the game counts them (-1: not known; battle::RoundsWonNow)
+        std::array<int, 2> won{-1, -1};
     };
     // `choice`: online_first_to's (0 Casual, 1 FT3, 2 FT5, 3 FT10). `scored`: the games won are counted (a fighting
     // game's: Casual's too, for the score on the screen, which then never ends the match)
@@ -57,6 +59,9 @@ public:
             return -1;
         }
         apart = 0;
+        if (now.won[0] >= 0 && now.won[1] >= 0) {
+            return ByGame(now);
+        }
         if (now.result == 0) {
             // A persistent result, or a short flicker of it, must count only once. Also ignore a result already
             // on screen when the online session starts: first observe a live two-player round.
@@ -72,7 +77,24 @@ public:
         }
         armed = false;
         if (now.result == 3) {
-            return -1;
+            // A draw (a double knock-out, or time over even) is a round to both, as the games give it (Street Fighter II's
+            // two V marks, Vampire Savior's two gauges gone): left out, the counts parted from the game's, a match ended
+            // there was missed and its rounds were carried into the next
+            ++rounds[0];
+            ++rounds[1];
+            const bool left = rounds[0] >= now.rounds, right = rounds[1] >= now.rounds;
+            if (!left && !right) {
+                return -1;
+            }
+            rounds = {};
+            if (left && right) {
+                return -1; // (a drawn match: nobody's)
+            }
+            const int side = left ? 0 : 1;
+            if (++score[side] == target && target) {
+                winner = side;
+            }
+            return side;
         }
         const int side = now.result - 1;
         if (++rounds[side] < now.rounds) {
@@ -85,16 +107,37 @@ public:
         return side;
     }
 
+    // The game's own count of rounds: a match is won on the frame one side's count reaches the rounds it takes (and the
+    // other's has not), seen going there in this session; a draw counts as the game counts it
+    int ByGame(const Frame &now) {
+        const bool before = gameSeen && (gameWon[0] >= now.rounds || gameWon[1] >= now.rounds);
+        const bool first = !gameSeen;
+        gameSeen = true;
+        gameWon = {now.won[0], now.won[1]};
+        const bool left = now.won[0] >= now.rounds, right = now.won[1] >= now.rounds;
+        // (a match already over when the session began, one counted already, or a drawn match: nobody's)
+        if (first || before || left == right) {
+            return -1;
+        }
+        const int side = left ? 0 : 1;
+        if (++score[side] == target && target) {
+            winner = side;
+        }
+        return side;
+    }
+
     // The whole counter as numbers, and back: a viewer who comes in mid-set starts from the host's (Netplay::Welcome)
     static constexpr int kApart = 1800; // frames out of versus play (30 seconds) that let a game's rounds won so far go
-    static constexpr int kSaved = 12;
+    static constexpr int kSaved = 15;
     std::array<uint32_t, kSaved> Saved() const {
         return {uint32_t(target), uint32_t(winner), uint32_t(score[0]), uint32_t(score[1]), uint32_t(rounds[0]),
-                uint32_t(rounds[1]), uint32_t(quiet), armed, haveFrame, uint32_t(lastFrame), counting, uint32_t(apart)};
+                uint32_t(rounds[1]), uint32_t(quiet), armed, haveFrame, uint32_t(lastFrame), counting, uint32_t(apart),
+                gameSeen, uint32_t(gameWon[0]), uint32_t(gameWon[1])};
     }
     void Load(const std::array<uint32_t, kSaved> &v) {
         target = int(v[0]), winner = int(v[1]), score = {int(v[2]), int(v[3])}, rounds = {int(v[4]), int(v[5])};
         quiet = int(v[6]), armed = v[7] != 0, haveFrame = v[8] != 0, lastFrame = v[9], counting = v[10] != 0, apart = int(v[11]);
+        gameSeen = v[12] != 0, gameWon = {int(v[13]), int(v[14])};
     }
 
 private:
@@ -102,7 +145,8 @@ private:
     bool counting = false;
     std::array<int, 2> score{}, rounds{};
     int quiet = 0, apart = 0;
-    bool armed = false, haveFrame = false;
+    bool armed = false, haveFrame = false, gameSeen = false;
+    std::array<int, 2> gameWon{};
     uint64_t lastFrame = 0;
 };
 

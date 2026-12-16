@@ -32,8 +32,13 @@ eleven places found by hand (each line says how):
   goes through what a game has, and takes +273 (which the set-up puts at 2) for "set up".
 - **The stun** comes at a fixed 0x1E (`cmpi.w #$1E,0x5E(a3)` at 003340).
 - **The characters**: eight to choose; the four bosses the computer's, as on the board. Training mode, the model viewer
-  and the other modes have all twelve. No mirror match, so one set of colours a character: the common block at 08ACBA
-  (001B44). The program is in byte-wide pairs, so there is no PalMod file.
+  and the other modes have all twelve. No mirror match on the board, so one set of colours a character: the
+  common block at 08ACBA (001B44). The program is in byte-wide pairs, so there is no PalMod file.
+- **Mirror matches** (`src/mirror.cpp`, the feature `mirror_match`): the select's cursor goes past the other player's
+  character at 007BF6, and a joining player starts beside it (007836, 007B62; 0078C4 when both continue). The fighters
+  are drawn from object set character + 1 (07F222, after the game's own change of set), and those sets go to the board
+  once, as it starts (001B44): player 2 is drawn from the next character's set, filled with colours made from the
+  character's own, and the sets are put right as the next stage's or select's colours go in (001C08, 001BB4).
 - **The loop with no coin in**: Champion Edition's steps; the board's start ends at frame 874.
 - **The sound program** is its own (`sf2_9.12a`), with Champion Edition's table at 1106 (0x8C songs) and the same
   numbers for the music.

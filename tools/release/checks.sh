@@ -15,6 +15,8 @@
 # A step that passed before with the same inputs is skipped (said as "skipped"): the same program, compiled from the
 # same files, with the same game folder, tools, found code and ROM set (tools/release/check_key.py), and the same
 # step; the passes are kept in ~/.cache/cps2recomp/checks (CHECKS_CACHE), for every tree. ALL=1: run every step.
+# A game that is another version of one that is here (game.cfg's version_of: the Japanese programs) has only its build,
+# check and check-online; ALL=1 runs the rest too.
 # A game whose build fails, or whose key cannot be made, runs every step.
 #   ALL=1 tools/release/checks.sh       every step, passed before or not
 #
@@ -63,6 +65,12 @@ if [ "${1:-}" = --game ]; then
     # (the build never skipped: its key is made from what it compiled)
     [ "$failed" = 0 ] && key=$(python3 tools/release/check_key.py "$game")
     step "$game" check check
+    # (another region's program of a game that is here too: its sources and the toolkit are checked there, so the rest is
+    # for when it is added or changed by hand, and for ALL=1)
+    if [ "${ALL:-}" != 1 ] && grep -q '^version_of *=' "games/$game/game.cfg"; then
+        step "$game" online check-online FRAMES=3000
+        exit $failed
+    fi
     step "$game" blocks check-blocks
     if [ -f "games/$game/movies/ladder.txt" ]; then
         frames=40000

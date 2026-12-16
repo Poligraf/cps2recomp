@@ -10,6 +10,7 @@
 #include "game.h"
 #include "lift.h"
 #include "machine.h"
+#include "places.h"
 
 #include <cstdint>
 
@@ -54,7 +55,7 @@ constexpr uint32_t kSettings = 0xFFF912;
 // 087B04, 087E98, 088192, 0884A6: st -0x5968(a5)); its step byte at +4. The last, 0884A6, is the title (frame 2749
 // from switching on, pictures every 10 frames and --watch on the record).
 constexpr uint32_t kShowStep = 0xFF269C;
-constexpr uint32_t kShowTitle = 0x0884A6;
+constexpr uint32_t kShowTitle = At(0x0884A6);
 
 // --- the players ---
 
@@ -106,6 +107,25 @@ inline constexpr const char *kCharacterNames[kCharacters] = {
     "Spider-Man", "Captain America", "Hulk", "Iron Man", "Wolverine", "Psylocke", "Blackheart", "Shuma-Gorath", "Juggernaut",
     "Magneto", "Dr. Doom", "Thanos"};
 constexpr uint16_t kDrDoom = 0x14, kThanos = 0x16;
+// EX (a patched set: family.h) makes Anita a fighter, the number after Thanos's. Where its table of colours is, or 0.
+inline uint32_t ExColourTable() {
+    for (const family::ExSet &set : family::kExSets) {
+        if (cps2recomp::PatchedSet() == set.name) {
+            return set.colourTable;
+        }
+    }
+    return 0;
+}
+inline bool Ex() {
+    return ExColourTable() != 0;
+}
+// The fighters of the set played
+inline int Characters() {
+    return Ex() ? kCharacters + 1 : kCharacters;
+}
+inline const char *CharacterName(int n) {
+    return n < kCharacters ? kCharacterNames[n] : "Anita";
+}
 // A word: who is in charge of the character, 0 itself (the player); 0C reeling from a hit (RAM dumps through hits)
 constexpr uint32_t kControl = 0x06;
 // A byte: what the character is doing (RAM dumps of standing, walking, jumping, crouching, attacking, guarding and
@@ -119,7 +139,7 @@ constexpr uint32_t kHitStop = 0x89;     // byte: steps both players stay frozen 
 // number in kPushTable. Bytes: attacks hit only while kCanHit is not 0, and it is hit only while kCanBeHit is not 0.
 constexpr uint32_t kBoxTable = 0x90, kAttackBoxes = 0x74, kHurtBoxes = 0x78, kThrowableBox = 0x80, kPushBox = 0xA2;
 constexpr uint32_t kCanHit = 0x86, kCanBeHit = 0x87;
-constexpr uint32_t kPushTable = 0x09E82C;
+constexpr uint32_t kPushTable = At(0x09E82C);
 // What they throw: for each player a list of the records ending at kThrownList (player 2's 0x148 on) (the hitbox script)
 constexpr uint32_t kThrownList = 0xFFE400, kThrownListSpace = 0x148;
 // A byte: 0 a character's own colours, 1 the other set (player 2 in a match of the same two characters: 008CAC)
@@ -152,13 +172,13 @@ struct KeptAt {
     uint32_t at, after;
 };
 inline constexpr KeptAt kCameraKept[] = {
-    {cps2recomp::HookAt(0x07E620), 0x07E650}, {cps2recomp::HookAt(0x08340E), 0},
-    {cps2recomp::HookAt(0x0836AA), 0x0836DA}, {cps2recomp::HookAt(0x084182), 0},
-    {cps2recomp::HookAt(0x0846A2), 0x0846D2}, {cps2recomp::HookAt(0x084788), 0x0847B8},
-    {cps2recomp::HookAt(0x084FF0), 0}, {cps2recomp::HookAt(0x085354), 0x085384},
-    {cps2recomp::HookAt(0x085510), 0x085540}, {cps2recomp::HookAt(0x085716), 0x085746},
-    {cps2recomp::HookAt(0x085B2C), 0}, {cps2recomp::HookAt(0x085D66), 0}, {cps2recomp::HookAt(0x086338), 0x086368},
-    {cps2recomp::HookAt(0x0863C8), 0x0863F8}};
+    {cps2recomp::HookAt(At(0x07E620)), At(0x07E650)}, {cps2recomp::HookAt(At(0x08340E)), 0},
+    {cps2recomp::HookAt(At(0x0836AA)), At(0x0836DA)}, {cps2recomp::HookAt(At(0x084182)), 0},
+    {cps2recomp::HookAt(At(0x0846A2)), At(0x0846D2)}, {cps2recomp::HookAt(At(0x084788)), At(0x0847B8)},
+    {cps2recomp::HookAt(At(0x084FF0)), 0}, {cps2recomp::HookAt(At(0x085354)), At(0x085384)},
+    {cps2recomp::HookAt(At(0x085510)), At(0x085540)}, {cps2recomp::HookAt(At(0x085716)), At(0x085746)},
+    {cps2recomp::HookAt(At(0x085B2C)), 0}, {cps2recomp::HookAt(At(0x085D66)), 0}, {cps2recomp::HookAt(At(0x086338)), At(0x086368)},
+    {cps2recomp::HookAt(At(0x0863C8)), At(0x0863F8)}};
 // The floor's height: the camera's lowest place + 0xD8 (0x1D8 on most stages; read off each stage's round start)
 inline int Ground() {
     return static_cast<int16_t>(cps2recomp::Ram16(CameraRecord() + kCameraBottom)) + 0xD8;
@@ -177,7 +197,7 @@ inline void CameraEnds(int stage, int &left, int &right) {
 }
 constexpr int kPictureLeft = 0x40;
 constexpr int kWall = 0x15; // how near the picture's edge a player can go (00DFF2: 0x55 to 0x1AB on from the camera word)
-constexpr uint32_t kPlanes = 0x01A752; // longs by a character's byte +30: the camera's word of the plane it stands in
+constexpr uint32_t kPlanes = At(0x01A752); // longs by a character's byte +30: the camera's word of the plane it stands in
 
 // Each player's choosing: a record of 0x20 bytes, player 1's at FF4920; its first byte 1 while choosing a character,
 // 3 once it has chosen (and the speed after it), and the word +0C the character under its cursor (traced through
@@ -207,7 +227,11 @@ constexpr uint8_t kDecided = 0x0A;
 // then the other kColourSetSize on, each kPalettesInSet palettes of 16 colours (Thanos's two). The round's start
 // copies the player's set to its colour sets in the buffer the board shows from (007AEC: 914000, 0x20 bytes a colour
 // set): player 1's at set 0C, player 2's at 10.
-constexpr uint32_t kColourTable = 0x160D2E;
+constexpr uint32_t kColourTable = At(0x160D2E);
+// EX has a table of its own, to copies of every set: four a character (its byte kColourChoice: a punch, a kick, the heavy
+// punch, the heavy kick), kExColourSetSize apart (0B46D8).
+constexpr int kExColourSetsEach = 4;
+constexpr uint32_t kExColourSetSize = 0x60;
 constexpr int kColourSetsEach = 2, kPalettesInSet = 3, kColoursInPalette = 16;
 constexpr uint32_t kColourSetSize = 0x80;
 constexpr uint32_t kPaletteBuffer = 0x914000;

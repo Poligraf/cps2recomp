@@ -8,20 +8,30 @@ no name for yet by number.
 
 <!-- Made by tools/songs.py from each game's --list-songs: change games/<id>/src/music.cpp, not this. -->
 
+- [19XX: The War Against Destiny](#19xx-the-war-against-destiny) (18)
 - [Alien vs. Predator](#alien-vs-predator) (23)
 - [Cadillacs and Dinosaurs](#cadillacs-and-dinosaurs) (28)
+- [Captain Commando](#captain-commando) (31)
+- [Cyberbots: Fullmetal Madness](#cyberbots-fullmetal-madness) (32)
 - [Darkstalkers](#darkstalkers) (22)
+- [Dimahoo](#dimahoo) (16)
+- [Final Fight](#final-fight) (19)
 - [Giga Wing](#giga-wing) (16)
 - [Hyper Street Fighter II](#hyper-street-fighter-ii) (43)
 - [Marvel Super Heroes](#marvel-super-heroes) (22)
 - [Marvel Super Heroes vs. Street Fighter](#marvel-super-heroes-vs-street-fighter) (29)
 - [Marvel vs. Capcom](#marvel-vs-capcom) (28)
 - [Night Warriors](#night-warriors) (24)
+- [Progear](#progear) (10)
+- [Progear Japan](#progear-japan) (10)
 - [Street Fighter Alpha](#street-fighter-alpha) (37)
 - [Street Fighter Alpha 2](#street-fighter-alpha-2) (59)
 - [Street Fighter Alpha 3](#street-fighter-alpha-3) (44)
 - [Street Fighter II Champion Edition](#street-fighter-ii-champion-edition) (29)
+- [Street Fighter II Champion Edition Japan](#street-fighter-ii-champion-edition-japan) (29)
 - [Street Fighter II Hyper Fighting](#street-fighter-ii-hyper-fighting) (29)
+- [Street Fighter II Hyper Fighting CSL Edition](#street-fighter-ii-hyper-fighting-csl-edition) (29)
+- [Street Fighter II Hyper Fighting CSL Remix Edition](#street-fighter-ii-hyper-fighting-csl-remix-edition) (29)
 - [Street Fighter II The World Warrior](#street-fighter-ii-the-world-warrior) (29)
 - [Street Fighter Zero 2 Alpha](#street-fighter-zero-2-alpha) (59)
 - [Super Gem Fighter Mini Mix](#super-gem-fighter-mini-mix) (21)
@@ -35,6 +45,29 @@ no name for yet by number.
 - [Vampire Savior Definitive](#vampire-savior-definitive) (78)
 - [X-Men vs. Street Fighter](#x-men-vs-street-fighter) (27)
 - [X-Men: Children of the Atom](#x-men-children-of-the-atom) (18)
+
+## 19XX: The War Against Destiny
+
+| File name | Number | What it is |
+|---|---|---|
+| `start` | `0D` | The board's start (the warning, the rankings, the logos) |
+| `title` | `1E` | The title |
+| `choose` | `09` | The choice of machine |
+| `briefing` | `0A` | The briefing before a stage |
+| `stage_1` | `01` | Stage 1 |
+| `stage_2` | `02` | Stage 2 |
+| `stage_3` | `03` | Stage 3 |
+| `stage_4` | `04` | Stage 4 |
+| `stage_5` | `05` | Stage 5 |
+| `stage_6` | `06` | Stage 6 |
+| `boss_1` | `11` | Stage 1's boss |
+| `boss_2` | `12` | Stage 2's boss |
+| `boss_3` | `19` | Stage 3's boss |
+| `boss_3b` | `13` | Stage 3's last boss |
+| `boss_4` | `14` | Stage 4's boss |
+| `boss_5` | `18` | Stage 5's boss |
+| `boss_5b` | `15` | Stage 5's last boss |
+| `stage_clear` | `0B` | A stage cleared (played once) |
 
 ## Alien vs. Predator
 
@@ -97,6 +130,79 @@ no name for yet by number.
 | `fanfare_22` | `22` | A piece the board plays once (where is not known yet) (played once) |
 | `fanfare_26` | `26` | A short fanfare (where it plays is not known yet) (played once) |
 
+## Captain Commando
+
+| File name | Number | What it is |
+|---|---|---|
+| `player_select` | `8E` | Player Select |
+| `player_chosen` | `91` | Player Chosen (played once) |
+| `stage_1_start` | `80` | Stage 1 (Start) (played once) |
+| `stage_1` | `81` | Stage 1 |
+| `stage_1_boss` | `93` | Stage 1 (Boss) |
+| `stage_2` | `82` | Stage 2 |
+| `stage_2_boss` | `94` | Stage 2 (Boss) |
+| `stage_3` | `83` | Stage 3 |
+| `stage_3_boss` | `95` | Stage 3 (Boss) |
+| `stage_4` | `84` | Stage 4 |
+| `stage_4_boss` | `96` | Stage 4 (Boss) |
+| `stage_4_last` | `9C` | Stage 4 (Last part) |
+| `stage_5` | `85` | Stage 5 |
+| `stage_5_boss` | `97` | Stage 5 (Boss) |
+| `stage_6` | `86` | Stage 6 |
+| `stage_6_boss` | `98` | Stage 6 (Boss) |
+| `stage_7` | `87` | Stage 7 |
+| `stage_7_boss` | `99` | Stage 7 (Boss) |
+| `stage_8` | `88` | Stage 8 |
+| `stage_8_boss` | `9A` | Stage 8 (Boss) |
+| `stage_9` | `89` | Stage 9 |
+| `stage_9_second` | `9B` | Stage 9 (Second part) |
+| `stage_9_boss` | `9D` | Stage 9 (Boss) |
+| `continue` | `8B` | Continue |
+| `game_over` | `8C` | Game Over (played once) |
+| `theme_8a` | `8A` | Theme 8A |
+| `theme_8d` | `8D` | Theme 8D |
+| `theme_8f` | `8F` | Theme 8F |
+| `theme_90` | `90` | Theme 90 |
+| `theme_9e` | `9E` | Theme 9E |
+| `theme_9f` | `9F` | Theme 9F |
+
+## Cyberbots: Fullmetal Madness
+
+| File name | Number | What it is |
+|---|---|---|
+| `city` | `12` | The city and the burning city |
+| `desert` | `13` | The desert, the desert at sunset and the ice cave at night |
+| `space_station` | `14` | The space station |
+| `town_3` | `15` | Town 3 |
+| `forest` | `16` | The forest |
+| `fortress` | `17` | The fortress |
+| `ice_cave` | `18` | The ice cave |
+| `jungle_base` | `1A` | The jungle base and the burning ruins |
+| `volcano` | `1B` | The volcano |
+| `space` | `1C` | Space |
+| `story_fight_2` | `19` | A fight of the story (the second) |
+| `story_fight_5` | `1D` | A fight of the story (the fifth) |
+| `story_fight_3` | `1E` | A fight of the story (the third) |
+| `story_fight_6` | `1F` | A fight of the story (the sixth) |
+| `last_fight` | `32` | The last fight |
+| `qsound` | `2D` | The QSound notice (played once) |
+| `select` | `02` | Pilot and machine select |
+| `phase` | `0B` | A round begins ("Phase 1") (played once) |
+| `map` | `07` | The map before a fight |
+| `story_1` | `03` | A scene of the story (1) |
+| `story_2` | `04` | A scene of the story (2) |
+| `story_3` | `05` | A scene of the story (3) |
+| `story_4` | `06` | A scene of the story (4) |
+| `story_5` | `08` | A scene of the story (5) |
+| `story_6` | `34` | A scene of the story (6) |
+| `ending_start` | `F1` | After the last fight |
+| `ending` | `39` | Ending (Jin's) |
+| `staff_roll` | `36` | Staff roll |
+| `game_over` | `0F` | Game over (played once) |
+| `ranking` | `0A` | Ranking |
+| `attract` | `01` | Attract mode: the machines |
+| `attract_machine` | `33` | Attract mode: a machine's parts |
+
 ## Darkstalkers
 
 | File name | Number | What it is |
@@ -123,6 +229,51 @@ no name for yet by number.
 | `ending_start` | `21` | After the last fight, before the ending |
 | `ending` | `2A` | Ending (Jon Talbain's) |
 | `after_ending` | `07` | After the ending |
+
+## Dimahoo
+
+| File name | Number | What it is |
+|---|---|---|
+| `title` | `D1` | The title |
+| `story` | `C1` | The story (the show, after the logos) |
+| `choose` | `C2` | The choice of character |
+| `stage_1` | `C3` | Stage 1 |
+| `stage_2` | `C4` | Stage 2 |
+| `stage_3` | `C5` | Stage 3 |
+| `stage_4` | `C6` | Stage 4 |
+| `stage_5` | `C7` | Stage 5 |
+| `stage_6` | `C8` | Stage 6 |
+| `boss` | `C9` | A boss (stages 1, 3, 4 and 6) |
+| `boss_2` | `CA` | Stage 2's boss |
+| `boss_3` | `CC` | Stage 5's boss, and stage 6's before the last |
+| `last_boss` | `CB` | The last boss |
+| `stage_clear` | `CD` | A stage cleared (played once) |
+| `ending` | `CE` | The ending |
+| `staff` | `CF` | The staff roll |
+
+## Final Fight
+
+| File name | Number | What it is |
+|---|---|---|
+| `opening` | `52` | Opening / Title (played once) |
+| `player_select` | `55` | Player Select |
+| `stage_start` | `57` | Stage Start (played once) |
+| `stage_1` | `50` | Stage 1: Slum |
+| `stage_1_underground` | `41` | Stage 1: Slum (Underground) |
+| `stage_2` | `42` | Stage 2: Subway |
+| `stage_2_ring` | `43` | Stage 2: Subway (Ring) |
+| `stage_3` | `40` | Stage 3: West Side / Stage 6: Up Town |
+| `bonus` | `4C` | Bonus Stage |
+| `stage_4` | `48` | Stage 4: Industrial Area |
+| `stage_5` | `45` | Stage 5: Bay Area |
+| `boss` | `44` | Boss Theme |
+| `theme_46` | `46` | Stage / Boss Theme (0x46) |
+| `theme_47` | `47` | Stage / Boss Theme (0x47) |
+| `final_boss` | `49` | Final Boss (Belger) |
+| `stage_clear` | `51` | Stage Clear (played once) |
+| `ending` | `58` | Ending |
+| `continue` | `53` | Continue |
+| `game_over` | `54` | Game Over (played once) |
 
 ## Giga Wing
 
@@ -316,6 +467,25 @@ no name for yet by number.
 | `ending` | `3F5` | Ending (Lord Raptor's) |
 | `staff_roll` | `2A` | Staff roll |
 
+## Progear
+
+| File name | Number | What it is |
+|---|---|---|
+| `title` | `0E` | The title (and the show; it comes back after a game over) |
+| `choose` | `03` | The choice of pilot and gunner |
+| `stage_1` | `04` | Stage 1 |
+| `stage_2` | `05` | Stage 2 |
+| `stage_3` | `06` | Stage 3 |
+| `stage_4` | `07` | Stage 4 |
+| `stage_5` | `08` | Stage 5 |
+| `boss` | `02` | A boss (stages 1 to 4) |
+| `last_boss` | `0C` | The last boss (stage 5) |
+| `stage_clear` | `09` | A stage cleared (played once) |
+
+## Progear Japan
+
+The same songs as [Progear](#progear).
+
 ## Street Fighter Alpha
 
 | File name | Number | What it is |
@@ -495,9 +665,9 @@ no name for yet by number.
 | `chunli_later` | `7E` | Chun-Li's stage, faster (a fighter's health low) |
 | `zangief_later` | `7F` | Zangief's stage, faster (a fighter's health low) |
 | `dhalsim_later` | `80` | Dhalsim's stage, faster (a fighter's health low) |
+| `bison_later` | `84` | M. Bison's stage, faster (a fighter's health low) |
 | `balrog_later` | `81` | Balrog's stage, faster (a fighter's health low) |
 | `vega_later` | `82` | Vega's stage, faster (a fighter's health low) |
-| `bison_later` | `84` | M. Bison's stage, faster (a fighter's health low) |
 | `sagat_later` | `83` | Sagat's stage, faster (a fighter's health low) |
 | `title` | `16` | The introduction and the title (played once) |
 | `player_select` | `0E` | Player select |
@@ -505,7 +675,19 @@ no name for yet by number.
 | `winner` | `10` | A match won (played once) |
 | `bonus` | `0D` | A bonus stage |
 
+## Street Fighter II Champion Edition Japan
+
+The same songs as [Street Fighter II Champion Edition](#street-fighter-ii-champion-edition).
+
 ## Street Fighter II Hyper Fighting
+
+The same songs as [Street Fighter II Champion Edition](#street-fighter-ii-champion-edition).
+
+## Street Fighter II Hyper Fighting CSL Edition
+
+The same songs as [Street Fighter II Champion Edition](#street-fighter-ii-champion-edition).
+
+## Street Fighter II Hyper Fighting CSL Remix Edition
 
 The same songs as [Street Fighter II Champion Edition](#street-fighter-ii-champion-edition).
 

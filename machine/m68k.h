@@ -99,6 +99,8 @@ public:
         if (WaitedFor(address)) {
             cycles += busWait;
             waitsCounted += busWait;
+        } else if (soundBusCps2 && (address & 0xFF8000) == 0x708000) {
+            ObjectWait();
         } else if (soundBus) {
             SoundBusWait(address);
         }
@@ -110,10 +112,16 @@ public:
     // it last got its bus back, or the place in the loop it was at then, soundBusPlace, went by).
     // `accessAt`: when the instruction being done started, and the accesses to this board it has made since ended. Every
     // way of running the code sets it alike (ExecuteOne; translated code, tools/recomp.py --sound-bus).
-    bool soundBus = false;
+    bool soundBus = false, soundBusCps2 = false;
     uint64_t accessAt = 0, soundBusAt = 0;
     uint32_t soundBusPlace = 0;
     void SoundBusWait(uint32_t address);
+    // A CPS-2's object RAM answers at once, but for the sprite engine's reads of the list it shows: from the start of
+    // vertical blanking, an entry every 18.5 us to the list's end, each holding the RAM for about 33 clocks; an access
+    // that comes while one holds it waits for it (docs/TIMING.md). objectWalk: when this frame's walk starts and ends.
+    static constexpr uint64_t kObjectEntry = 296, kObjectHold = 33;
+    uint64_t objectWalkFrom = 0, objectWalkTo = 0;
+    void ObjectWait();
     uint64_t waitsCounted = 0; // (CPS2RECOMP_BUS_LOG: the waits since the last frame)
     // While one lives: reads with no waits counted, for the reads the game's sources make outside the program's own run
     // (the training session's boxes, readouts and dummy: fight/session.cpp). Counted, they would move the game's
@@ -247,6 +255,8 @@ public:
     uint32_t watchLow = 1, watchHigh = 0;
     // (CPS2RECOMP_PC_HISTORY=1: the places the run loop last came to, translated routines and instructions the
     // interpreter ran, printed when it meets something that is not an instruction)
+    // The program is a patched set's (RomSet::patched): translated code leaves the instructions it changed to the interpreter
+    bool patched = false;
     bool keepHistory = false;
     uint32_t history[64] = {};
     unsigned historyAt = 0;
@@ -422,6 +432,7 @@ private:
     void Exception(unsigned vector, uint32_t returnAddress, int level);
     void Execute(uint16_t op);
     void Illegal(uint16_t op, uint32_t address);
+    bool Privileged(uint32_t address);
     bool TakeInterrupt();
 
 public:

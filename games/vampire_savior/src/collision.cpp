@@ -376,6 +376,10 @@ void RegisterCollision() {
     AddRewrite(kPlayersAgainstPlayers, "PlayersAgainstPlayers", PlayersAgainstPlayers, kHitTestFree);
     AddRewrite(kThrownAgainstPlayers, "ThrownAgainstPlayers", ThrownAgainstPlayers, kHitTestFree);
     AddRewrite(kAllHitTests, "AllHitTests", AllHitTests, kHitTestFree);
+    // (Night Warriors 2 Arrange's tests keep more of what they find: its own code does them)
+    for (const uint32_t test : {kHitTest, kAttackAgainst, kPlayersAgainstPlayers, kThrownAgainstPlayers, kAllHitTests}) {
+        RewriteWhen(test, [](M68K &) { return !ArrangeRules(); });
+    }
     AddRewrite(kPushApart, "PushApart", PushApart, kFreeD0 | kFreeD1 | kFreeD2 | kFreeA0 | kFreeA1 | kFreeFlags);
 }
 

@@ -61,10 +61,53 @@
   character's own code (021E10). A list's last offsets are not always animations (Kurosawa's crash the game when
   forced on him): one is if its frames are (a time, and a picture in 100000-1FFFFF).
 
+## Four players (2026-12-07)
+
+The port's own fourth player, all in src/four.cpp (nothing of it runs with three or two, but the test menu's two more
+modes). The player mode (A5+1CE) takes 3 (four, a chute each) and 4 (four on one chute): game.cpp works out one chute
+(1C5) and two players (1C6) from it; the test menu goes round five (0B51C0, 0B51CA; its words, 0B51F0), and the
+settings memory keeps them (00405C would put back the factory's past 2).
+- Records: the object pool after the third record (FF8680, 24 of 0x80) moves to FFF400-FFFFFF, unused, and FF8680 is
+  the fourth record. The rest of the old pool's place (FF8780-FF927F) is spare RAM for what the fourth needs of its own.
+- 128 loops over the records count four. The places that do something for each of three in turn (the coins, the
+  controls, being drawn, joining, the sounds by place, enemies choosing whom to go for, the grab, the hits' memory,
+  tables in work RAM of one entry per place, skipping a scene) do it for the fourth: found by the listing's direct
+  names of the third's record (0x5xx, 0x6xx of A5) and its reads of +D1 (the place). The count of players (A5+20E)
+  is taken as three at most: it picks tables of three all over (how hard the enemies are).
+- The screen: the game draws the fourth's panel in the text screen's columns 48-63, past the picture; each frame
+  (000E2C) the screen is copied to 928000 (video memory the game never uses) with four panels of 12 columns where it
+  has three of 16, and the board shown the copy. The same for the results at a round's end, the continue's
+  countdown, joining in play, a new high score's name, and the title's credits with a chute each.
+- Tiles of the port's own after the graphics' end (runtime/game.h, AdjustGraphics): the cursor's "4P" (and in play,
+  its arrow and flash, in the reds of colour 0C), the players' and enemies' names 2 pixels to the right (those longer
+  than 9 letters shortened), "CONTINUE" in 12 columns; drawn from the object list as the board takes it
+  (Video::objectsTaken) or from the copy's map.
+- A chute each: the chutes' records (A5+186, 18E, 196; after them A5+19E on are other things) get a fourth in spare
+  RAM, counted by the game's own 00163A from coin bit 7 (0015E4); its credits in the joining states and the title's
+  checks (the "lea 0x186(a5),a4" by place of 00E6DC-00EEF8, 00478C, 001762). On one chute the fourth's coin is the
+  first's.
+- Choosing a character: the game lets a cursor stand only where no other is (A5+1CC), and four players fill the four
+  characters, so none could move. With four, a cursor goes to any character no one has chosen (079892), the first to
+  choose one has it (0798B0; the others on it go to the next one free, 0798C4; the time running out settles them in
+  player order), the cursors on one character side by side, and A5+1CC is made again from the cursors after each
+  move (0798A4). Choosing when joining in play (in the panel) the same: the others joining are not passed over
+  (00E994, 00EA2A, 00EA5A), and one chosen moves the others on it to the next one free (00EAB2).
+- High scores: the fourth's name entry is ranked against all three others (00F29A, 00F342), and its line is marked in
+  the table as the others' are (010060).
+- The scenes' walk-ins: each player walks a script of its own (+C4; commands at 0214DC). 021F28 gives them out from
+  the scene's table (three by A5+237, the scene's entry by A5+22C): the four characters, then three slots' scripts,
+  in the characters' order. With four in, whoever plays the last character has a fourth slot that is no script (the
+  first script's own first word), which would leave the scene waiting for it: that player walks the third slot's
+  script, 0x18 nearer in its places (0215E8), beside the one who walks it too. Scenes 0E and 24 give a script by character.
+- Save states: four players or not is the state's player mode (A5+1CE), as the board's start has it, so a state of
+  four loads where three were played.
+- Checked: made-up play to round 3 (several seeds) and scripted play of each of the above, in both modes; the
+  translated code against the interpreter, and online play's frames run again (tools/check_rollback.sh). Played by
+  hand with four on one keyboard.
+
 ## Not done yet
 
 - Two pieces of music not placed (03 and 1B, played once: an ending?), and the endings not reached.
 - The stage viewer shows only what a scene has loaded when it starts: round 7's first scene stops before its last
   part, and round 4's second has a few black patches where its background loads later.
 - Weapon cheats (the guns' heat, the Predators' cannon): not found yet.
-- Nobody has played it by hand; the sound has not been listened to.

@@ -16,6 +16,7 @@ class Eeprom {
 public:
     uint16_t words[64];   // (with eightBit, byte n is the nth byte of this as it is in memory)
     bool changed = false; // (something was written since this was last cleared)
+    bool used = false;    // (the game talked to it since this was last cleared: not part of a save state)
     bool eightBit = false; // (set by the machine for its board: not part of a save state)
 
     Eeprom();

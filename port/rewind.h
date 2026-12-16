@@ -59,6 +59,13 @@ public:
         }
     }
 
+    // The controls of `frame`, where it is the newest kept (the frame run again with others: Port::EarlyAmend)
+    void SetNewestInput(uint64_t frame, const uint16_t *players) {
+        if (!entries_.empty() && entries_.back().frame == frame) {
+            memcpy(entries_.back().input.players, players, sizeof(entries_.back().input.players));
+        }
+    }
+
     // The newest taken out (false: none kept), and the one before it made whole
     bool Pop(Kept &out) {
         if (entries_.empty()) {

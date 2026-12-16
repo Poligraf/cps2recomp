@@ -66,11 +66,21 @@ namespace {
         if (wanted >= 1 && wanted <= kStages) {
             return 0;
         }
-        if (!FeatureOn("dstlk_stages") || Ram16(kMode) != 2 || Ram16(kGameStep) != kGameMatch) {
+        if (Ram16(kMode) != 2 || Ram16(kGameStep) != kGameMatch) {
             return 0;
         }
-        // The opponent's: the computer's, or player 2's
+        // The opponent's: the computer's, or player 2's; one of its stages in every game, in turn ("Opponent's stages"),
+        // or its own in Darkstalkers
         const int against = Ram8(Player(0) + kComputer) ? 0 : 1;
+        if (FeatureOn(guest_stages::kOpponentsFeature)) {
+            const int stage = guest_stages::OpponentsStage(DarkstalkersName(Ram8(Player(against) + kCharacter)));
+            if (stage >= 0) {
+                return stage;
+            }
+        }
+        if (!FeatureOn("dstlk_stages")) {
+            return 0;
+        }
         return DarkstalkersStageOf(Ram8(Player(against) + kCharacter));
     }
 } // namespace
@@ -79,8 +89,9 @@ namespace definitive {
 
 void RegisterStages() {
     Game &game = TheGame();
-    // (Display: it changes nothing of the game's play; online, each player sees the stage of their own choice)
-    game.features.push_back({"dstlk_stages", "Display", "Darkstalkers' stages",
+    // (on the Stage page, after its Stage choice; it changes nothing of the game's play: online, each player sees
+    // the stage of their own choice, port/netplay.cpp)
+    game.features.push_back({"dstlk_stages", "Stage", "Darkstalkers' stages",
                              "A match is fought on the opponent's own stage in the first Darkstalkers, where it has one (twelve "
                              "of the eighteen have): its picture and its music, as that game shows them. Needs Darkstalkers' ROM "
                              "set (dstlk) beside this game's, or chosen on its page in the launcher. The menu's Stage page and "
@@ -99,6 +110,7 @@ void RegisterStages() {
     host.stageTunes.assign(std::begin(family::kStageTunes), std::end(family::kStageTunes));
     host.wanted = Wanted;
     host.feature = "dstlk_stages";
+    guest_stages::RegisterOpponentsStages();
     guest_stages::Register(host, guests::AllBut("vampire_savior")); // (fight/all_guests.h: family.h's kMoreStageNames the same)
 }
 

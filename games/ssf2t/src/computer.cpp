@@ -25,6 +25,10 @@ namespace {
     constexpr uint32_t kCharacterTables = At(0x07D6F4), kPlan = At(0x07E36E), kPlanRound = At(0x07BB82);
     constexpr uint32_t kPlanWords = At(0x24EAE8); // (two words a character, to +23A and +23C)
     constexpr uint32_t kComputerStepReturns = At(0x078052);
+    // Super Street Fighter II EX (games/ssf2t/patched) goes past 07804A: its own code does the moveq there at this place, and
+    // comes back to 07804C. Only the interpreter runs a patch's own code, so the translator need not know of it (an
+    // array: it looks for a name or a number)
+    constexpr uint32_t kExComputerStep[] = {0x1F24F4};
     constexpr uint32_t kPlanTable = family::kPlanTable; // a player's long: the computer's plan for the character (07E3A8)
     constexpr uint32_t kSetUp = 0x273;                  // a byte the computer's set-up puts at 2 (where kPlanTable is none)
     bool SetUp(uint32_t player) {
@@ -99,6 +103,9 @@ namespace {
 
 void RegisterComputer() {
     AddHook(HookAt(kComputerStep), "ComputerStep", ComputerStep);
+    for (const uint32_t at : kExComputerStep) {
+        AddHook(at, "ComputerStepEx", [](M68K &c) { return IsEx() && ComputerStep(c); });
+    }
     AddHook(HookAt(kPersonStep), "PersonStep", PersonStep);
 }
 

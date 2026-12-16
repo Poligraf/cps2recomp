@@ -122,7 +122,7 @@ void RegisterModes() {
     d.wideForSpare = marvel::WideForSpare;
     d.wideForPort = marvel::WideForPort;
     modes::Register(d);
-    AddHook(HookAt(0x00BAEA), "StageChosen", StageChosen);
+    AddHook(HookAt(At(0x00BAEA)), "StageChosen", StageChosen);
 }
 
 } // namespace cps2recomp

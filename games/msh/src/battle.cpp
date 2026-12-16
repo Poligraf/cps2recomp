@@ -53,11 +53,13 @@ void RegisterBattle() {
     d.colours = kColourChoice;
     d.stages = kStages;
     d.stageToRound = 2300;
-    d.characterSpan = 2 * kCharacters;
-    d.choosable = [](int number) { return (number & 1) == 0 && number < 2 * kCharacters; };
-    d.rosterNumber = [](int choice) { return choice >= 1 && choice <= kCharacters ? (choice - 1) * 2 : -1; };
+    d.characterSpan = 2 * Characters();
+    d.choosable = [](int number) { return (number & 1) == 0 && number < 2 * Characters(); };
+    d.rosterNumber = [](int choice) { return choice >= 1 && choice <= Characters() ? (choice - 1) * 2 : -1; };
     d.fighterChoices = {"Random"};
-    d.fighterChoices.insert(d.fighterChoices.end(), std::begin(kCharacterNames), std::end(kCharacterNames));
+    for (int n = 0; n < Characters(); n++) {
+        d.fighterChoices.push_back(CharacterName(n));
+    }
     d.inGame = [] { return Ram8(kPlaying) != 0; };
     d.choosing = modes::Choosing;
     d.toRound = modes::ToRound;

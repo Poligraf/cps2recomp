@@ -127,6 +127,41 @@ at build time (below).
 `recomp-common/launcher/src/countries.h` has their names from it. A release carries the license as
 `licenses/flag-icons-MIT.txt`.
 
+### Super Puzzle Fighter II X' (zlib)
+
+Two parts of `games/puzzle_fighter/` do in C++ what code of
+[Super Puzzle Fighter II X'](https://github.com/KScl/puzzle-fighter-x-prime) does (KScl's patch for Super Puzzle
+Fighter II Turbo). They were written by hand from the patch's source, with this project's names. They are altered
+versions, not the patch's original code:
+
+| Here | After | What |
+| --- | --- | --- |
+| `src/attack.cpp`: `XPrimeFraction`, `XPrimeAttack` | The patch's attack routine (00FDA4 in the X' program) and its `mul_frac` | The X' attack: the order of its steps, and the fraction that each step takes |
+| `src/steer.cpp`: the X' branch of `LandPair` | The patch's diamond code (0119A6) | A diamond always makes the attack 80%, and a wall under the diamond counts as the diamond |
+
+Both run only with the player's own X' set and read the patch's tables from that set. No table, IPS file or other
+data of the patch is in this repository. **zlib**:
+
+```
+Copyright (c) 2021 Katie Sinclaire.
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+```
+
 ## Downloaded at build time
 
 None of these is stored in this repository.
@@ -138,12 +173,13 @@ None of these is stored in this repository.
 | [Inter](https://rsms.me/inter/) 4.1 | SIL Open Font License 1.1. Copyright (c) 2016 The Inter Project Authors | The launcher's font, compiled into the launcher |
 | [FAAC](https://github.com/knik0/faac) 2.2 | LGPL-2.1-or-later. Copyright (C) 2001 Menno Bakker, (C) 2002-2017 Krzysztof Nikiel, (C) 2026 Nils Schimmelmann, and its other authors (its `AUTHORS`) | The video recording's sound (AAC), compiled into every game's program from its release's sources (its `libfaac/`, but for the SSE2 quantizer) with `port/faac_config.h` |
 | [Switchres](https://github.com/antonioginer/switchres) 2.2.2 | GPL-2.0-or-later (used here under GPL-3.0). Copyright 2010-2021 Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse | The Windows games' Arcade monitor modes made at the board's exact rate (`recomp-common/arcade_screen.h`, downloaded by `recomp-common/switchres.cmake`): its common and Windows sources, as published, compiled into the program |
+| [libarchive](https://github.com/libarchive/libarchive) 3.8.9 | BSD-2-Clause. Copyright (c) 2003-2025 Tim Kientzle and the libarchive contributors | Reading a ROM set kept as a `.rar` (`recomp-common/archive.cpp`, downloaded by `recomp-common/archive.cmake`): its own RAR and RAR 5 readers (not RarLab's unRAR), built as its static library alone and linked into every game's program and the launcher |
 | [zlib](https://zlib.net) | zlib. Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler | Reading a ROM set's archive, screenshots (PNG); the system's |
 | [librashader](https://github.com/SnowflakePowered/librashader) 0.12.1 | MPL-2.0 or GPL-3.0 (used here under GPL-3.0). Copyright (c) chyyran and its contributors. Its C header, `third_party/librashader.h`, is in this repository: MIT | The Display page's shaders (`port/shading.h`): `librashader.dylib` in the macOS app, `librashader.so` and `librashader.dll` beside the Linux and Windows games and in the Android app (with the NDK's LLVM libc++ linked in), built from source (`tools/librashader.sh`) with the Rust crates its `Cargo.lock` names |
 | [slang-shaders](https://github.com/libretro/slang-shaders) (commit `2b0530b`) | Each file its own, stated at its top: crt-geom-mini (after cgwg's crt-geom), CRT Royale (TroggleMonkey), CRT Guest (guest(r), Dr. Venom) and zfast-crt, CRT Light (Greg Hogan) GPL-2.0-or-later; CRT Lottes (Timothy Lottes), scanline-fract (hunterk) and sharp-bilinear-scanlines (rsn8887) public domain; xBRZ (Hyllian, Zenju) and ScaleFX (Sp00kyFox) and the blur and gamma includes MIT; the stock pass (libretro), ossc (DariusG) and integer-scaling-scanlines with no notice, and crt-geom-mini's linearize pass none either | The presets the Display page's Shader names, with the files they use, in the app's `Resources/shaders` and the Linux and Windows games' `shaders` (`tools/shaders.py`) |
 
 Each download is checked against its published SHA-256. The release archives (`tools/release/`) carry the
-license texts of SDL 3, Dear ImGui, Inter (the font is inside the launcher), flag-icons (the country flags) and FAAC, MAME's notice above, and the
+license texts of SDL 3, Dear ImGui, Inter (the font is inside the launcher), flag-icons (the country flags), FAAC and libarchive, MAME's notice above, and the
 GPL-3.0 with the offer of source that goes with it (`SOURCE.txt`: the tag's source on GitHub). In release builds
 SDL 3 (3.4.16) is linked into every program; `zlib1.dll` is in the Windows archive, and there the MinGW-w64
 runtime (libstdc++, libgcc, winpthreads) is linked in: GPL-3.0 with the GCC Runtime Library Exception, and the

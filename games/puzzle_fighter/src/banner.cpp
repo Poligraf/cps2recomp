@@ -147,13 +147,13 @@ void RegisterBanner() {
     // (these write to the picture's memory, which the check of a rewrite does not look at: what they draw is
     // checked by the pictures of whole runs, in check_rewrites.sh. The last number is the time a call is charged.)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeA0 | kFreeA1 | kFreeFlags;
-    AddRewrite(0x00C948, "ClearBanner", ClearBanner, kScratch, 2896);
-    AddRewrite(0x00C9BE, "ClearOpponentBanner", ClearOpponentBanner, kScratch, 2920);
-    AddRewrite(0x00C8F8, "ShowBanner", ShowBanner, kScratch, 210);
-    AddRewrite(0x00C89E, "ShowChainBanner", ShowChainBanner, kScratch, 2990);
-    AddRewrite(0x00C8B8, "ShowTechBonus", ShowTechBonus, kScratch, 2980);
-    AddRewrite(0x00C8CC, "ShowAllClear", ShowAllClear, kScratch, 2980);
-    AddRewrite(0x00C8E0, "ShowFirstAttack", ShowFirstAttack, kScratch | kFreeA2, 3000);
+    AddRewrite(At(0x00C948), "ClearBanner", ClearBanner, kScratch, 2896);
+    AddRewrite(At(0x00C9BE), "ClearOpponentBanner", ClearOpponentBanner, kScratch, 2920);
+    AddRewrite(At(0x00C8F8), "ShowBanner", ShowBanner, kScratch, 210);
+    AddRewrite(At(0x00C89E), "ShowChainBanner", ShowChainBanner, kScratch, 2990);
+    AddRewrite(At(0x00C8B8), "ShowTechBonus", ShowTechBonus, kScratch, 2980);
+    AddRewrite(At(0x00C8CC), "ShowAllClear", ShowAllClear, kScratch, 2980);
+    AddRewrite(At(0x00C8E0), "ShowFirstAttack", ShowFirstAttack, kScratch | kFreeA2, 3000);
 }
 
 } // namespace cps2recomp

@@ -60,8 +60,8 @@ void TagState(Archive &ar) {
 }
 
 void RegisterTag() {
-    AddHook(HookAt(0x00A4D6), "TagOrderChosen", OrderChosen);
-    AddHook(HookAt(0x00A6EA), "TagFirstPick", FirstPick);
+    AddHook(HookAt(At(0x00A4D6)), "TagOrderChosen", OrderChosen);
+    AddHook(HookAt(At(0x00A6EA)), "TagFirstPick", FirstPick);
     tag::Description d;
     // (which of its side's people the record on point is: who chose its character)
     d.onPoint = [](int side) {

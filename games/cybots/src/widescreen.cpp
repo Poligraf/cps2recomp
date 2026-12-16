@@ -274,9 +274,9 @@ namespace {
 void RegisterWidescreen() {
     modes::Focus(FocusPlace, 40, 136);
     TheGame().widestPicture = [] { return Video::kWidth + (FeatureOn("widescreen") ? 2 * kSide : 0); };
-    AddHook(HookAt(0x017F3A), "CameraAcross", CameraAcross);
-    AddHook(HookAt(0x017FCC), "CameraRight", CameraRight);
-    AddHook(HookAt(0x01800E), "CameraLeft", CameraLeft);
+    AddHook(HookAt(At(0x017F3A)), "CameraAcross", CameraAcross);
+    AddHook(HookAt(At(0x017FCC)), "CameraRight", CameraRight);
+    AddHook(HookAt(At(0x01800E)), "CameraLeft", CameraLeft);
     AddHook(HookAt(kKeptInPicture), "KeepIn", KeepIn);
     // (not in the Enhanced preset: it shows more of the stage than the board does, and a player who wants the game as
     // it is played in competition must not get that without asking)

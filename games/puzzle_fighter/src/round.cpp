@@ -65,19 +65,19 @@ namespace {
     constexpr uint32_t kPointsASecond = 100, kPointsAChain = 500, kPointsABigCell = 100, kPointsAStage = 1000, kPointsStageBase = 2000;
 
     // --- the game's routines used here that are not written again ---
-    constexpr uint32_t kBothPlayersTurns = 0x00BF48; // (turn.cpp)
-    constexpr uint32_t kNewTask = 0x02DA46, kStartRoundMusic = 0x02BBF0, kSetUpRoundPicture = 0x016C98,
-                       kSoundCommand = 0x02B22A, kSoundCommand2 = 0x02B202, kSoundCommand3 = 0x02B216, kMatchWonSound = 0x02B334,
-                       kSkillAfterMatch = 0x0157F0, kWinnerSpeaks = 0x02B780, kComputerWinnerSpeaks = 0x02B79A, kClearText = 0x02D8C8,
-                       kButtonPressed = 0x00B9D8, kMatchOver = 0x00AAF6, kNextRoundPicture = 0x02D7CC;
+    constexpr uint32_t kBothPlayersTurns = At(0x00BF48); // (turn.cpp)
+    constexpr uint32_t kNewTask = At(0x02DA46), kStartRoundMusic = At(0x02BBF0), kSetUpRoundPicture = At(0x016C98),
+                       kSoundCommand = At(0x02B22A), kSoundCommand2 = At(0x02B202), kSoundCommand3 = At(0x02B216), kMatchWonSound = At(0x02B334),
+                       kSkillAfterMatch = At(0x0157F0), kWinnerSpeaks = At(0x02B780), kComputerWinnerSpeaks = At(0x02B79A), kClearText = At(0x02D8C8),
+                       kButtonPressed = At(0x00B9D8), kMatchOver = At(0x00AAF6), kNextRoundPicture = At(0x02D7CC);
     // What a frame of a round runs after the players' turns (the fields' pictures, the characters, the rest of
     // the screen; not looked into), and the last of them, which is given two numbers
-    constexpr uint32_t kFrameWork[] = {0x0140B8, 0x013C60, 0x016A3A, 0x016B78, 0x016BCA, 0x02B29A, 0x0178A8};
-    constexpr uint32_t kFrameWorkAfter[] = {0x0151F0, 0x01495A};
-    constexpr uint32_t kFrameLast = 0x0013A0;
+    constexpr uint32_t kFrameWork[] = {At(0x0140B8), At(0x013C60), At(0x016A3A), At(0x016B78), At(0x016BCA), At(0x02B29A), At(0x0178A8)};
+    constexpr uint32_t kFrameWorkAfter[] = {At(0x0151F0), At(0x01495A)};
+    constexpr uint32_t kFrameLast = At(0x0013A0);
     constexpr uint32_t kFrameCounter = kVars + 0x124; // byte: counted down each frame
     // What starts the next round
-    constexpr uint32_t kNextRoundWork[] = {0x01788C, 0x016C0C, 0x016D16, 0x005AD2, 0x01674A};
+    constexpr uint32_t kNextRoundWork[] = {At(0x01788C), At(0x016C0C), At(0x016D16), At(0x005AD2), At(0x01674A)};
 
     uint32_t Record(uint32_t lowHalf) {
         return 0xFF0000 | Ram16(lowHalf);
@@ -313,8 +313,8 @@ namespace {
     }
 
     // 00A908. (the turns stop once both fields are at rest)
-    constexpr uint32_t kWonSteps[] = {0x00A928, 0x00A95C, 0x00A972, 0x00A996};
-    constexpr uint32_t kWonStepTable = 0x00A920;
+    constexpr uint32_t kWonSteps[] = {At(0x00A928), At(0x00A95C), At(0x00A972), At(0x00A996)};
+    constexpr uint32_t kWonStepTable = At(0x00A920);
     void RoundWon(M68K &c) {
         if (!Ram8(Var(c, kFieldsBusy))) {
             SetRam8(kTurnsStopped, 1);
@@ -561,14 +561,14 @@ namespace {
     // --- a frame of a round ---
 
     constexpr uint32_t kRoundSteps[] = {
-        0x00A6CA, // the round begins (RoundBegin)
-        0x00A810, // it is played (RoundPlay)
-        0x00A908, // it has been won (RoundWon)
-        0x00A9E0, // after it (RoundAfter)
+        At(0x00A6CA), // the round begins (RoundBegin)
+        At(0x00A810), // it is played (RoundPlay)
+        At(0x00A908), // it has been won (RoundWon)
+        At(0x00A9E0), // after it (RoundAfter)
     };
-    constexpr uint32_t kRoundStepTable = 0x00A658;
-    constexpr uint32_t kBeginSteps[] = {0x00A6DE, 0x00A78C, 0x00A7CE, 0x00A7EA}, kBeginStepTable = 0x00A6D6;
-    constexpr uint32_t kAfterSteps[] = {0x00A9F4, 0x00AA2E, 0x00AA40, 0x00AA60}, kAfterStepTable = 0x00A9EC;
+    constexpr uint32_t kRoundStepTable = At(0x00A658);
+    constexpr uint32_t kBeginSteps[] = {At(0x00A6DE), At(0x00A78C), At(0x00A7CE), At(0x00A7EA)}, kBeginStepTable = At(0x00A6D6);
+    constexpr uint32_t kAfterSteps[] = {At(0x00A9F4), At(0x00AA2E), At(0x00AA40), At(0x00AA60)}, kAfterStepTable = At(0x00A9EC);
 
     // 00A6CA, 00A9E0
     void RoundBegin(M68K &c) {
@@ -586,7 +586,7 @@ namespace {
 
     // 00A660. A frame of a round: its step, and then (unless the round is held) the players' turns and
     // everything that makes the picture.
-    constexpr uint32_t kPlayTurns = 0x00BEFA;
+    constexpr uint32_t kPlayTurns = At(0x00BEFA);
     void RoundFrame(M68K &c) {
         const uint16_t step = Ram16(kRoundStep);
         SetLow16(c.d[0], step);
@@ -632,35 +632,35 @@ void RegisterRound() {
     // them; the last number is the time a call is charged over and above the routines it calls)
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeD7 | kFreeA0 | kFreeA1 |
                                   kFreeA2 | kFreeA3 | kFreeA4 | kFreeA6 | kFreeFlags;
-    AddRewrite(0x00A660, "RoundFrame", RoundFrame, kScratch, 310);
-    AddRewrite(0x00A6CA, "RoundBegin", RoundBegin, kScratch, 34);
-    AddRewrite(0x00A6DE, "BeginSetUp", BeginSetUp, kScratch, 490);
-    AddRewrite(0x00A78C, "BeginShow", BeginShow, kScratch, 194);
-    RewriteWhen(0x00A660, NotBeginningWithInterlude);
-    RewriteWhen(0x00A6CA, NotRoundBeginWithInterlude);
-    RewriteWhen(0x00A78C, NoInterlude);
-    AddRewrite(0x00A7CE, "BeginWaitForCharacters", BeginWaitForCharacters, kFreeFlags, 30);
-    AddRewrite(0x00A7EA, "BeginPlay", BeginPlay, kScratch, 23);
-    AddRewrite(0x00A810, "RoundPlay", RoundPlay, kScratch, 160);
-    AddRewrite(0x00B284, "CountPlayTime", CountPlayTime, kFreeFlags, 28);
-    AddRewrite(0x00A908, "RoundWon", RoundWon, kScratch, 50);
-    AddRewrite(0x00A928, "WonShow", WonShow, kScratch, 112);
-    AddRewrite(0x00A95C, "WonSettle", WonSettle, kScratch, 246);
-    AddRewrite(0x00A8DA, "KeepBests", KeepBests, kFreeFlags, 180);
-    AddRewrite(0x00A972, "WonSpeak", WonSpeak, kScratch, 27);
-    AddRewrite(0x00A996, "WonEnd", WonEnd, kScratch, 25);
-    AddRewrite(0x00A9E0, "RoundAfter", RoundAfter, kScratch, 34);
-    AddRewrite(0x00A9F4, "AfterClear", AfterClear, kScratch, 142);
-    AddRewrite(0x00AA2E, "AfterWait", AfterWait, kFreeFlags, 29);
-    AddRewrite(0x00AA40, "AfterBonuses", AfterBonuses, kScratch, 158);
-    AddRewrite(0x00AA60, "AfterEnd", AfterEnd, kScratch, 112);
-    AddRewrite(0x00B992, "ModesPlayersPressed", ModesPlayersPressed, 0, 176);
-    AddRewrite(0x00B9B2, "PlayersInPressed", PlayersInPressed, 0, 197);
-    AddRewrite(0x00B9D8, "ButtonPressed", ButtonPressedRoutine, 0, 202);
-    AddRewrite(0x00BD38, "MeetChallenger", MeetChallenger, kFreeFlags, 180);
-    AddRewrite(0x00BDAC, "MeetLastOpponent", MeetLastOpponent, kFreeFlags, 95);
-    AddRewrite(0x00C7DE, "RoundBonus", RoundBonus, kFreeD0 | kFreeD1 | kFreeD2 | kFreeFlags, 46);
-    AddRewrite(0x00BEFA, "PlayTurns", PlayTurns, kScratch, 40);
+    AddRewrite(At(0x00A660), "RoundFrame", RoundFrame, kScratch, 310);
+    AddRewrite(At(0x00A6CA), "RoundBegin", RoundBegin, kScratch, 34);
+    AddRewrite(At(0x00A6DE), "BeginSetUp", BeginSetUp, kScratch, 490);
+    AddRewrite(At(0x00A78C), "BeginShow", BeginShow, kScratch, 194);
+    RewriteWhen(At(0x00A660), NotBeginningWithInterlude);
+    RewriteWhen(At(0x00A6CA), NotRoundBeginWithInterlude);
+    RewriteWhen(At(0x00A78C), NoInterlude);
+    AddRewrite(At(0x00A7CE), "BeginWaitForCharacters", BeginWaitForCharacters, kFreeFlags, 30);
+    AddRewrite(At(0x00A7EA), "BeginPlay", BeginPlay, kScratch, 23);
+    AddRewrite(At(0x00A810), "RoundPlay", RoundPlay, kScratch, 160);
+    AddRewrite(At(0x00B284), "CountPlayTime", CountPlayTime, kFreeFlags, 28);
+    AddRewrite(At(0x00A908), "RoundWon", RoundWon, kScratch, 50);
+    AddRewrite(At(0x00A928), "WonShow", WonShow, kScratch, 112);
+    AddRewrite(At(0x00A95C), "WonSettle", WonSettle, kScratch, 246);
+    AddRewrite(At(0x00A8DA), "KeepBests", KeepBests, kFreeFlags, 180);
+    AddRewrite(At(0x00A972), "WonSpeak", WonSpeak, kScratch, 27);
+    AddRewrite(At(0x00A996), "WonEnd", WonEnd, kScratch, 25);
+    AddRewrite(At(0x00A9E0), "RoundAfter", RoundAfter, kScratch, 34);
+    AddRewrite(At(0x00A9F4), "AfterClear", AfterClear, kScratch, 142);
+    AddRewrite(At(0x00AA2E), "AfterWait", AfterWait, kFreeFlags, 29);
+    AddRewrite(At(0x00AA40), "AfterBonuses", AfterBonuses, kScratch, 158);
+    AddRewrite(At(0x00AA60), "AfterEnd", AfterEnd, kScratch, 112);
+    AddRewrite(At(0x00B992), "ModesPlayersPressed", ModesPlayersPressed, 0, 176);
+    AddRewrite(At(0x00B9B2), "PlayersInPressed", PlayersInPressed, 0, 197);
+    AddRewrite(At(0x00B9D8), "ButtonPressed", ButtonPressedRoutine, 0, 202);
+    AddRewrite(At(0x00BD38), "MeetChallenger", MeetChallenger, kFreeFlags, 180);
+    AddRewrite(At(0x00BDAC), "MeetLastOpponent", MeetLastOpponent, kFreeFlags, 95);
+    AddRewrite(At(0x00C7DE), "RoundBonus", RoundBonus, kFreeD0 | kFreeD1 | kFreeD2 | kFreeFlags, 46);
+    AddRewrite(At(0x00BEFA), "PlayTurns", PlayTurns, kScratch, 40);
 }
 
 } // namespace cps2recomp

@@ -93,6 +93,7 @@ void CheatsFrame(Machine &) {
 
 void RegisterCheats() {
     AddHook(HookAt(kTakeDamage), "TakeDamage", TakeDamage);
+    MaxHook(kTakeDamage, "TakeDamage", TakeDamage);
     // 009BFE: subq.b #1 off the frames of the round's second (at nothing a second goes). With the cheat the frame is
     // given back first, so the clock stands still.
     AddHook(HookAt(kClockTick), "ClockTick", [](M68K &) {
@@ -101,8 +102,10 @@ void RegisterCheats() {
         }
         return false;
     });
-    AddHook(HookAt(0x023C4C), "StunAdded", StunAdded);
-    AddHook(HookAt(0x024146), "RandomPart", RandomPart);
+    AddHook(HookAt(At(0x023C4C)), "StunAdded", StunAdded);
+    AddHook(HookAt(At(0x024146)), "RandomPart", RandomPart);
+    MaxHook(At(0x023C4C), "StunAdded", StunAdded);
+    MaxHook(At(0x024146), "RandomPart", RandomPart);
     Game &game = TheGame();
     game.features.push_back({"no_damage", "Cheats", "No damage", "Player 1's health does not go down."});
     game.features.push_back({"no_damage_2", "Cheats", "No damage, player 2", "Player 2's health does not go down (the opponent's, in a one-player game)."});

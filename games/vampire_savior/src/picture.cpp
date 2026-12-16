@@ -103,6 +103,10 @@ namespace {
             AddToList(c, kListEight);
             break;
         case 0x0C:
+            if (Arrange()) { // (Vampire Savior Arrange has more lists, for fighters of its own)
+                Call(c, At(0x01560C));
+                break;
+            }
             SetLow8(c.d[0], Ram8(object + kDepth));
             SetLow16(c.d[1], family::kTwelveLists * 2 + (c.d[0] & 0xFF) * 8); // (as the game's table of the lists leaves it)
             AddToList(c, kListTwelve + static_cast<int>((c.d[0] & 0xFF) / 2));

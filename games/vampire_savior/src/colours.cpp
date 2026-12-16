@@ -44,7 +44,7 @@ namespace {
     uint32_t ShowSet(Machine &, int number, int set, int &lines) {
         SetRam8(Player(0) + kColours, static_cast<uint8_t>(set));
         SetRam32(Player(0) + kColourSet, SetAddress(number, set));
-        lines = (kFirstLineOnly >> (number & 31)) & 1 ? 1 : kPalettesInSet;
+        lines = (FirstLineOnly() >> (number & 31)) & 1 ? 1 : kPalettesInSet;
         return Ram32(kPaletteBuffer) + static_cast<uint32_t>(Ram8(Player(0) + kPaletteSlot)) * kColoursInPalette * 2;
     }
 } // namespace
@@ -52,7 +52,7 @@ namespace {
 void RegisterColours() {
     colours::Description d;
     // (the characters, then the hidden ones: family.h)
-    for (const vsav::Character &c : kRoster) {
+    for (const vsav::Character &c : Roster()) {
         d.characters.push_back({c.number, c.name, c.otherName});
     }
     for (const vsav::Character &c : family::kHidden) {

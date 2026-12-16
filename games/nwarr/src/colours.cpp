@@ -62,7 +62,8 @@ void RegisterColours() {
     d.setAddress = SetAddress;
     d.ranges = Ranges;
     // The seventh of the set's program files holds every character's colours (and the faces', the stages')
-    d.romFile = family::kColourRomFile;
+    // (not with EX, whose colours are partly its own: a PalMod file of the game's would undo them)
+    d.romFile = IsEx() ? nullptr : family::kColourRomFile;
     d.romFileAt = family::kColourRomAt;
     d.romFileSize = 0x80000;
     d.romFileWhose = family::kColourRomWhose;

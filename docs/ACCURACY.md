@@ -80,6 +80,13 @@ board, whose QSound board's own ten are within 1%, 0.28% on average. Where jtcps
 board, so the CPS-1 comparisons with jtcps1 above, made before, no longer hold to the frame. The numbers, before and
 after, and what they don't show: [ARCADE_ACCURACY.md](ARCADE_ACCURACY.md), "The CPS-1 against a real board".
 
+**A real CPS-2 board** was measured too (2026-12-05, Coin-Op Collection's published numbers, a Super Street Fighter II X
+board): 40 test loops, all within 0.5% of the board's now (the bus's 20 0.05% on average), where 2.0.0 was 7.7% from it
+on the bus and up to 90% on the QSound's memory. Super Turbo at Turbo 2 gave up about 5% of its turbo frames with it:
+2.0.0 played 4.8% faster than the board, now about 0.5% slower on average. So the CPS-2 comparisons with jtcps2 above,
+made before, no longer hold to the frame either. The numbers: [ARCADE_ACCURACY.md](ARCADE_ACCURACY.md), "The CPS-2
+against a real board".
+
 All of it is on by default (**Game → Slowdown → Arcade perfect**). **None** gives the processor every clock instead,
 for anyone who wants a game without its slowdown.
 

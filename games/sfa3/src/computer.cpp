@@ -31,26 +31,30 @@ namespace {
     using namespace sfa3;
 
     // The routines here, and the game's that they use
-    constexpr uint32_t kChance = 0x030A66, kComputerThinks = 0x030A80, kBrokenOff = 0x032258;
-    constexpr uint32_t kComputerReactions = 0x0329AA, kAnswerNow = 0x032AE0;
-    constexpr uint32_t kRandom = 0x01BDA6;        // a made-up byte in D0
-    constexpr uint32_t kAttackComing = 0x0307D0;  // is an attack of the other side's coming? (in the flags)
-    constexpr uint32_t kAttackAnswer = 0x02F256;  // a normal at the other's attack, by which of its boxes reach (kStance...)
-    constexpr uint32_t kNormalByGap = 0x02F0D6;   // a normal by the gap and the height between them
-    constexpr uint32_t kSidesRecord = 0x02E8C0;   // A0: the record of the player's side (A5+156, or +158 for side 1)
+    constexpr uint32_t kChance = At(0x030A66), kComputerThinks = At(0x030A80), kBrokenOff = At(0x032258);
+    constexpr uint32_t kComputerReactions = At(0x0329AA), kAnswerNow = At(0x032AE0);
+    constexpr uint32_t kRandom = At(0x01BDA6);        // a made-up byte in D0
+    constexpr uint32_t kAttackComing = At(0x0307D0);  // is an attack of the other side's coming? (in the flags)
+    constexpr uint32_t kAttackAnswer = At(0x02F256);  // a normal at the other's attack, by which of its boxes reach (kStance...)
+    constexpr uint32_t kNormalByGap = At(0x02F0D6);   // a normal by the gap and the height between them
+    constexpr uint32_t kSidesRecord = At(0x02E8C0);   // A0: the record of the player's side (A5+156, or +158 for side 1)
 
     // The scripts' tables, by character (a long each): the four banks', and the characters' own test of whether a
-    // special can be done now (a routine each)
-    constexpr uint32_t kPlans = 0x0DF492, kTactics = 0x0DF512, kReactionScripts = 0x0DF592, kAnswers = 0x0DF612;
-    constexpr uint32_t kCanDoSpecial = 0x0DF412;
+    // special can be done now (a routine each). Each is the instruction that names the table (movea.l #table, An), not the
+    // table: a patched set may have its tables elsewhere (the English Restoration does)
+    constexpr uint32_t kPlans = At(0x032722), kTactics = At(0x03275A), kReactionScripts = At(0x0327B4), kAnswers = At(0x032816);
+    constexpr uint32_t kCanDoSpecial = At(0x0328A4);
+    uint32_t TableNamedAt(M68K &c, uint32_t instruction) {
+        return static_cast<uint32_t>(c.bus.Fetch16(instruction + 2)) << 16 | c.bus.Fetch16(instruction + 4);
+    }
     // Chance tables: a long for each level, of which a random bit says yes or no (Chance). By character (128 bytes
     // each): kCharacterChances, whether to break in and whether to Alpha counter. For everyone: the others.
-    constexpr uint32_t kPlanOrTactic = 0x0C835A, kBrokenOffChances = 0x0C83DA, kGoToChances = 0x0C965A;
-    constexpr uint32_t kCharacterChances = 0x0C845A;
+    constexpr uint32_t kPlanOrTactic = At(0x0C835A), kBrokenOffChances = At(0x0C83DA), kGoToChances = At(0x0C965A);
+    constexpr uint32_t kCharacterChances = At(0x0C845A);
     // A wait's think time: a base by level, the character's own, and one of 32 at random (words)
-    constexpr uint32_t kThinkByLevel = 0x032D9C, kThinkByCharacter = 0x032DDC, kThinkRandom = 0x032D5C;
+    constexpr uint32_t kThinkByLevel = At(0x032D9C), kThinkByCharacter = At(0x032DDC), kThinkRandom = At(0x032D5C);
     // Projectiles by a class (bytes): 16 for each kind of projectile, by its step (tests 30 and 32)
-    constexpr uint32_t kProjectileClasses = 0x031804;
+    constexpr uint32_t kProjectileClasses = At(0x031804);
 
     constexpr int32_t kNoComputer = 0x10E;     // from A5, a byte: not zero: the computer does nothing (the round has ended)
     constexpr int32_t kPlayMode = 0x138;       // from A5, a word: the game's mode of play (not 0: no think time)
@@ -274,7 +278,7 @@ namespace {
     bool CanDoSpecial(M68K &c) {
         c.d[0] = static_cast<uint8_t>(Byte(c, kCharacter) << 2);
         c.flagX = (Byte(c, kCharacter) >> 6) & 1;
-        c.a[1] = Mem32(c, kCanDoSpecial + c.d[0]);
+        c.a[1] = Mem32(c, TableNamedAt(c, kCanDoSpecial) + c.d[0]);
         Call(c, c.a[1]);
         return !c.flagZ;
     }
@@ -450,8 +454,8 @@ namespace {
 
     // A script's table: the character's (D0 the character by four), then the entry at `offset` (a signed word
     // offset from the table)
-    void CharacterTable(M68K &c, uint32_t tables) {
-        c.a[0] = tables;
+    void CharacterTable(M68K &c, uint32_t instruction) {
+        c.a[0] = TableNamedAt(c, instruction);
         SetLow8(c.d[0], Byte(c, kCharacter));
         SetLow16(c.d[0], static_cast<uint16_t>(SignByte(c.d[0]) << 2));
         c.a[0] = Mem32(c, c.a[0] + SignWord(c.d[0]));
@@ -1768,7 +1772,11 @@ namespace {
 void RegisterComputer() {
     // (the last number is the time a call is charged: about the game's own on average, as the check measured it)
     AddRewrite(kComputerThinks, "ComputerThinks", ComputerThinks, kFreeD0 | kFreeD1 | kFreeFlags, 500);
+    // (Alpha 3 MAX has the chance tables elsewhere, for every character, B69xxx: the game's own code reads them there)
+    RewriteWhen(kComputerThinks, [](M68K &) { return !MaxSet(); });
     AddRewrite(kAnswerNow, "AnswerNow", AnswerNow, kFreeD0 | kFreeD1 | kFreeFlags, 3290);
+    // (and the answers' tables too: MAX's own fighters have theirs there, which the rewrite's would not find)
+    RewriteWhen(kAnswerNow, [](M68K &) { return !MaxSet(); });
     AddRewrite(kBrokenOff, "BrokenOff", BrokenOff, kFreeD0 | kFreeD1 | kFreeFlags, 277);
     AddRewrite(kComputerReactions, "Reactions", Reactions, 0, 370);
     AddRewrite(kChance, "Chance", [](M68K &c) { Chance(c); }, 0, 78);

@@ -89,7 +89,7 @@ namespace {
             return true;
         }
         const uint32_t back = c.Read(c.a[7], 2) & 0xFFFFFF;
-        if (back < 0x019D28 || back > 0x019D58) {
+        if (back < At(0x019D28) || back > At(0x019D58)) {
             return false;
         }
         const uint32_t player = c.a[6] & 0xFFFFFF;

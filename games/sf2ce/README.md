@@ -17,7 +17,7 @@ stun readouts, fixed damage, a dummy that records, replays and guards high or lo
 of stun or is played by the game's own computer player), the **alternative modes** (attract mode, the stage and
 model viewers, survival, endless battle, ring out, a tag team battle, the [Ball battle](../../docs/COURT.md)), **widescreen**, **custom colours** with a
 colour editor, and the features every game shares: free play, straight to the title, the board's DIP switches,
-cheats, save states, run-ahead, the board's speed, a custom soundtrack.
+cheats, save states, run-ahead, One frame less (16 ms less lag), the board's speed, a custom soundtrack.
 
 > **Beta.** The game plays from start to ending and its code is checked instruction by instruction, but nobody has
 > played it by hand yet. Expect rough edges, and please [report what you find](#feedback-and-contributing).
@@ -48,7 +48,8 @@ and the rest work as on the [Super Turbo page](../ssf2t/README.md), with these d
 - **Custom colours**: each character has two sets, its own (Normal) and the one it has when both players choose it
   (Other), of one palette. PalMod's file for it is `s92_22b.7f`.
 - **Other games' stages**: the training mode, the viewers and the battles can be fought on the other fighting games'
-  stages, Super Turbo's redrawn ones among them (their sets needed beside this one's).
+  stages, Super Turbo's redrawn ones and the other classic Street Fighter II games' among them (their sets needed
+  beside this one's).
 - **A custom soundtrack**: on the classic board too. [The list of its songs](../../docs/SONGS.md#street-fighter-ii-champion-edition)
   names the music. A replaced tune stops the board's sound effects for a moment as it starts (the classic sound program
   has no command that stops only its music). [How →](../../docs/SOUNDTRACK.md)
@@ -56,8 +57,9 @@ and the rest work as on the [Super Turbo page](../ssf2t/README.md), with these d
 ## What you need
 
 - The ROM set `sf2ce` (*Street Fighter II′: Champion Edition*, World 920513): `sf2ce.zip` or a folder with its files.
-  A merged zip with its clones in it works too: the launcher finds each file by checksum. Other regions and revisions
-  are refused.
+  A merged zip with its clones in it works too: the launcher finds each file by checksum. The USA's `sf2ceub` (920513)
+  plays too, in the **Region** list. Japan's
+  `sf2cejb` (920513) and `sf2cejc` (920803) play too, as [versions](../sf2cej/README.md) [of their own](../sf2cejc/README.md). Other regions and revisions are refused.
 - One of: macOS 13 or later; Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with six buttons is recommended.
 

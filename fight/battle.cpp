@@ -14,6 +14,8 @@
 #include "state.h"
 #include "tag.h"
 
+#include "../video/records.h"
+
 #include <algorithm>
 #include <cstdlib>
 #include <array>
@@ -1353,7 +1355,7 @@ namespace {
     // drawn: Description::notTheStage; nor are the panel's, which is in front of everything, a fighter's.)
     void MarkStageFront(uint16_t *list, int &last) {
         auto entry = [list](int i, uint32_t &tile, uint16_t &attributes) {
-            tile = list[i + 2] + ((list[i + 1] & 0x6000u) << 3);
+            tile = native_video::FirstTile(list[i + 2], list[i + 1], PlusBoard());
             attributes = list[i + 3];
         };
         int fighters = -1;
@@ -2273,7 +2275,11 @@ int battle::RoundResultNow() {
 }
 
 int battle::RoundsToWin() {
-    return d.roundsToWin;
+    return d.roundsToWinNow ? d.roundsToWinNow() : d.roundsToWin;
+}
+
+int battle::RoundsWonNow(int side) {
+    return g_described && d.roundsWonNow ? d.roundsWonNow(side) : -1;
 }
 
 bool battle::OnlineSets() {
@@ -2337,10 +2343,8 @@ void battle::Register(const Description &description) {
     if (d.onlineSets) {
         // (online_first_to: it was online_set, Casual, FT5 and FT10, until FT3 came first)
         game.features.push_back({"online_first_to", "Online", "Set format",
-                                 "The host chooses Casual, or a set of first to 3, 5 or 10 games, before connecting. Both "
-                                 "players see the score at the top of the picture (in Casual, the games each has won). After "
-                                 "both confirm the winner of a set, the result is shown briefly, then both return to the "
-                                 "launcher. Offline play is unchanged.",
+                                 "The host picks Casual or a first-to-3, 5 or 10 set before connecting. The score shows "
+                                 "at the top; after a set, both return to the launcher.",
                                  0, {"Casual", "FT3", "FT5", "FT10"}});
     }
     // (the zoom that keeps the panel where it is: port/zoom.h)

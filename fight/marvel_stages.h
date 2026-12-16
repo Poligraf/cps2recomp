@@ -116,8 +116,9 @@ inline void Register(const Facts &facts) {
         }
     }
     Game &game = TheGame();
-    // (Display: it changes nothing of the game's play; online, each player sees the stage of their own choice)
-    game.features.push_back({"other_stages", "Display", "Other games' stages",
+    // (on the Stage page, after its Stage choice; it changes nothing of the game's play: online, each player sees
+    // the stage of their own choice, port/netplay.cpp)
+    game.features.push_back({"other_stages", "Stage", "Other games' stages",
                              "An arcade match is fought on a stage of another game's, as that game shows it, its music too: "
                              "the other fighting games in the collection, those whose ROM sets are there (beside this "
                              "game's, or chosen on their pages in the launcher). The menu's Stage page and the stage "

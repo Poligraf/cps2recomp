@@ -13,8 +13,8 @@ namespace {
     bool forced = false; // free play is on because of the feature, not the operator's settings
 } // namespace
 
-// The game has free play of its own, a coin mode its test menu never offers (hsf2.h). The feature leaves the
-// operator's settings alone and sets what the board's start sets for that mode; from then on Start lets a player in
+// The game has free play of its own, a coin mode of its test menu (hsf2.h). The feature sets what the board's start
+// sets for that mode (the settings memory has it too: game.cfg's board_free_play); from then on Start lets a player in
 // without a coin and the screen says "FREE PLAY" where it would count credits.
 void CoinsFrame(Machine &) {
     if (FeatureOn("free_play")) {
@@ -24,9 +24,11 @@ void CoinsFrame(Machine &) {
             SetRam16(kCoinsPerCredit2, kFreePlayCoins);
             forced = true;
         }
-    } else if (forced) {
-        // Switched off: Start needs a coin again (the coin words are put right by the game at its next reset)
-        SetRam8(kFreePlay, Ram8(kCoinMode) == kCoinFreePlay);
+    } else if (forced || (BoardKeepsFreePlay() && Ram8(kFreePlay))) {
+        // Switched off: Start needs a coin again (the coin words are put right by the game at its next reset). The
+        // operator's own free play stays, unless the menu's Free play is the board's (game.cfg's board_free_play): then it
+        // was switched off here
+        SetRam8(kFreePlay, !BoardKeepsFreePlay() && Ram8(kCoinMode) == kCoinFreePlay);
         forced = false;
     }
 }

@@ -13,7 +13,8 @@ These aren't negotiable; pull requests that break them are closed.
    ROM set's file names and checksums), notes found by playing and watching memory, input movies (text:
    which buttons were held on which frame), and its entries files (`entries.txt`, `entries.txt.z80`: the
    addresses where its code was seen to start, one a line, which `make explore` adds to). The README's
-   pictures of the games are made by the programs and kept few. The same goes for issues: attach
+   pictures of the games are made by the programs and kept few. (One exception, the owner's:
+   `utils/csl-patcher/` holds two mods' differences from the game, and no ROM.) The same goes for issues: attach
    logs, not game files.
 2. **Never add a key**, a key file, key values, or a tool that writes key files; and never point to
    where ROM sets or keys can be found.

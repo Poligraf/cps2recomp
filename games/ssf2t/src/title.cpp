@@ -63,8 +63,7 @@ void TitleFrame(Machine &machine) {
 
 void RegisterTitle() {
     TheGame().features.push_back({"skip_intro", "Game", "Straight to the title",
-                                  "When the game starts, and when it is reset, goes straight to the title: the board's memory test, "
-                                  "the warning and the introduction are run unseen, in a second or so.",
+                                  "Goes straight to the title when the game starts or resets.",
                                   0});
 }
 

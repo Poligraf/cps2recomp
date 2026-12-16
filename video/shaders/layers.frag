@@ -71,6 +71,9 @@ bool Screen(uint which, uint x, uint line, uint l, out uint pen, out uint penVal
         at = (lines[L_GFX_BASE + (which + 1u) * 0x400u + entry] + (unit & lines[L_GFX_MASK + (which + 1u) * 0x400u + entry])) * 64u +
              (which == 0u && (column & 1u) != 0u ? 4u : 0u);
     }
+    if (lines[l + L_PLUS] != 0u && (attr & 0x200u) != 0u) {
+        at += 0x2000000u;
+    }
     const uint tileLine = y & (size - 1u);
     const bool flipX = (attr & 0x20u) != 0u, flipY = (attr & 0x40u) != 0u;
     at += (flipY ? size - 1u - tileLine : tileLine) * rowBytes;

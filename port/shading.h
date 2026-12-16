@@ -24,6 +24,9 @@ public:
     ~Shading();
     // True if librashader is there to be used (it is opened the first time this is asked); false with the reason
     static bool Available(std::string &error);
+    // True if librashader's file is beside the program (or in a macOS app's Frameworks), without opening it: for
+    // the Display page, which says when a build from source has none (on Android, always true)
+    static bool Beside();
     // Takes the window's OpenGL (an OpenGL window, SDL_WINDOW_OPENGL); false with the reason
     bool Open(SDL_Window *window, std::string &error);
     void Close();

@@ -43,6 +43,7 @@ void Eeprom::SetLines(bool select, bool clock, bool dataIn) {
     if (!rising) {
         return;
     }
+    used = true;
     if (m_reading >= 0) {
         // A read sends its sixteen bits (or eight), high bit first, and goes on to the next word
         if (m_reading == 0) {

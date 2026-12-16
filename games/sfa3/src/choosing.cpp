@@ -29,7 +29,8 @@ namespace {
     bool Chosen(M68K &c) {
         const uint32_t player = c.a[6] & 0xFFFFFF;
         const int n = PlayerOf(player);
-        if (n < 0 || !FeatureOn("hidden_characters") || !g_start[n] || Ram8(player + kRandomCell)) {
+        // (Alpha 3 MAX has cells of their own for the three: nothing to do)
+        if (n < 0 || MaxSet() || !FeatureOn("hidden_characters") || !g_start[n] || Ram8(player + kRandomCell)) {
             return false;
         }
         const uint8_t who = Ram8(player + kCharacter);
@@ -47,7 +48,7 @@ void ChoosingBeforeFrame(Machine &machine) {
 }
 
 void RegisterChoosing() {
-    AddHook(HookAt(0x01E764), "Chosen", Chosen);
+    AddHook(HookAt(At(0x01E764)), "Chosen", Chosen);
     TheGame().features.push_back({"hidden_characters", "Game", "Hidden characters",
                                   "The three hidden characters with no code: hold Start as you choose M. Bison for Balrog, Cammy for "
                                   "Juni, or Rose for Juli."});

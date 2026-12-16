@@ -3,9 +3,9 @@
 # Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 #
 # The CPS-2 Recomp icon, written as icon.svg: a B board shell (green, Japan's) stacked on an A board shell (blue,
-# USA's), seen from above at an isometric angle, vents on the B shell and the A board's edge-connector fingers. No
-# mark on it: the collection has CPS-1 games as well as CPS-2's. Drawn from scratch: no maker's logo, lettering or
-# label art.
+# USA's), seen from above at an isometric angle, vents on the B shell, the A board's edge-connector fingers and the B
+# shell's shadow. No mark on it: the collection has CPS-1 games as well as CPS-2's. Drawn from scratch: no maker's
+# logo, lettering or label art.
 #
 #   python3 assets/icon/icon.py && recomp-common/tools/make_icons.sh assets/icon/icon.svg assets/icon android/app/src/main/res
 #
@@ -39,6 +39,11 @@ out.append(poly([(192, 490), (512, 650), (512, 740), (192, 580)], '#2a58a3'))
 out.append(poly([(512, 650), (832, 490), (832, 580), (512, 740)], '#1f4682'))
 a_left = face(0.32, 0.16, 0, 1, 192, 490)
 out += [quad(a_left, 120 + 60 * i, 48, 28, 34, '#d9b45a') for i in range(13)]
+# The B board's shadow on the A board's top, the light straight above: a band out from under the B shell's lower
+# edges (they show at 875 of the A top's 1000, past the shells' 40-pixel gap), the same on both sides, short of the
+# edge. Its dark line keeps green and blue apart for colour-blind eyes, which see them alike.
+a_top = face(0.32, 0.16, -0.32, 0.16, 512, 330)
+out.append(quad(a_top, 0, 0, 955, 955, '#000000', ' fill-opacity="0.5"'))
 # The B board's shell on it: the vents on its right face
 out.append(poly([(512, 200), (832, 360), (512, 520), (192, 360)], '#4cb26e'))
 out.append(poly([(192, 360), (512, 520), (512, 610), (192, 450)], '#2e8a50'))

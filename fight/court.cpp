@@ -7,6 +7,8 @@
 #include "battle.h"
 #include "state.h"
 
+#include "../video/records.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -1046,7 +1048,7 @@ void TakeObjects(uint16_t *list, int &last) {
         return;
     }
     for (int i = 0; i <= last; i += 4) {
-        const uint32_t tile = list[i + 2] + ((list[i + 1] & 0x6000u) << 3);
+        const uint32_t tile = native_video::FirstTile(list[i + 2], list[i + 1], PlusBoard());
         if ((list[i + 1] & 0x3FF) < d.panelTop && d.panel(tile, list[i + 3])) {
             list[i + 1] = static_cast<uint16_t>((list[i + 1] & ~0x3FFu) | 0x300); // (a line the picture never shows)
         }

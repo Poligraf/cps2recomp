@@ -430,13 +430,10 @@ def _decode(insn, dec, op):
                 "c.a[7] = c.a[%d];" % reg, "c.a[%d] = R32(c, c.a[7]);" % reg, "c.a[7] += 4;", cyc(12)]
             return
         if (op & 0xFFF0) == 0x4E60:
+            # (privileged: in user mode the interpreter takes the privilege violation)
             if op & 8:
-                insn.text = "move usp,a%d" % reg
-                insn.emit = lambda live: ["c.a[%d] = c.otherSP;" % reg, cyc(4)]
-            else:
-                insn.text = "move a%d,usp" % reg
-                insn.emit = lambda live: ["c.otherSP = c.a[%d];" % reg, cyc(4)]
-            return
+                return by_interpreter(insn, dec, "move usp,a%d" % reg)
+            return by_interpreter(insn, dec, "move a%d,usp" % reg)
         if (op & 0xFF80) == 0x4E80:
             if JUMP_CYCLES[mi] == 0:
                 raise NotCode()
@@ -473,6 +470,13 @@ def _decode(insn, dec, op):
                 if top == 0x4000:
                     return by_interpreter(insn, dec, "move sr,%s" % ea.text, length=length)
                 if top == 0x4400:
+                    if mode == 7 and reg == 4:
+                        # move #imm,ccr (1941's collision tests end with it): the low five bits of SR put, 16 cycles
+                        immediate = ((dec.mem[insn.addr + 2] << 8) | dec.mem[insn.addr + 3]) & 0x1F
+                        insn.text = "move #$%X,ccr" % immediate
+                        insn.uses = insn.defs = ALL
+                        insn.emit = lambda live: ["c.SetSR(static_cast<uint16_t>((c.SR() & 0xFF00) | 0x%Xu));" % immediate, cyc(16)]
+                        return
                     return by_interpreter(insn, dec, "move %s,ccr" % ea.text, length=length)
                 return by_interpreter(insn, dec, "move %s,sr" % ea.text, flow="end", length=length)
             if mode == 1:
@@ -598,6 +602,8 @@ def _decode(insn, dec, op):
             return
         if top == 0x4A00:
             if size == 3:
+                if mode == 1 or (mode == 7 and reg > 1):
+                    raise NotCode()  # (4AFC is ILLEGAL: the interpreter takes the exception)
                 ea = dec.ea(mode, reg, 0)
                 return by_interpreter(insn, dec, "tas %s" % ea.text, length=dec.pos - insn.addr)
             ea = dec.ea(mode, reg, size)

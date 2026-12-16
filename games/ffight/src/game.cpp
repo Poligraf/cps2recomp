@@ -150,8 +150,7 @@ void RegisterGame() {
 
     g.features.push_back({"free_play", "Game", "Free play", "Start works without a coin (the board's own free play).", kFeatureEnhanced});
     g.features.push_back({"skip_intro", "Game", "Straight to the title",
-                          "When the game starts, and when it is reset, goes straight to the title: the board's warning and "
-                          "the story are left out."});
+                          "Goes straight to the title when the game starts or resets."});
     g.features.push_back({"start_stage", "Game", "Start at stage", "A new game starts at the beginning of the stage chosen.", 0,
                           {"Stage 1: Slum", "Stage 2: Subway", "Stage 3: West Side", "Stage 4: Industrial Area",
                            "Stage 5: Bay Area", "Stage 6: Up Town", "Bonus 1: Car", "Bonus 2: Glass"}});

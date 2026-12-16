@@ -26,6 +26,7 @@ struct OpenMatch {
     std::string name;
     int waiting = 0; // (seconds)
     bool watching = false; // running match: Watch instead of Join
+    int ping = -1; // (ms, the service's guess from how far apart the two players are; -1: it couldn't say)
 };
 // The lobby's list, fetched from `url` with the system's curl (blocks: for another thread); false if there was no
 // answer
@@ -47,13 +48,20 @@ struct RoomPlayer {
     std::string name;
     std::vector<std::string> games; // (by id: those they have a game file for)
     std::string country;            // (the two letters of the country they chose to show, or "": flags.h)
+    std::string version;            // (theirs; "" from a service that doesn't say it: then it is this player's)
+    int ping = -1;                  // (ms, the service's guess from how far apart the two players are; -1: it couldn't say)
 };
 struct Invitation {
     std::string code; // (the match's: joining it is accepting)
     std::string from; // (the host's id: for a block)
     std::string name; // (the host's)
     std::string game, title, version;
+    // (the match's set, as the host's game says it: "Casual", or "FT3", "FT5"... a first-to set; "" from a game or a
+    // service that doesn't say it)
+    std::string set;
 };
+// The invitations in a check-in's answer
+std::vector<Invitation> Invitations(const std::string& json);
 struct RoomCheckIn {
     std::string secret, name;
     std::string country; // (shown with the name to the others, if the player chose one: two letters, ISO 3166-1)
@@ -68,6 +76,7 @@ struct Room {
     bool ok = false; // (an answer came)
     std::string id;  // this player's
     std::vector<RoomPlayer> players;
+    std::vector<RoomPlayer> others; // (those on another version: shown with it, not to be invited)
     std::vector<Invitation> invitations;
     bool listed = false; // (the lobby's list came with it: asked for (RoomCheckIn::lobby), and from a service that says it)
     std::vector<OpenMatch> matches;

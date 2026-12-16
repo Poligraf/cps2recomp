@@ -70,7 +70,11 @@ void DescribeEngine() {
             e.viewerOrder.push_back(n);
         }
     }
-    e.viewerOrder.insert(e.viewerOrder.end(), {kCyberAkuma / 2, kApocalypse / 2, kNorimaro / 2});
+    for (const int last : {kCyberAkuma, kApocalypse, kNorimaro}) {
+        if (!Choosable(last)) {
+            e.viewerOrder.push_back(last / 2);
+        }
+    }
     e.cameraRecord = CameraRecord;
     e.wideStages = kWideStages;
     e.wideStageCount = static_cast<int>(std::size(kWideStages));
@@ -86,12 +90,12 @@ void DescribeEngine() {
     // each copy put back after, at 0A55C4 and 0A55E8)
     e.cameraWorkX = kCameraWorkX;
     e.cameraWorkY = kCameraWorkY;
-    e.keepCameraDown = HookAt(0x0A55D0);
-    e.keptAcross = HookAt(0x0A55C4);
-    e.keptDown = HookAt(0x0A55E8);
+    e.keepCameraDown = HookAt(At(0x0A55D0));
+    e.keptAcross = HookAt(At(0x0A55C4));
+    e.keptDown = HookAt(At(0x0A55E8));
     e.pictureLeft = kPictureLeft;
     e.wall = kWall;
-    e.planes = 0x021FAE; // (longs by a character's byte +30: the camera's word of the plane it stands in; 011BC4)
+    e.planes = At(0x021FAE); // (longs by a character's byte +30: the camera's word of the plane it stands in; 011BC4)
     e.ground = Ground;
     e.cameraEnds = CameraEnds;
     e.stage = kStage;
@@ -109,7 +113,7 @@ void DescribeEngine() {
     e.palettes = kPalettesInSet;
     // (the animations: groups of words of offsets from a list a character at 137476, which 011762 starts one from;
     // frames of 0x10 bytes, copied into the record by 001E08)
-    e.animationLists = 0x137476;
+    e.animationLists = At(0x137476);
     e.frameBytes = 0x10;
     e.groups = 26;
     e.perGroup = 96;

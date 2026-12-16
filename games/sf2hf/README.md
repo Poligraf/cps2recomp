@@ -17,12 +17,12 @@ stun readouts, fixed damage, a dummy that records, replays and guards high or lo
 of stun or is played by the game's own computer player), the **alternative modes** (attract mode, the stage and
 model viewers, survival, endless battle, ring out, a tag team battle, the [Ball battle](../../docs/COURT.md)), **widescreen**, **custom colours** with a
 colour editor, and the features every game shares: free play, straight to the title, the board's DIP switches,
-cheats, save states, run-ahead, the board's speed, a custom soundtrack.
+cheats, save states, run-ahead, One frame less (16 ms less lag), the board's speed, a custom soundtrack.
 
 > **Beta.** The game plays from start to ending and its code is checked instruction by instruction, but nobody has
 > played it by hand yet. Expect rough edges, and please [report what you find](#feedback-and-contributing).
 
-**No game files are included.** You need your own copy of the game: the arcade ROM set `sf2hf` (World, 921209), from
+**No game files are included.** You need your own copy of the game: the arcade ROM set `sf2hf` (World, 921209) or `sf2hfj` (Japan, the same date), from
 a board you own. This project cannot help you get one.
 
 This project is not affiliated with, endorsed by, or sponsored by Capcom. *Street Fighter* is a trademark of Capcom
@@ -44,11 +44,15 @@ and the rest work as on the [Super Turbo page](../ssf2t/README.md), with these d
 
 - No super combo gauge, no hidden characters (all twelve are on the select screen), no game speed.
 - **Free play** is the board's own DIP switch, set by the feature.
-- **The Board page** is the board's DIP switches: difficulty, continue, demo sound, two coins to start.
+- **The Board page** is the board's DIP switches: difficulty, continue, demo sound, two coins to start, and
+  the Japanese board's versus on 1 credit (only with `sf2hfj`).
+- **Japan's set** plays as *Street Fighter II′ Turbo*, with its title, names and words. Online, a player with each set
+  plays as the host's region, and each sees their own set's graphics.
 - **Custom colours**: each character has two sets, its own (Normal) and the one it has when both players choose it
   (Other), of one palette. PalMod's file for it is `s2te_22.7f`.
 - **Other games' stages**: the training mode, the viewers and the battles can be fought on the other fighting games'
-  stages, Super Turbo's redrawn ones among them (their sets needed beside this one's).
+  stages, Super Turbo's redrawn ones and the other classic Street Fighter II games' among them (their sets needed
+  beside this one's).
 - **A custom soundtrack**: on the classic board too. [The list of its songs](../../docs/SONGS.md#street-fighter-ii-hyper-fighting)
   names the music. A replaced tune stops the board's sound effects for a moment as it starts (the classic sound program
   has no command that stops only its music). [How →](../../docs/SOUNDTRACK.md)
@@ -56,8 +60,8 @@ and the rest work as on the [Super Turbo page](../ssf2t/README.md), with these d
 ## What you need
 
 - The ROM set `sf2hf` (*Street Fighter II′: Hyper Fighting*, World 921209): `sf2hf.zip` or a folder with its files.
-  A merged zip with its clones in it works too: the launcher finds each file by checksum. Other regions and revisions
-  are refused.
+  A merged zip with its clones in it works too: the launcher finds each file by checksum. Japan's
+  `sf2hfj` and the USA's `sf2hfu` play too. Other regions and revisions are refused.
 - One of: macOS 13 or later; Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with six buttons is recommended.
 

@@ -8,8 +8,9 @@ An unofficial native PC port of the arcade game *Alien vs. Predator* (Capcom, 19
 (Steam Deck included) and Windows, made by static recompilation: a beat-'em-up for up to three players, with free
 play, a round to start at, a score attack, viewers for its stages and characters, the board's own settings and cheats.
 
-> **Beta.** The game plays through its first rounds in made-up play and its code is checked instruction by instruction, but
-> nobody has played it by hand yet. Expect rough edges, and please [report what you find](#feedback-and-contributing).
+> **Beta.** The game plays from start to ending, with three players and with four, and its code is checked instruction
+> by instruction, but it has been played on few machines and controllers yet. Expect rough edges, and please [report
+> what you find](#feedback-and-contributing).
 
 **No game files are included.** You need your own copy of the game: the arcade ROM set `avspu` (USA, 940520) with its
 key file, from a board you own. This project cannot help you get one.
@@ -65,6 +66,23 @@ program; what the program expects of the board is code written for this project,
 ![Round 2, War in the Underpass](../../docs/screenshots/avsp/underpass.png)
 
 ![The model viewer: the Predator Hunter at twice its size, in the hive of round 4](../../docs/screenshots/avsp/model-viewer.png)
+
+## Four players
+
+Alien vs. Predator is a three-player game. The port adds a fourth player of its own, which the board's program does
+not have.
+
+- The Board page's **Players** setting has "Four, one chute" and "Four, a chute each" (the board's test menu has them
+  too, in System Configuration, except in the Pure preset, where it is the board's: three modes).
+- Four panels at the top of the screen where the board has three, a "4P" cursor, the fourth's own credits with a
+  chute each, and its place in the high scores.
+- At the character select any character no one has chosen can be highlighted, and the first to choose one has it.
+- The four meet the enemies three would.
+- For four players: a gamepad each, or keys chosen for the other players on the Controllers page.
+
+![The title for four on one chute: up to four players](../../docs/screenshots/avsp/four-players-title.png)
+
+![Four players: the Predator Warrior, Schaefer, the Predator Hunter and Kurosawa in one fight](../../docs/screenshots/avsp/four-players.png)
 
 ## What you need
 

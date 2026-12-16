@@ -86,7 +86,7 @@ namespace {
         uint8_t count;
         uint32_t routines;    // a long for each kind
     };
-    constexpr TaskList kTaskLists[3] = {{0xD00, 0x80, 0x20, 0x016A68}, {0x1D00, 0x40, 0x10, 0x016BA6}, {0x2100, 0x200, 4, 0x016BF8}};
+    constexpr TaskList kTaskLists[3] = {{0xD00, 0x80, 0x20, At(0x016A68)}, {0x1D00, 0x40, 0x10, At(0x016BA6)}, {0x2100, 0x200, 4, At(0x016BF8)}};
     constexpr int32_t kTasksToGo = 0x89; // byte
     constexpr uint32_t kTaskSlotTime = 52, kTaskCallTime = 64; // (the time the game's loop takes, about)
     void RunTasks(M68K &c, const TaskList &list) {
@@ -149,7 +149,7 @@ namespace {
 
     // 02D0AE. The number in D0 as decimal digits, a digit to each four bits: sixteen digits, the last eight
     // of them in the long at kDecimal. (The game adds up powers of two kept as decimal digits.)
-    constexpr uint32_t kDecimalHigh = 0xFF1354, kDecimal = 0xFF1358, kPowersOfTwo = 0x02D0F4;
+    constexpr uint32_t kDecimalHigh = 0xFF1354, kDecimal = 0xFF1358, kPowersOfTwo = At(0x02D0F4);
     void ToDecimal(M68K &c) {
         uint32_t number = c.d[0];
         uint64_t digits = 0;
@@ -251,7 +251,7 @@ namespace {
         SetFrame(c, c.a[6]);
     }
     // 014390. A6, a character, starts act number D0 of its own list.
-    constexpr uint32_t kActLists = 0x0143F6; // a long for each character
+    constexpr uint32_t kActLists = At(0x0143F6); // a long for each character
     void SetAct(M68K &c) {
         c.d[1] = Mem8(c, c.a[6] + kCharacter) * 4u;
         c.a[0] = c.ReadProgram(kActLists + c.d[1], 2);
@@ -292,7 +292,7 @@ namespace {
         SetFlags16(c, colours);
     }
     // 00BB8C. Picture D0 of the stage numbers' list (a block of tiles) drawn at A1.
-    constexpr uint32_t kStagePictures = 0x08DC3C;
+    constexpr uint32_t kStagePictures = At(0x08DC3C);
     void ShowStageNumber(M68K &c) {
         c.a[0] = kStagePictures + Extended(Mem16(c, kStagePictures + 2));
         const uint16_t index = static_cast<uint16_t>(static_cast<int16_t>(static_cast<int8_t>(c.d[0])) << 4);
@@ -342,32 +342,32 @@ namespace {
 
 void RegisterCommon() {
     // (the last number is the time a call is charged)
-    AddRewrite(0x02DA46, "NewTask", NewTask1, 0, 68);
-    AddRewrite(0x02DA8A, "NewTask2", NewTask2, 0, 68);
-    AddRewrite(0x02DAC6, "NewTask3", NewTask3, 0, 68);
-    AddRewrite(0x02DA5C, "EndTask", EndTask1, kFreeFlags, 162);
-    AddRewrite(0x02DAA0, "EndTask2", EndTask2, kFreeFlags, 134);
-    AddRewrite(0x02DADC, "EndTask3", EndTask3, kFreeFlags, 134);
+    AddRewrite(At(0x02DA46), "NewTask", NewTask1, 0, 68);
+    AddRewrite(At(0x02DA8A), "NewTask2", NewTask2, 0, 68);
+    AddRewrite(At(0x02DAC6), "NewTask3", NewTask3, 0, 68);
+    AddRewrite(At(0x02DA5C), "EndTask", EndTask1, kFreeFlags, 162);
+    AddRewrite(At(0x02DAA0), "EndTask2", EndTask2, kFreeFlags, 134);
+    AddRewrite(At(0x02DADC), "EndTask3", EndTask3, kFreeFlags, 134);
     constexpr uint32_t kScratch = kFreeD0 | kFreeD1 | kFreeD2 | kFreeD3 | kFreeD4 | kFreeD5 | kFreeD6 | kFreeD7 | kFreeA0 | kFreeA1 |
                                   kFreeA2 | kFreeA3 | kFreeA4 | kFreeA6 | kFreeFlags;
-    AddRewrite(0x016A3A, "RunTasks", RunTasks1, kScratch, 22);
-    AddRewrite(0x016B78, "RunTasks2", RunTasks2, kScratch, 22);
-    AddRewrite(0x016BCA, "RunTasks3", RunTasks3, kScratch, 22);
-    AddRewrite(0x02D8C8, "ClearThirdPool", ClearThirdPool, 0, 11560);
-    AddRewrite(0x02DB02, "Random", Random, 0, 86);
-    AddRewrite(0x02D0AE, "ToDecimal", ToDecimal, kFreeFlags, 1640);
-    AddRewrite(0x020F2C, "CopyColours", CopyColours, 0, 20);
-    AddRewrite(0x02107E, "DimColours", DimColours, 0, 10);
-    AddRewrite(0x02107C, "DimColours32", DimColours32, 0, 10);
-    AddRewrite(0x0210AC, "DimAllColours", DimAllColours, 0, 30);
-    AddRewrite(0x02D29C, "StepAnimation", StepAnimation, 0, 26);
-    AddRewrite(0x02D2B4, "StartAnimation", StartAnimation, 0, 78);
-    AddRewrite(0x014390, "SetAct", SetAct, 0, 112);
-    AddRewrite(0x006634, "StartFade", StartFade, 0, 68);
-    AddRewrite(0x00CC14, "PutTall", PutTall, 0, 52);
-    AddRewrite(0x00BB8C, "ShowStageNumber", ShowStageNumber, 0, 1800);
-    AddRewrite(0x00BBC8, "HideCharacters", HideCharacters, 0, 200);
-    AddRewrite(0x00BBE8, "ShowCharactersAgain", ShowCharactersAgain, 0, 50);
+    AddRewrite(At(0x016A3A), "RunTasks", RunTasks1, kScratch, 22);
+    AddRewrite(At(0x016B78), "RunTasks2", RunTasks2, kScratch, 22);
+    AddRewrite(At(0x016BCA), "RunTasks3", RunTasks3, kScratch, 22);
+    AddRewrite(At(0x02D8C8), "ClearThirdPool", ClearThirdPool, 0, 11560);
+    AddRewrite(At(0x02DB02), "Random", Random, 0, 86);
+    AddRewrite(At(0x02D0AE), "ToDecimal", ToDecimal, kFreeFlags, 1640);
+    AddRewrite(At(0x020F2C), "CopyColours", CopyColours, 0, 20);
+    AddRewrite(At(0x02107E), "DimColours", DimColours, 0, 10);
+    AddRewrite(At(0x02107C), "DimColours32", DimColours32, 0, 10);
+    AddRewrite(At(0x0210AC), "DimAllColours", DimAllColours, 0, 30);
+    AddRewrite(At(0x02D29C), "StepAnimation", StepAnimation, 0, 26);
+    AddRewrite(At(0x02D2B4), "StartAnimation", StartAnimation, 0, 78);
+    AddRewrite(At(0x014390), "SetAct", SetAct, 0, 112);
+    AddRewrite(At(0x006634), "StartFade", StartFade, 0, 68);
+    AddRewrite(At(0x00CC14), "PutTall", PutTall, 0, 52);
+    AddRewrite(At(0x00BB8C), "ShowStageNumber", ShowStageNumber, 0, 1800);
+    AddRewrite(At(0x00BBC8), "HideCharacters", HideCharacters, 0, 200);
+    AddRewrite(At(0x00BBE8), "ShowCharactersAgain", ShowCharactersAgain, 0, 50);
 }
 
 } // namespace cps2recomp

@@ -12,8 +12,8 @@ a custom soundtrack and cheats.
 > **Beta.** The game plays through its first stage in made-up play and its code is checked instruction by instruction,
 > including GPU rendering and rollback/online checks, though a full playthrough by hand has not been tested yet.
 
-**No game files are included.** You need your own copy of the game: the arcade ROM set `ffight` (World, set 1), from
-a board you own. This project cannot help you get one.
+**No game files are included.** You need your own copy of the game: the arcade ROM set `ffight` (World, set 1) or
+`ffightj` (Japan, the first one), from a board you own. This project cannot help you get one.
 
 This project is not affiliated with, endorsed by, or sponsored by Capcom. *Final Fight* is a trademark of Capcom.
 
@@ -34,5 +34,6 @@ its DIP switches, and YM2151 + OKI MSM6295 sound.
   score attack (one credit, continues off), and a stage viewer covering all 18 areas.
 - **Board settings**: the DIP switches on the Board page (Difficulty 1 & 2, Lives, Bonus life, Continue, Demo sound,
   2 coins to start); all but Demo sound take effect after Reset, as on the board.
+- **Japan's set** (`ffightj`) plays with its Japanese story and the scene the other regions cut from the introduction.
 - **Custom soundtrack**: 19 music tracks mapped (`music.cpp`).
 - **Cheats**: infinite health, infinite lives, and infinite time.

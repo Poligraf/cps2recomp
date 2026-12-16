@@ -11,30 +11,55 @@ the build tells you which one is missing or different.
 | --- | --- | --- |
 | [Street Fighter II: The World Warrior](../games/sf2/README.md) | `sf2` | `sf2` (World 910522) |
 | [Street Fighter II: Champion Edition](../games/sf2ce/README.md) | `sf2ce` | `sf2ce` (World 920513) |
+| [Street Fighter II: Champion Edition (Japan)](../games/sf2cej/README.md) | `sf2cej` | `sf2cejb` (Japan 920513) |
+| [Street Fighter II: Champion Edition (Japan 920803)](../games/sf2cejc/README.md) | `sf2cejc` | `sf2cejc` (Japan 920803) |
 | [Street Fighter II: Hyper Fighting](../games/sf2hf/README.md) | `sf2hf` | `sf2hf` (World 921209) |
 | [Street Fighter II: Hyper Fighting CSL Edition](../games/sf2hf_csl/README.md) | `sf2hf_csl` | `sf2hf_csl` (Corner Store Legends Edition) |
 | [Street Fighter II: Hyper Fighting CSL Remix Edition](../games/sf2hf_cslr/README.md) | `sf2hf_cslr` | `sf2hf_cslr` (CSL Remix Edition) |
 | [Super Street Fighter II](../games/ssf2/README.md) | `ssf2` | `ssf2` (World 931005) |
 | [Super Street Fighter II Turbo](../games/ssf2t/README.md) | `ssf2t` | `ssf2xjr1` (Japan 940223) |
+| [Super Street Fighter II Turbo (USA 940223)](../games/ssf2tur1/README.md) | `ssf2tur1` | `ssf2tur1` (USA 940223) |
 | [Hyper Street Fighter II](../games/hsf2/README.md) | `hsf2` | `hsf2` (USA 040202) |
 | [Street Fighter Alpha](../games/sfa/README.md) | `sfa` | `sfa` (Europe 950727) |
 | [Street Fighter Alpha 2](../games/sfa2/README.md) | `sfa2` | `sfa2u` (USA 960430) |
+| [Street Fighter Alpha 2 (Japan)](../games/sfz2j/README.md) | `sfz2j` | `sfz2j` (Japan 960430) |
 | [Street Fighter Zero 2 Alpha](../games/sfz2al/README.md) | `sfz2al` | `sfz2al` (Asia 960826) |
+| [Street Fighter Zero 2 Alpha (Japan)](../games/sfz2alj/README.md) | `sfz2alj` | `sfz2alj` (Japan 960805) |
 | [Street Fighter Alpha 3](../games/sfa3/README.md) | `sfa3` | `sfa3u` (USA 980904) |
+| [Street Fighter Zero 3 (Japan)](../games/sfz3jr1/README.md) | `sfz3jr1` | `sfz3jr1` (Japan 980727) |
 | [Darkstalkers](../games/dstlk/README.md) | `dstlk` | `dstlk` (Europe 940705) |
+| [Darkstalkers (Japan)](../games/vampj/README.md) | `vampj` | `vampj` (Japan 940705) |
 | [Night Warriors](../games/nwarr/README.md) | `nwarr` | `nwarr` (Europe 950316) |
+| [Night Warriors (Japan)](../games/vhuntj/README.md) | `vhuntj` | `vhuntj` (Japan 950316) |
 | [Cyberbots](../games/cybots/README.md) | `cybots` | `cybots` (Europe 950424) |
+| [Cyberbots (Japan)](../games/cybotsj/README.md) | `cybotsj` | `cybotsj` (Japan 950420) |
 | [Vampire Savior](../games/vampire_savior/README.md) | `vampire_savior` | `vsavj` (Japan 970519) |
+| [Vampire Savior (USA)](../games/vsavu/README.md) | `vsavu` | `vsavu` (USA 970519) |
 | [Super Gem Fighter Mini Mix](../games/pocket_fighter/README.md) | `pocket_fighter` | `sgemf` (USA 970904) |
 | [X-Men: Children of the Atom](../games/xmcota/README.md) | `xmcota` | `xmcota` (Euro 950331) |
 | [Marvel Super Heroes](../games/msh/README.md) | `msh` | `msh` (Europe 951024) |
+| [Marvel Super Heroes (Japan)](../games/mshj/README.md) | `mshj` | `mshj` (Japan 951117) |
 | [X-Men vs. Street Fighter](../games/xmvsf/README.md) | `xmvsf` | `xmvsf` (Europe 961004) |
+| [X-Men vs. Street Fighter (Japan 960910)](../games/xmvsfjr3/README.md) | `xmvsfjr3` | `xmvsfjr3` (Japan 960910) |
+| [X-Men vs. Street Fighter (Japan)](../games/xmvsfj/README.md) | `xmvsfj` | `xmvsfj` (Japan 970113) |
 | [Marvel Super Heroes vs. Street Fighter](../games/mshvsf/README.md) | `mshvsf` | `mshvsf` (Europe 970625) |
+| [Marvel Super Heroes vs. Street Fighter (Japan)](../games/mshvsfj/README.md) | `mshvsfj` | `mshvsfj` (Japan 970707) |
 | [Marvel vs. Capcom](../games/mvsc/README.md) | `mvsc` | `mvsc` (Europe 980123) |
 | [Super Puzzle Fighter II Turbo](../games/puzzle_fighter/README.md) | `puzzle_fighter` | `spf2t` (Europe 960529) |
+| [Super Puzzle Fighter II Turbo (USA)](../games/spf2tu/README.md) | `spf2tu` | `spf2tu` (USA 960620) |
 | [Giga Wing](../games/gigawing/README.md) | `gigawing` | `gigawing` (USA 990222) |
+| [Mars Matrix](../games/mmatrix/README.md) | `mmatrix` | `mmatrix` (USA 000412) |
 | [Progear](../games/progear/README.md) | `progear` | `progearu` (USA 010117) |
+| [Progear (Japan)](../games/progearj/README.md) | `progearj` | `progearj` (Japan 010117) |
 | [Dimahoo](../games/dimahoo/README.md) | `dimahoo` | `dimahoou` (USA 000121) |
+| [1941: Counter Attack](../games/1941/README.md) | `1941` | `1941u` (USA 900227) |
+| [19XX](../games/x19xx/README.md) | `x19xx` | `19xxu` (USA 951207) |
+| [1944: The Loop Master](../games/1944/README.md) | `1944` | `1944u` (USA 000620) |
+| [Armored Warriors](../games/armwar/README.md) | `armwar` | `armwar` (Europe 941024) |
+| [Final Fight Anniversary Edition](../games/ffightae/README.md) | `ffightae` | `ffightae_cps2` (made by its installer) |
+| [Cadillacs and Dinosaurs (Japan)](../games/dinoj/README.md) | `dinoj` | `dinoj` (Japan 930201) |
+| [The Punisher (Japan)](../games/punisherj/README.md) | `punisherj` | `punisherj` (Japan 930422) |
+| [Ghouls'n Ghosts (Japan)](../games/daimakair/README.md) | `daimakair` | `daimakair` (Japan, the resale version) |
 
 ## macOS
 
@@ -61,6 +86,8 @@ while working on it.
 The Display page's shaders need librashader and the presets in the app: `brew install rustup && rustup default
 stable` once, and `tools/librashader.sh` (which the app bundles and `tools/release/macos.sh` run) builds
 librashader from its source into `build/deps/librashader/` and copies the presets beside it, the first time only.
+`make collection` runs it too and puts the library and the presets beside the games in `build/collection/` (on
+every system; `NO_SHADERS=1` leaves them out). Without them the Display page's Shader says so.
 Without Rust a quick bundle has no shaders (and says so); the release needs them. To try a preset from a build
 folder, put `librashader.dylib` beside the game and run it with `--shader FILE.slangp`.
 
@@ -77,7 +104,7 @@ CMAKE_PREFIX_PATH=$HOME/sdl3 make GAME=sfa2
 
 Then the same targets as on macOS (not the app bundles). For the shaders, Rust (rustup.rs; the release image has
 it) and `tools/librashader.sh`, which makes `librashader.so` and the presets in `build/deps/librashader-linux-<processor>/`:
-put both beside the game.
+`make collection` puts both beside the games; for a single game's build, put them beside it yourself.
 
 ## Windows
 
@@ -85,7 +112,8 @@ Built by cross-compiling with MinGW-w64 on Linux (`tools/release/windows.sh`), o
 `mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,python,sdl3,zlib}` and the same targets. Microsoft's compiler has not
 been tried. For the shaders, `rustup target add x86_64-pc-windows-gnu` and `tools/librashader.sh --windows`
 (`tools/release/windows.sh` runs it), which makes `librashader.dll` and the presets in
-`build/deps/librashader-windows-x64/`: put both beside the game.
+`build/deps/librashader-windows-x64/`: `make collection` puts both beside the games; for a single game's build, put
+them beside it yourself.
 
 ## The checks
 

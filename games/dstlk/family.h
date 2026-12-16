@@ -76,8 +76,16 @@ inline constexpr int32_t kChoosingBits = 0x7417;
 // its +00 is 1)
 inline constexpr uint32_t kInFight = 0;
 inline constexpr uint8_t kInFightValue = 1;
+// The special gauge: a byte, the bar (kGaugeBarFull full), and a byte, its stocks (0: this game has none); the MAME cheat collection's "Infinite Special" for dstlk: FF855F = 8E, player 2 FF895F
+inline constexpr uint32_t kGaugeBar = 0x1D7, kGaugeStocks = 0;
+inline constexpr uint8_t kGaugeBarFull = 0x8E, kGaugeStocksFull = 0;
 // What a player handed to the computer mid-fight is given first (training.cpp): all of what a player made for the computer gets (029C2E's 06B252 in Night Warriors: a random draw, +2E9, +277, then the scripts)
 inline constexpr uint32_t kComputerStarts = 0x058606;
+// One frame less (src/early_picture.cpp, game.cfg's watches): the interrupt's first write to the scroll registers' kept
+// values (the palette base's, move.w 0x32(a5),$804108) and the frame work's start (the stars' values); the object bank
+// the sprite pass flips and the byte that counts the pass until the interrupt hands the bank over (work RAM). 0: not found
+inline constexpr uint32_t kEarlyScrollWrites = 0x0007EA, kEarlyFrameService = 0x0043A2;
+inline constexpr uint32_t kEarlyBank = 0xFF81DF, kEarlyPending = 0xFFF4F2;
 // Where the computer's play runs for a player (A6) apart from the player's step, which that check goes before too (0:
 // none; Darkstalkers' 033A80 and 033A9A run it for each player)
 inline constexpr uint32_t kComputerPlays = 0x033A8C, kComputerPlays2 = 0x033AA6;

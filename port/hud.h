@@ -27,6 +27,11 @@ std::string SmallHudName(const std::string &name);
 // Fit one top strip, in the small letters. Returns its gap in pixels. A streak too wide to keep both owner labels moves to the next row.
 int FitHudNames(std::vector<std::pair<std::string, bool>> &labels, int streak, int pixels);
 
+// A set's score along the top, in the small letters (online play's, and a replay's of an online set): "NAME  2 FT5 1  NAME",
+// centred. `target` 0 is Casual ("-"); an empty name is left out. Gives the strip's left and right edges
+std::pair<int, int> DrawSetStrip(uint32_t *pixels, int width, int height, const HudOpacity &opacity, int left, int target,
+                                 int right, const std::string names[2], std::vector<SDL_Rect> *panels = nullptr);
+
 // The panels for a picture of this size
 std::vector<HudPanel> HudPanels(int width, int height);
 // Straight onto a picture (32-bit pixels, red in the low byte); and where the panels went (the boxes are not

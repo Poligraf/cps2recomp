@@ -4,6 +4,7 @@
 // Night Warriors: cheats (optional features: the launcher's Features page and the in-game menu switch them). Made-up
 // play needs them to go up the ladder to its end ('make explore', game.cfg's explore features). As Pocket Fighter's.
 #include "nwarr.h"
+#include "alternative.h"
 #include "session.h"
 
 namespace cps2recomp {
@@ -68,8 +69,9 @@ namespace {
             }
             return false;
         }
-        if (c.d[4] & 0xFFFF) {
-            session::Hit(player, c.d[4] & 0xFFFF);
+        const uint16_t its = static_cast<uint16_t>(c.d[4]);
+        if (its) {
+            session::Hit(player, its);
         }
         if (kept) {
             SetLow16(c.d[4], 0);
@@ -80,9 +82,32 @@ namespace {
         if (session::NoKnockOut() && static_cast<int16_t>(c.d[4] & 0xFFFF) > left) {
             SetLow16(c.d[4], static_cast<uint32_t>(left > 0 ? left : 0));
         }
+        // (a throw's has taken it off the bar's word beside the health already, by the instruction before this one: that gets
+        // the same amount. The two apart are a hit still to be shown to the game, which lays the player down by who hit
+        // them, and a thrown player may have been hit by nobody: it ran off into data)
+        if (c.ReadProgram(c.pc - 4, 1) == (0x9968u | static_cast<unsigned>(reg)) && c.ReadProgram(c.pc - 2, 1) == kHealth + 2) { // sub.w d4,0x44(aN)
+            SetRam16(health + 2, static_cast<uint16_t>(Ram16(health + 2) + its - static_cast<uint16_t>(c.d[4])));
+        }
         return false;
     }
 } // namespace
+
+// After every frame: the gauges kept full (in a round only: the records hold other things outside one)
+void CheatsFrame(Machine &) {
+    if (!modes::RoundFought()) {
+        return;
+    }
+    static const char *const kFullGauge[2] = {"full_gauge", "full_gauge_2"};
+    for (int n = 0; n < 2; n++) {
+        if (!FeatureOn(kFullGauge[n]) || Ram8(Player(n) + family::kInFight) != family::kInFightValue) {
+            continue;
+        }
+        SetRam8(Player(n) + family::kGaugeBar, family::kGaugeBarFull);
+        if (family::kGaugeStocks) {
+            SetRam8(Player(n) + family::kGaugeStocks, family::kGaugeStocksFull);
+        }
+    }
+}
 
 void RegisterCheats() {
     for (const Site &site : kSites) {
@@ -102,6 +127,8 @@ void RegisterCheats() {
     game.features.push_back({"no_damage", "Cheats", "No damage", "Player 1's health does not go down."});
     game.features.push_back({"no_damage_2", "Cheats", "No damage, player 2", "Player 2's health does not go down (the opponent's, in a one-player game)."});
     game.features.push_back({"one_hit", "Cheats", "One-hit knockouts", "Player 2 (the opponent, in a one-player game) goes down with the first hit."});
+    game.features.push_back({"full_gauge", "Cheats", "Full gauge", "Player 1's special gauge is always full."});
+    game.features.push_back({"full_gauge_2", "Cheats", "Full gauge, player 2", "Player 2's special gauge is always full."});
     game.features.push_back({"infinite_time", "Cheats", "Infinite time", "The round's clock stands still."});
 }
 

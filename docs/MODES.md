@@ -21,6 +21,15 @@ stage keeps it (Apocalypse, Onslaught). In the Street Fighter II games, Night Wa
 opponent's own and the game goes by it, so their one-player game keeps its stages: only another game's stage is shown
 there.
 
+With Stage on the game's choice, the Stage page's **Opponent's stages** puts each match on one of the opponent's
+own stages from every fighting game in the collection whose ROM set you have, the game's own among them: the next
+of them each time that character comes up again after another. Fight Ryu in Alpha 3 and it is Alpha 3's, Alpha 2's,
+Alpha's, the Street Fighter IIs' and Gem Fighter's Ryu stages in turn. A stage counts as a character's where the
+Stage page names it so ("Alpha 2: Ryu's"); the Marvel games, X-Men, Cyberbots and Vampire Savior name their stages by
+place, so they have none of these. A character with no other game's stage keeps the game's. In the Alpha games,
+Super Turbo, Hyper Street Fighter II, Gem Fighter, Night Warriors, Darkstalkers and the Vampire Savior games. It is
+only the picture and the music: online, each player sees their own.
+
 ### Training mode
 
 A fight with no clock that nobody loses, and the training aids: [training mode](TRAINING.md).

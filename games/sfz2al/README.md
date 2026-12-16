@@ -19,7 +19,8 @@ has everything that one has.
 > played it by hand yet. Expect rough edges, and please [report what you find](#feedback-and-contributing).
 
 **No game files are included.** You need your own copy of the game: the arcade ROM set `sfz2al` (Asia, 960826)
-with its key file, from a board you own. **Only that version works.** This project cannot help you get one.
+with its key file, from a board you own. **Only that version works**, or the patches of it named below: the [English Restoration](#in-english),
+[Alpha 2 Gold](#street-fighter-alpha-2-gold) and [Alpha 2 EX](#street-fighter-alpha-2-ex). This project cannot help you get one.
 
 This project is not affiliated with, endorsed by, or sponsored by Capcom. *Street Fighter* is a trademark of Capcom
 Co., Ltd.
@@ -154,7 +155,8 @@ whose page has the [whole story](../sfa2/README.md#custom-colours); the folder i
 
 - The ROM set `sfz2al` (*Street Fighter Zero 2 Alpha*, Asia 960826): `sfz2al.zip` or a folder with the set's files,
   including `sfz2al.key`. The launcher checks every file by checksum and tells you which is missing or different.
-  Sets of other regions and revisions are refused: the port is made from this one version's program.
+  Japan's `sfz2alj` (960805) plays too, as [a version of its own](../sfz2alj/README.md). Other sets are refused, but for this one's three patches
+  ([in English](#in-english), [Gold](#street-fighter-alpha-2-gold), [EX](#street-fighter-alpha-2-ex)): the port is made from this one version's program.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with six buttons is recommended.
 
@@ -164,6 +166,33 @@ Street Fighter Zero 2 Alpha comes with [CPS-2 Recomp](../../README.md#getting-st
 ROM set (drop `sfz2al.zip` or its folder on the window, or choose the folder you keep your sets in), then press
 **Play** beside Street Fighter Zero 2 Alpha. From a terminal, `cps2recomp-launcher --play sfz2al` starts it straight
 away; the game's own program (`sfz2al`, beside the launcher) runs by itself too: `sfz2al --help` lists what it takes.
+
+### In English
+
+The [English Restoration](https://arcadepatches.com/sfz2al-restoration/) by Steve Gordon (strygo) is the Japanese
+version's script in English: every story and ending page and all 452 win quotes, with Evil Ryu's own ending back. The
+patch is not included: get its kit there, make the set from your own `sfz2al.zip` as its readme says, and show the launcher the `sfz2alr.zip` it makes (in
+`out/hbmame`), with `sfz2al.zip` beside it. It is then in the launcher's Version list on this game, with everything this port
+adds. Version rc2 is the one supported.
+
+### Street Fighter Alpha 2 Gold
+
+[Street Fighter Alpha 2 Gold](https://arcadepatches.com/sfa2-gold/) by Steve Gordon (strygo) puts the home version's
+additions, **Cammy** among them, into the arcade game. The patch is not included: its kit makes the set from your own
+`sfz2al.zip` and your own *Street Fighter Alpha Anthology* disc (PlayStation 2, USA), as its readme says. Show the
+launcher the `sfa2g.zip` it makes in `out/hbmame`, with `sfz2al.zip` beside it. It is then in the launcher's Version list
+on this game, with everything this port adds; Cammy is in the VS CPU, team battle, model viewer and colour editor lists.
+On the character screen she is M. Bison with Start pressed twice. Version rc9, USA, with the 8 MB samples is the one
+supported.
+
+### Street Fighter Alpha 2 EX
+
+[Street Fighter Alpha 2 EX](https://arcadepatches.com/sfa2-ex/) by Steve Gordon (strygo) goes on from Gold: a console mode
+with a title menu (Versus, Survival, Dramatic Battle and its own Training among it), Cammy with a place of her own on the
+character screen, and every hidden character there from the start. Its kit makes it as Gold's does, from the same set and
+disc: show the launcher the `sfa2ex.zip` in `out/hbmame`, with `sfz2al.zip` beside it. To have the console mode, open the game's
+own test menu (F2, or from the in-game menu) and set GAME MODE to CONSOLE on its EX page. Version rc5, USA, with the
+8 MB samples is the one supported.
 
 ## Building from source
 

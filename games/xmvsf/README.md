@@ -75,6 +75,8 @@ is checked against an interpreter of the same program ([how it was made](PROGRES
   [More →](../../docs/TIMING.md)
 - **Run-ahead** (Game page): what you press seen a frame or two sooner than on the board, with the game running
   exactly as without it.
+- **One frame less** (experimental, Game page, Input latency): the picture the game holds back a frame shown at once,
+  16 ms less lag with the game exactly the same ([how it is measured](../../docs/LATENCY.md)).
 - **A custom soundtrack**: your own music in place of the board's, with the board's sound effects and voices: a
   folder of music plays as a playlist (in order or shuffled), or files named for the game's songs replace those
   songs. The `songs.txt` the game writes in the soundtrack folder names the music: each character's theme (a round
@@ -199,7 +201,10 @@ menu shows the board's own values.
 - The ROM set `xmvsf` (*X-Men Vs. Street Fighter*, Europe 961004): `xmvsf.zip` or a folder with the set's files,
   including `xmvsf.key`. The launcher checks every file by checksum and tells you which is missing or different. The
   same release's other sets work too, each as the board plays in its region: `xmvsfur1` (USA 961004), `xmvsfjr2` (Japan
-  961004), `xmvsfar1` (Asia 961004) and `xmvsfh` (Hispanic 961004). Other revisions are refused: the port is made from
+  961004), `xmvsfar1` (Asia 961004) and `xmvsfh` (Hispanic 961004). Japan's
+  later `xmvsfj` (970113) plays too, as [a version of its own](../xmvsfj/README.md), and with it the EX patch, and
+  the earlier `xmvsfjr3` (960910) as [another](../xmvsfjr3/README.md). Other
+  revisions are refused: the port is made from
   this program, and its features use addresses found in it.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with six buttons is recommended (and one more for Start, for the hidden character).

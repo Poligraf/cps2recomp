@@ -33,6 +33,17 @@ constexpr uint32_t kRoundClock = 0xFFAE09;
 // 3; the board's settings memory starts at one coin a credit). Alpha 2 keeps its own at FF8076.
 constexpr uint32_t kCredits = 0xFF8170;
 
+// The game's own free play, one of the operator's coin modes (the test menu's Configuration, System page, its first
+// option; 12 free play, 00 one coin a credit). The board's start (00B310 on) reads the settings record (kSettings
+// there) into kCoinMode; for free play it sets kFreePlay and the two coin words (the coins a credit takes, 0101 as
+// for one coin a credit), which the code that lets a player in tests in place of the credits. Set alone, kFreePlay
+// is the whole of free play: the title says FREE PLAY. Found by RAM dumps with the mode written in the settings
+// memory, and --watch-writes.
+constexpr uint32_t kCoinMode = 0xFF8197, kFreePlay = 0xFF819C;
+constexpr uint8_t kCoinFreePlay = 0x12;
+constexpr uint32_t kCoinsPerCredit1 = 0xFF816C, kCoinsPerCredit2 = 0xFF8174; // (words)
+constexpr uint16_t kFreePlayCoins = 0x0101;
+
 // Who is in: a byte, bit 0 player 1, bit 1 player 2 (RAM dumps before and after each Start: 0, 1, 3; copied from
 // FF81A8, the title's, as a game begins: 0040D6). And who has chosen a character, the same bits (0191E0: the player
 // that chose added in; RAM dumps as player 1 and then player 2 chose: 0, 1, 3).
@@ -123,7 +134,8 @@ constexpr uint32_t kHitStop = 0x4F;    // byte: frames the player stands frozen 
 constexpr uint32_t kComboTaken = 0x57; // byte: hits of the combo the other player is landing (named in the FBNeo
                                        // training script for this set; counted up through hits here)
 constexpr uint32_t kCharacter = 0xA2;  // byte: who the player is (kCharacterNames); the fight's tables are by it (01CE2A)
-constexpr uint32_t kSpecialGauge = 0xBE; // word: the super combo gauge, 0x90 a level (FBNeo's script; it grows with hits here)
+constexpr uint32_t kSpecialGauge = 0xBE; // word: the super combo gauge, 0x30 a level, 0x90 full (FBNeo's script; a fight's own play reaches 0x90, no more)
+constexpr uint16_t kSpecialGaugeFull = 0x90; // three levels of 0x30, the most the game's own play reaches (the MAME cheat collection's "Infinite Power": FF84BF = 90, player 2 FF88BF)
 constexpr uint32_t kComputer = 0xC5;   // byte: 1 while the game plays this player (the fight step goes to the computer's
                                        // routine for it, 01CE68; found 1 for the opponent in a one-player game, 0 in a two-player one)
 constexpr uint32_t kColourChoice = 0xC8; // byte: which set of colours: 0 a punch chose the character, 1 a kick (01920A)

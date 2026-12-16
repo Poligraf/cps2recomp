@@ -12,6 +12,7 @@ namespace cps2recomp {
 
 void RegisterCoins(); // coins.cpp
 void CoinsFrame(Machine &machine);
+void CheatsFrame(Machine &machine); // cheats.cpp
 void RegisterCheats(); // cheats.cpp
 void RegisterTitle(); // title.cpp
 void TitleFrame(Machine &machine);
@@ -19,6 +20,7 @@ void RegisterBoard(); // board.cpp
 void BoardBeforeFrame(Machine &machine);
 void BoardState(Archive &ar);
 void RegisterMusic();    // music.cpp
+void RegisterElephants(); // elephants.cpp
 void RegisterModes();    // modes.cpp
 void RegisterTraining(); // training.cpp
 void RegisterCourt();    // court.cpp (before the battle's: its page is among theirs)
@@ -37,6 +39,7 @@ void RegisterLiveTag();  // livetag.cpp
 void RegisterDifficulty(); // difficulty.cpp
 void LiveTagBeforeFrame(Machine &machine);
 void RegisterWidescreen(); // widescreen.cpp
+void RegisterEarlyPicture(); // early_picture.cpp
 void WidescreenBeforeFrame(Machine &machine);
 void WidescreenState(Archive &ar);
 bool WidePlay();
@@ -58,6 +61,8 @@ void RegisterGame() {
     RegisterTitle();
     RegisterBoard();
     RegisterMusic();
+    RegisterElephants();
+    RegisterEarlyPicture();
     TheGame().beforeFrame = [](Machine &machine) {
         BoardBeforeFrame(machine);
         WidescreenBeforeFrame(machine);
@@ -76,6 +81,7 @@ void RegisterGame() {
         ModelFrame(machine);
         TitleFrame(machine);
         CoinsFrame(machine);
+        CheatsFrame(machine);
     };
     // (run-ahead: not in the modes, whose workings a save state does not wholly hold)
     TheGame().noRunAhead = [] { return modes::AttractMode() || modes::StageViewer() || BattleNoRunAhead() || ModelViewer(); };

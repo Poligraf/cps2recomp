@@ -108,7 +108,7 @@ void Raster::Objects(const ObjectList &list, const PictureOptions &options) {
     }
     for (int i = last; i >= 0; i -= 4) {
         const int x = words[i], y = words[i + 1];
-        const uint32_t code = words[i + 2] + ((y & 0x6000u) << 3);
+        const uint32_t code = FirstTile(words[i + 2], words[i + 1], m_plus);
         const uint16_t attr = words[i + 3];
         const int across = ((attr >> 8) & 0x0F) + 1, down = ((attr >> 12) & 0x0F) + 1;
         const bool flipX = attr & 0x20, flipY = attr & 0x40;
@@ -121,8 +121,7 @@ void Raster::Objects(const ObjectList &list, const PictureOptions &options) {
                     t.tile = code;
                 } else {
                     const int cx = flipX ? across - 1 - tx : tx, cy = flipY ? down - 1 - ty : ty;
-                    // (a plain block wraps within its row of sixteen tiles; flipped ones do not)
-                    t.tile = (!flipX && !flipY) ? (code & ~0xFu) + ((code + cx) & 0xF) + 0x10 * cy : code + cx + 0x10 * cy;
+                    t.tile = BlockTile(code, cx, cy, flipX || flipY, m_plus);
                 }
                 t.colour = static_cast<uint16_t>((attr & 0x1F) * 16);
                 t.flipX = flipX;
@@ -200,6 +199,9 @@ void Raster::DrawScroll(int which, int rasterLine, const Layers &layers, const u
                 continue;
             }
             at = static_cast<uint32_t>(mapped) * 64 + (which == 0 && (column & 1) ? 4 : 0);
+        }
+        if (m_plus && (attr & kScrollSecondHalf)) {
+            at += kHalfBytes;
         }
         const int line = static_cast<int>(y & (size - 1));
         const bool flipX = attr & 0x20, flipY = attr & 0x40;

@@ -1223,7 +1223,19 @@ window.addEventListener('drop', async (e) => {
 
 // (a page can carry examples: window.DIORAMA_SAMPLES, each {name, json, files: {path: data URI}})
 const src = new URLSearchParams(location.search).get('src');
-if (src) show(urlSource(src));
+// (a saved scene inside the page, as a game's menu and the launcher open one: recomp-common's scene_page.h. Each element is
+// a file, base64, taken out of the page as it is read; opened as a picked folder is)
+const carried = [...document.querySelectorAll('script[type="application/x-scene-file"]')];
+if (carried.length) {
+  $('empty').hidden = true;
+  $('progress').textContent = 'Opening…';
+  openFiles(carried.map((element) => {
+    const text = atob(element.textContent), bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+    const path = element.dataset.path; element.remove();
+    return { file: new Blob([bytes], { type: path.endsWith('.png') ? 'image/png' : 'application/json' }), path };
+  }));
+} else if (src) show(urlSource(src));
 else {
   samples = (window.DIORAMA_SAMPLES || []).map((one) => ({ ...sampleSource(one), sample: true }));
   refreshList().then((first) => {
