@@ -59,7 +59,7 @@ ninja -C "$BG/arm"
 
 # 5. the folder to copy to the device
 TITLE="$(python3 tools/gamecfg.py name "$GAME")"
-UP="$(echo "$GAME" | tr '[:lower:]' '[:upper:]')"
+UP="$GAME"   # (the launcher keeps the game's lowercase name: EmulationStation finds its video preview by that name)
 PKG="$ROOT/build/pandory-package"          # (what goes to the card's root: pandory/ and roms_pandory/)
 OUT="$PKG/pandory"
 SCR="$PKG/roms_pandory/scripts"            # (the launchers go here: the Pandory lists them as games)

@@ -34,7 +34,7 @@ for the device (a few minutes, about 140 MB downloaded). The result is `build/pa
 ## On the device
 
 Copy `pandory/` and `roms_pandory/` to the root of `/media/usb0/` (or `/media/sdcard/`, `/mnt/sdcard/`, `/media/mmcblk1p1/`): they hold
-`roms_pandory/scripts/SFA2.sh` and `pandory/cps2/sfa2/sfa2`. Put the ROM set (the zip, or its files) in `pandory/cps2/sfa2/rom/`. `settings.ini`, the game's EEPROM and the log
+`roms_pandory/scripts/sfa2.sh` and `pandory/cps2/sfa2/sfa2`. Put the ROM set (the zip, or its files) in `pandory/cps2/sfa2/rom/`. `settings.ini`, the game's EEPROM and the log
 (`cps2.log`, only if you put a file of that name there: an empty one will do) stay in `pandory/cps2/sfa2/`.
 
 ## Speed on the device

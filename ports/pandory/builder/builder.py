@@ -246,7 +246,7 @@ def collect(built, package, games):
         f.write("Built for the Pandory DX by the cps2recomp builder:\n")
         for gid in there:
             g = every[gid]
-            f.write("  roms_pandory/scripts/%s.sh  %s  (ROM: pandory/cps2/roms/%s.zip)\n" % (gid.upper(), g.name, g.set))
+            f.write("  roms_pandory/scripts/%s.sh  %s  (ROM: pandory/cps2/roms/%s.zip)\n" % (gid, g.name, g.set))
 
 
 def clean_up(built, logs):
