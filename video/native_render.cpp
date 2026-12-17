@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 
 #include "native_render.h"
+#include "native_unpack.h"
 
 #include "../runtime/state.h"
 
@@ -15,14 +16,6 @@ namespace {
 
     inline uint16_t Word(const uint8_t *p) {
         return static_cast<uint16_t>((p[0] << 8) | p[1]);
-    }
-    // Eight pixels of a tile row from its four bytes: one bit plane per byte, leftmost pixel in bit 7
-    inline void Unpack(const uint8_t *row, uint8_t *pixels) {
-        const uint8_t b0 = row[0], b1 = row[1], b2 = row[2], b3 = row[3];
-        for (int k = 0; k < 8; k++) {
-            const int s = 7 - k;
-            pixels[k] = static_cast<uint8_t>(((b0 >> s) & 1) | (((b1 >> s) & 1) << 1) | (((b2 >> s) & 1) << 2) | (((b3 >> s) & 1) << 3));
-        }
     }
 } // namespace
 
@@ -213,6 +206,13 @@ void Raster::DrawScroll(int which, int rasterLine, const Layers &layers, const u
             continue;
         }
         const uint16_t colour = static_cast<uint16_t>(((attr & 0x1F) + colourBase) * 16);
+        bool blank = true;
+        for (int part = 0; part < size / 8; part++) {
+            blank = blank && BlankRow(&graphics[at + part * 4]);
+        }
+        if (blank) {
+            continue; // (every pen 15: nothing to draw)
+        }
         uint8_t pixels[32];
         for (int part = 0; part < size / 8; part++) {
             Unpack(&graphics[at + part * 4], &pixels[part * 8]);
@@ -302,6 +302,9 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
         const uint8_t *graphics = t.extra && m_extraGraphics ? m_extraGraphics : m_graphics;
         if (at + 8 > (t.extra && m_extraGraphics ? m_extraGraphicsSize : m_graphicsSize)) {
             continue;
+        }
+        if (BlankRow(&graphics[at]) && BlankRow(&graphics[at + 4])) {
+            continue; // (every pen 15: nothing to draw)
         }
         uint8_t pixels[16];
         Unpack(&graphics[at], pixels);
@@ -399,6 +402,9 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
                 const uint32_t at = t.tile * 128 + static_cast<uint32_t>(t.flipY ? 15 - row : row) * 8;
                 if (at + 8 > m_graphicsSize) {
                     continue;
+                }
+                if (BlankRow(&m_graphics[at]) && BlankRow(&m_graphics[at + 4])) {
+                    continue; // (every pen 15: nothing to draw)
                 }
                 uint8_t pixels[16];
                 Unpack(&m_graphics[at], pixels);
