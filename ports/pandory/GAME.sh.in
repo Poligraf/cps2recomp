@@ -58,7 +58,7 @@ export CPS2_SOUND_NEXT_FRAME=0
 # export CPS2_SOUND_CORE=3
 export CPS2_FRAMESKIP=1
 export HOME="$GAME_DIR"
-echo "volume: mixer at $(amixer cget name='Master Playback Volume' 2>/dev/null | sed -n 's/.*: values=//p') (the game plays at 0.115 of it)" >> "$LOG"
+echo "volume: mixer at $(amixer cget name='Master Playback Volume' 2>/dev/null | sed -n 's/.*: values=//p') (the game plays at 0.23 of it)" >> "$LOG"
 # Sound: the stock sound setup, then the card the stock system plays on (SDL's "default" can be busy: no sound at all)
 [ -x /usr/bin/av_config_hp.sh ] && /usr/bin/av_config_hp.sh --set-playback internal >/dev/null 2>&1
 amixer cset name='Playback Path' 'HP' >/dev/null 2>&1
