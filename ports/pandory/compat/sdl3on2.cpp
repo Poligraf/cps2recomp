@@ -456,7 +456,7 @@ void SDLCALL Callback(void *, Uint8 *stream, int len) {
         if (made > 0 && made < frames && s->gain > 0.0f) g_shortfalls++; // (sound that stopped part way: heard as a click)
     }
     auto *out = reinterpret_cast<Sint16 *>(stream);
-    constexpr float kMaster = 0.23f; // (the Pandory DX plays well under full level: a fifth, twice the earlier 0.115)
+    constexpr float kMaster = 0.5f; // (the Pandory DX plays well under full level: half; 0.115 was too quiet on the cabinet, and the game's own peaks leave room)
     for (size_t i = 0; i < frames * 2; i++) out[i] = static_cast<Sint16>(std::clamp(g_mix[i] * kMaster, -1.0f, 1.0f) * 32767.0f);
 }
 }
