@@ -214,6 +214,15 @@ void Raster::DrawScroll(int which, int rasterLine, const Layers &layers, const u
         if (blank) {
             continue; // (every pen 15: nothing to draw)
         }
+#ifdef CPS2_SPANS_NEON
+        if (!high && out >= 0 && out + size <= width) {
+            const int parts = size / 8;
+            for (int part = 0; part < parts; part++) {
+                ScrollSpan(&graphics[at + (flipX ? parts - 1 - part : part) * 4], flipX, colour, mark, &pens[out + part * 8], &priority[out + part * 8]);
+            }
+            continue;
+        }
+#endif
         uint8_t pixels[32];
         for (int part = 0; part < size / 8; part++) {
             Unpack(&graphics[at + part * 4], &pixels[part * 8]);
@@ -273,12 +282,49 @@ void Raster::Overrides(int line, const Layers &layers, const uint8_t *videoRam, 
     }
 }
 
+void Raster::ObjectLines::Take(const Raster &raster, const Layers &layers, int first, int end) {
+    if (made && yOffset == layers.yOffset) {
+        return;
+    }
+    made = true;
+    yOffset = layers.yOffset;
+    // (each tile's first line of the picture, as DrawObjects and LineCps1 place it; counted, then put in their order)
+    const auto top = [&](const ObjectTile &t) {
+        const int sy = raster.m_cps1 ? t.y : (t.y + (t.relative ? layers.yOffset : 0) + 16 - layers.yOffset) & 0x3FF;
+        return sy - kFirstLine;
+    };
+    memset(start, 0, sizeof(start));
+    for (const ObjectTile &t : raster.m_tiles) {
+        const int y = top(t);
+        for (int line = std::max(y, first); line < std::min(y + 16, end); line++) {
+            start[line + 1]++;
+        }
+    }
+    for (int line = 0; line < kLines; line++) {
+        start[line + 1] += start[line];
+    }
+    which.resize(start[kLines]);
+    uint32_t next[kLines];
+    memcpy(next, start, sizeof(next));
+    for (size_t n = 0; n < raster.m_tiles.size(); n++) {
+        const int y = top(raster.m_tiles[n]);
+        for (int line = std::max(y, first); line < std::min(y + 16, end); line++) {
+            which[next[line]++] = static_cast<uint32_t>(n);
+        }
+    }
+}
+
 // The objects' tiles, front to back: a pixel once an object's stays the front one's; whether it shows over the scroll
 // screens' pens there is by its level (masks)
 void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOptions &options, int width, uint16_t *pens, uint8_t *priority,
-                         const uint32_t *masks, uint8_t *marks) const {
+                         const uint32_t *masks, uint8_t *marks, const ObjectLines *lines) const {
     const int xOffset = 64 - layers.xOffset, yOffset = 16 - layers.yOffset;
-    for (const ObjectTile &t : m_tiles) {
+    size_t from = 0, count = m_tiles.size();
+    if (lines) {
+        lines->Of(rasterLine - kFirstLine, from, count);
+    }
+    for (size_t n = 0; n < count; n++) {
+        const ObjectTile &t = m_tiles[lines ? lines->which[from + n] : n];
         if (options.hideObject && options.hideObject(t.entryTile, t.attributes)) {
             continue;
         }
@@ -307,6 +353,14 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
         if (BlankRow(&graphics[at]) && BlankRow(&graphics[at + 4])) {
             continue; // (every pen 15: nothing to draw)
         }
+#ifdef CPS2_SPANS_NEON
+        if (!marks && !options.objectEntries && sx >= 0 && sx + 16 <= width) {
+            const uint8x8_t behind = Behind(masks[t.level]);
+            ObjectSpan(&graphics[at + (t.flipX ? 4 : 0)], t.flipX, t.colour, behind, &pens[sx], &priority[sx]);
+            ObjectSpan(&graphics[at + (t.flipX ? 0 : 4)], t.flipX, t.colour, behind, &pens[sx + 8], &priority[sx + 8]);
+            continue;
+        }
+#endif
         uint8_t pixels[16];
         Unpack(&graphics[at], pixels);
         Unpack(&graphics[at + 4], pixels + 8);
@@ -361,7 +415,8 @@ static void FillHoles(uint16_t *pens, int width, int side, int view) {
     }
 }
 
-void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out) const {
+void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out,
+                      const ObjectLines *lines) const {
     const int rasterLine = line + kFirstLine, width = kWidth + 2 * options.side;
     uint16_t pens[kMaxWidth];
     uint8_t priority[kMaxWidth], high[kMaxWidth];
@@ -390,7 +445,12 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
             // high pen there
             const int xShift = options.side - kFirstColumn;
             uint8_t claimed[kMaxWidth] = {};
-            for (const ObjectTile &t : m_tiles) {
+            size_t from = 0, count = m_tiles.size();
+            if (lines) {
+                lines->Of(line, from, count);
+            }
+            for (size_t i = 0; i < count; i++) {
+                const ObjectTile &t = m_tiles[lines ? lines->which[from + i] : i];
                 if (options.hideObject && options.hideObject(t.entryTile, t.attributes)) {
                     continue;
                 }
@@ -410,6 +470,13 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
                 if (BlankRow(&m_graphics[at]) && BlankRow(&m_graphics[at + 4])) {
                     continue; // (every pen 15: nothing to draw)
                 }
+#ifdef CPS2_SPANS_NEON
+                if (!options.objectEntries && !options.markObjects && sx >= 0 && sx + 16 <= width) {
+                    ObjectSpanCps1(&m_graphics[at + (t.flipX ? 4 : 0)], t.flipX, t.colour, &pens[sx], &claimed[sx], &high[sx]);
+                    ObjectSpanCps1(&m_graphics[at + (t.flipX ? 0 : 4)], t.flipX, t.colour, &pens[sx + 8], &claimed[sx + 8], &high[sx + 8]);
+                    continue;
+                }
+#endif
                 uint8_t pixels[16];
                 Unpack(&m_graphics[at], pixels);
                 Unpack(&m_graphics[at + 4], pixels + 8);
@@ -461,9 +528,12 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
 }
 
 void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out,
-                  const uint8_t *scrollExtra) const {
+                  const uint8_t *scrollExtra, const ObjectLines *lines) const {
+    if (options.hideObject) {
+        lines = nullptr; // (the game's sources are asked of every object on every line, as ever)
+    }
     if (m_cps1) {
-        LineCps1(line, layers, videoRam, options, out);
+        LineCps1(line, layers, videoRam, options, out, lines);
         return;
     }
     const int rasterLine = line + kFirstLine;
@@ -556,7 +626,7 @@ void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const
         memset(marks, 0, sizeof(marks));
     }
     if (options.layerMask & 1) {
-        DrawObjects(rasterLine, layers, options, width, pens, priority, masks, marking ? marks : nullptr);
+        DrawObjects(rasterLine, layers, options, width, pens, priority, masks, marking ? marks : nullptr, lines);
     }
     for (int x = 0; x < width; x++) {
         out[x] = m_colours[pens[x]];

@@ -110,13 +110,28 @@ public:
     // The frame's objects: the list the game handed over, as the board takes it at the frame's start (and as the
     // game's sources change it then: PictureOptions::objectsTaken)
     void Objects(const ObjectList &list, const PictureOptions &options);
+    // Which of the frame's object tiles are on each line, front to back, for whoever draws many lines of one frame (Line's
+    // `lines`): without it every line looks at every tile. Take before each line, with the layers it is drawn with: made
+    // again only when they move the objects up or down. For the lines `first` to `end` - 1, and a raster whose tiles stay as they are
+    struct ObjectLines {
+        static constexpr int kLines = 224;
+        bool made = false;
+        uint16_t yOffset = 0;
+        uint32_t start[kLines + 1] = {};
+        std::vector<uint32_t> which; // (32 bits: a list of garbage can be a quarter of a million tiles)
+        void Take(const Raster &raster, const Layers &layers, int first, int end);
+        void Of(int line, size_t &from, size_t &count) const {
+            from = start[line];
+            count = start[line + 1] - start[line];
+        }
+    };
     // A line of the picture (0-223), from the layers' registers it is drawn with and video RAM (the game's maps and
     // its row scroll's table): kWidth + 2 x options.side pixels, red in the low byte, then green, then blue, and
     // the marks above (Video::RenderLine's)
     // (`scrollExtra`: with another set's graphics, which of the maps' tiles are drawn from them, a byte for each four of
     // video RAM)
     void Line(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out,
-              const uint8_t *scrollExtra = nullptr) const;
+              const uint8_t *scrollExtra = nullptr, const ObjectLines *lines = nullptr) const;
     // The tiles the game's sources give beyond the board's columns on a line (options.tile asked, as Line asks it)
     void Overrides(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options,
                    std::vector<TileOverride> &out) const;
@@ -152,9 +167,10 @@ private:
     void DrawScroll(int which, int rasterLine, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, int width,
                     uint16_t *pens, uint8_t *priority, uint8_t mark, const uint8_t *scrollExtra, uint8_t *high = nullptr) const;
     // (a CPS-1's line: Video::RenderLineCps1)
-    void LineCps1(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out) const;
+    void LineCps1(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out,
+                  const ObjectLines *lines) const;
     void DrawObjects(int rasterLine, const Layers &layers, const PictureOptions &options, int width, uint16_t *pens, uint8_t *priority,
-                     const uint32_t *masks, uint8_t *marks = nullptr) const;
+                     const uint32_t *masks, uint8_t *marks, const ObjectLines *lines) const;
 
     const uint8_t *m_graphics = nullptr, *m_extraGraphics = nullptr;
     size_t m_graphicsSize = 0, m_extraGraphicsSize = 0;

@@ -8,6 +8,7 @@
 
 #include <condition_variable>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -462,31 +463,56 @@ void NativeVideo::DrawFrame(const FrameData &frame, uint32_t *picture, int pitch
 }
 
 void NativeVideo::DrawFrameRows(const FrameData &frame, uint32_t *picture, int pitch, int first, int end) {
-    // (on copies: the frame's video RAM, palette and maps' marks as at its first line, each line drawn with what was
-    // written before it, as the GPU's bands draw it; the lines before `first` only have their writes applied)
-    static thread_local std::vector<uint8_t> video, scrollExtra;
-    video.assign(frame.video, frame.video + 0x30000);
-    if (frame.scrollExtra) {
-        scrollExtra.assign(frame.scrollExtra, frame.scrollExtra + 0x30000 / 4);
+    // (the frame's video RAM, palette and maps' marks as at its first line, each line drawn with what was written before it, as
+    // the GPU's bands draw it; the lines before `first` only have their writes applied. On copies, but only of what these
+    // lines' writes change: copying it all, 192 KB in every band of every frame, is time and memory traffic for nothing
+    // where the game wrote none of it by then)
+    bool written = false, uploaded = false;
+    for (const FrameEvent &e : *frame.events) {
+        if (e.row >= end || (written && uploaded)) {
+            break;
+        }
+        ((e.address & 0x80000000u) ? uploaded : written) = true;
     }
-    native_video::Raster raster = *frame.raster;
+    static thread_local std::vector<uint8_t> videoCopy, scrollCopy;
+    static thread_local std::unique_ptr<native_video::Raster> rasterCopy; // (12 KB of colours: not in the thread's own storage, which its stack holds)
+    const uint8_t *video = frame.video, *scrollExtra = frame.scrollExtra;
+    const native_video::Raster *raster = frame.raster;
+    if (written) {
+        videoCopy.assign(frame.video, frame.video + 0x30000);
+        video = videoCopy.data();
+        if (frame.scrollExtra) {
+            scrollCopy.assign(frame.scrollExtra, frame.scrollExtra + 0x30000 / 4);
+            scrollExtra = scrollCopy.data();
+        }
+    }
+    if (uploaded) {
+        if (rasterCopy) {
+            *rasterCopy = *frame.raster;
+        } else {
+            rasterCopy = std::make_unique<native_video::Raster>(*frame.raster);
+        }
+        raster = rasterCopy.get();
+    }
+    static thread_local native_video::Raster::ObjectLines lines;
+    lines.made = false;
     size_t next = 0;
     for (int row = 0; row < end; row++) {
         for (; next < frame.events->size() && (*frame.events)[next].row <= row; next++) {
             const FrameEvent &e = (*frame.events)[next];
             if (e.address & 0x80000000u) {
-                raster.Upload((*frame.uploads)[e.address & 0x7FFFFFFF]);
+                rasterCopy->Upload((*frame.uploads)[e.address & 0x7FFFFFFFu]);
             } else {
-                video[e.address] = static_cast<uint8_t>(e.value >> 8);
-                video[e.address + 1] = static_cast<uint8_t>(e.value);
+                videoCopy[e.address] = static_cast<uint8_t>(e.value >> 8);
+                videoCopy[e.address + 1] = static_cast<uint8_t>(e.value);
                 if (frame.scrollExtra) {
-                    scrollExtra[e.address / 4] = e.extra;
+                    scrollCopy[e.address / 4] = e.extra;
                 }
             }
         }
         if (row >= first) {
-            raster.Line(row, frame.layers[row], video.data(), frame.options, &picture[static_cast<size_t>(row) * pitch],
-                        frame.scrollExtra ? scrollExtra.data() : nullptr);
+            lines.Take(*frame.raster, frame.layers[row], first, end);
+            raster->Line(row, frame.layers[row], video, frame.options, &picture[static_cast<size_t>(row) * pitch], scrollExtra, &lines);
         }
     }
 }
