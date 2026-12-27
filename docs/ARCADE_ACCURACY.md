@@ -639,16 +639,19 @@ In rough order. Each step makes the next one's results mean more.
 6. **Compare the picture.** ([#46](https://github.com/tmcleroy/cps2recomp/issues/46)) jtcps2's simulation writes frames (`frames/`, `test.mp4`), and the port has
    `--shot-every`. Compare them pixel for pixel, slowdown frames included, to cover the CPS-B priority, object
    latency and raster effects as drawn.
-7. **The sound side.** ([#47](https://github.com/tmcleroy/cps2recomp/issues/47)) Compare the Z80 and the 68000-to-Z80 handshake timing with the QSound stub, then check the
-   QSound itself against a capture from a board or a decapped-DSP emulation. jtcps2 can't do this without the
-   DSP's program.
+7. **The sound side.** ([#47](https://github.com/tmcleroy/cps2recomp/issues/47)) Compare the Z80 and the 68000-to-Z80 handshake timing with the QSound stub, then the chip's
+   ready signal. The QSound's output is done: `sound/qsound.cpp` gives the samples the chip's own program (`dl-1425.bin`,
+   the player's own) gives on jotego's model of its DSP, jtdsp16, for the same register writes (`tools/reference/qsound`).
+   Checked in Vampire Savior, Super Turbo, Alpha 3, Marvel vs. Capcom, Progear, Cadillacs and Dinosaurs and
+   Slam Masters: at least 60,000 samples (2.5 seconds) of each, none different. When the chip says it is ready is still
+   only as the port has it.
 8. **The port's additions.** ([#48](https://github.com/tmcleroy/cps2recomp/issues/48)) Charge the board's waits inside readable rewrites, either by counting the original's
    bus accesses or by recording each rewrite's cost from the interpreter. Then training mode, widescreen and cheats
    keep the timing as well, and `rewritesNeeded` no longer trades accuracy away.
 9. **Ground truth from a real board.** ([#49](https://github.com/tmcleroy/cps2recomp/issues/49)) Use a board, or published logic-analyser captures, for the cases a model
    can't settle: slowdown lengths in known scenes (a frame-counted video of a board, for example), the 93C46's busy
    time, and the DL-1827's wait in corner cases.
-10. **The CPS-1 with QSound (Cadillacs and Dinosaurs, The Punisher).** ([#50](https://github.com/tmcleroy/cps2recomp/issues/50)) It has the CPS-1's rules
+10. **The CPS-1 with QSound (Cadillacs and Dinosaurs, Warriors of Fate, The Punisher).** ([#50](https://github.com/tmcleroy/cps2recomp/issues/50)) It has the CPS-1's rules
     (its PAL's waits outside F00000-FEFFFF, the CPS-1's DMA) and the QSound board's own answers, within 0.3% of a board's on
     average (2026-12-02). A game played beside its reference (jtcps15) is still to be done. The classic CPS-1's few slowdown frames the core has and the
     port doesn't (three in 2,826 frames of Hyper Fighting's attract mode) are to be found too.

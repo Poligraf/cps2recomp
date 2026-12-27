@@ -10,6 +10,7 @@
 
 #include "guest_stages.h"
 #include "../../runtime/lift.h"
+#include "../../fight/wide_ends.h"
 
 #include <array>
 
@@ -39,6 +40,7 @@ inline cps2recomp::guest_stages::Guest Description() {
     Guest d;
     d.id = "sfa";
     d.stageNames.assign(kStageNames.begin(), kStageNames.end());
+    d.planes.assign(kStageNames.size(), {{{0, 0}, {0, 0}, {128, 320}}}); // (the third at half the camera's speed on every stage)
     d.credits = 0xFF8170;
     d.playersIn = 0xFF818D;
     d.setStage = [](cps2recomp::M68K &c, int stage) { c.bus.Write16(0xFFAE00, static_cast<uint16_t>(stage * 2)); };

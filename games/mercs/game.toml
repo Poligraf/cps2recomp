@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "mercs"
+title = "Mercs"
+titles = ["Senjou no Ookami II"]
+series = ["Commando"]
+released = "1990"
+developer = ["Capcom"]
+board = "cps1"
+genre = "run-and-gun"
+subgenre = ["vertical"]
+players = { max = 4, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 2 }
+status = "complete"

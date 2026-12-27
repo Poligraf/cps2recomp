@@ -29,6 +29,8 @@ inline constexpr Place kPlaceList[] = {
     {0x00A22E, 0x00A22E}, // an instruction, 24 on alike
     {0x00A33E, 0x00A33E}, // an instruction, 24 on alike
     {0x00A4E4, 0x00A4E4}, // an instruction, 24 on alike
+    {0x014C94, 0x014C94}, // the same bytes, once only
+    {0x014C9E, 0x014C9E}, // the same bytes, once only
     {0x0150D0, 0x0150D0}, // an instruction, 18 on alike
     {0x0151BE, 0x0151BE}, // a table between two that moved alike (the same bytes)
     {0x0151EC, 0x0151EC}, // the same bytes, once only
@@ -126,7 +128,14 @@ inline constexpr Place kPlaceList[] = {
     {0x0207A0, 0x0207A0}, // an instruction, 23 on alike
     {0x02652E, 0x02652E}, // the same bytes, once only
     {0x02654E, 0x02654E}, // the same bytes, once only
+    {0x0300C6, 0x0300C6}, // the same bytes, once only
+    {0x04B59E, 0x04B59E}, // the same bytes, once only
     {0x06FC76, 0x06FC76}, // the same bytes, once only
+    {0x096378, 0x096378}, // the same bytes, once only
+    {0x096382, 0x096382}, // the same bytes, once only
+    {0x0963B0, 0x0963B0}, // the same bytes, once only
+    {0x0963FC, 0x0963FC}, // the same code; the LEA before it names its own table (0B763A, not 0B7514): by hand
+    {0x096868, 0x096868}, // the same bytes, once only
     {0x0A84CC, 0x0A84CC}, // an instruction, 4 on alike
     {0x0A8FAE, 0x0A8FAE}, // an instruction, 11 on alike
     {0x0A8FDA, 0x0A8FDA}, // an instruction, 11 on alike

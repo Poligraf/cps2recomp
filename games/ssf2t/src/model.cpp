@@ -133,8 +133,7 @@ namespace {
         SetRam16(Player(0) + kFrameWord, machine.Read16(frame + kFrameFollows));
     }
 
-    // Objects by what they are: for the character's picture, player 1's own and what it throws; and for the picture as
-    // the board would show it, everything but the panel and the second player.
+    // Objects by what they are: for the character's picture, player 1's own and what it throws.
     // Where a player has colour sets of its own (Super Turbo: 01-05 and 10-14) the sets say whose an object is. In the
     // classic games a fighter's set goes by who it is (character + 1, and the colours' shift: family.h), so one number
     // is no player's: every fighter's objects are the picture's (the second player is put away, off the picture, and
@@ -146,8 +145,9 @@ namespace {
         }
         return ((kPlayerSets[0] >> (attributes & 0x1F)) & 1) != 0;
     }
-    bool InAFight(uint32_t tile, uint16_t attributes) {
-        return !(ThePanel(tile, attributes) || (kSetsByPlayer && ((kPlayerSets[1] >> (attributes & 0x1F)) & 1)));
+
+    void Centre() {
+        SetRam16(Player(0) + kX, static_cast<uint16_t>((kStageLeft + kStageRight) / 2));
     }
 
     void StartModel(Machine &machine) {
@@ -194,7 +194,7 @@ void ModelBeforeFrame(Machine &machine) {
             g.starting = false;
             Fast(false);
             // (the character in the middle of the stage)
-            SetRam16(Player(0) + kX, static_cast<uint16_t>((kStageLeft + kStageRight) / 2));
+            Centre();
         } else if (g.frames > kStartMost) {
             End();
         }
@@ -243,16 +243,13 @@ void ModelState(Archive &ar) {
 void RegisterModel() {
     model::Description d;
     d.page = kModel;
-    d.pageWords = "One character by itself, on a stage or on white or black, at any size, standing or going through any of its "
+    d.pageWords = "One character by itself, on a stage or a plain colour, at any size, standing or going through any of its "
                   "animations.";
     d.resetWords = "Puts every choice of this page back: the first character and stage, its own size, standing, full speed, "
                    "repeating at once, one animation only. (While viewing, the viewer goes to that character and stage.)";
-    d.animationWords = "What the character does: stands as in a fight, moved with player 1's controls, or goes through one of its "
-                       "animations over and over. They are named by the game's list of them and a number (A12); the ones a "
-                       "character has not got are passed over. While one is showing, left and right go to the one before and the "
-                       "one after, and its name is shown.";
-    d.foregroundWords = "What the stage has in front of the fighters: in front of the character too, as in a fight, or behind it so "
-                        "that all of it is seen. In front only at the character's own size, and not in the colour editor.";
+    d.animationWords = "What the character does: stands as in a fight or goes through one of its animations over and "
+                       "over. They are named by the game's list of them and a number (A12); the ones a character has "
+                       "not got are passed over.";
     d.characters = {std::begin(kCharacterNames), std::end(kCharacterNames)};
     d.numbers = {std::begin(kCharacterNumbers), std::end(kCharacterNumbers)};
     d.stages = {std::begin(kStageNames), std::end(kStageNames)};
@@ -269,7 +266,7 @@ void RegisterModel() {
     d.showFrame = ShowFrame;
     d.animationChoice = colours::EditorAnimation;
     d.isModel = IsModel;
-    d.inAFight = InAFight;
+    d.centre = [](Machine &) { Centre(); };
     d.anchor = [](Machine &, int &x, int &y) {
         x = static_cast<int16_t>(Ram16(Player(0) + kX)) - static_cast<int16_t>(Ram16(kCameraX));
         y = kPictureFloor - (static_cast<int16_t>(Ram16(Player(0) + kY)) - static_cast<int16_t>(Ram16(kCameraY)));

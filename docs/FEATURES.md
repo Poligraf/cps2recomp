@@ -107,8 +107,9 @@ They are drawn under the picture, under a shader too.
 player's ROM set by the launcher's Tools > Make side art, never while a game plays: `port/side_art.h`,
 `docs/SIDE_ART.md` (how a game gets some: `side_art_N` lines in its `game.cfg`). Its **Blurred game** needs no pictures
 and is in every game: the game's own picture as it plays, enlarged, blurred and dimmed on each side, drawn by the
-graphics card with nothing read back (`port/backdrop.h`, the same blur as Spelunkomp's and SF3comp's). A game with no
-pictures has Off and Blurred game alone. Its pictures are painted over the bezel, where there is one; Blurred game takes
+graphics card with nothing read back (`port/backdrop.h`, the same blur as Spelunkomp's and SF3comp's). **Cover**
+and **Two covers** show the covers the launcher downloaded or the player's own (the launcher says which in
+`RECOMP_COVERS`: `recomp-common/game_covers.h`); a game with no pictures of its own shows its cover. Its pictures are painted over the bezel, where there is one; Blurred game takes
 the bezel's place. Side art is not on Android; bezels are.
 
 | Feature | Choices |
@@ -117,7 +118,7 @@ the bezel's place. Side art is not on Android; bezels are.
 | Side art | Off, On (one picture each side), Split (one picture's left half on the left, its right half on the right), Blurred game |
 | Side art blur | Medium, Light (half as blurred), Heavy (twice): for Blurred game |
 | Side art size | Fit (whole, over a blurred, darkened copy that fills the side), Fill (as large as fills the side) |
-| Side art picture | Title and opening, Follow the fighters (a game that says its fighters), or one picture for both sides |
+| Side art picture | Title and opening, Follow the fighters (a game that says its fighters), one picture for both sides, Cover (the launcher's cover of the game on both sides) or Two covers (its next cover on the right) |
 
 ## Players and buttons
 
@@ -132,9 +133,19 @@ out with its own launcher's table; the shared buttons its table has not got are 
 game, which reads the shared table, has only its own. A fighting game's table (and the shared one) has two more:
 `ppp` and `kkk`, all three punches and all three kicks at once, with no key or button until they are given one.
 
+The in-game menu's **Controls** tab changes them while playing (`port/controls.h`): a section for each player, a row for
+each action with its key and gamepad button. A row chosen listens: the next key or gamepad button (or trigger) is the
+action's, Esc leaves it as it was, Backspace takes its key away, and Usual layout puts the player's back. The Controllers
+page's rules hold (a gamepad input another of the player's actions had is swapped with it; a key is one player's only),
+and each change is written to `settings.ini` and played with at once.
+
 For JoyToKey or another controller-to-keyboard mapper, turn on **Game → Keyboard only**. The game reads the mapped
 keys and ignores native gamepad buttons, sticks and shortcuts, including right-stick chat. Online it is your machine's
 own, as set before the match. Turn it off to use your gamepad bindings again.
+
+The right stick's click, when no game button is set to it, pauses the game, or opens the chat online. The launcher's
+Controllers page has **Right stick click** (`right_stick_click`) to make it do nothing, for a click by accident; the
+zoom's shortcut with it and a hotkey given to it still work.
 
 A controller SDL doesn't know as a gamepad (an arcade panel that isn't an XInput one, issue #213) is given its
 mapping by a `gamecontrollerdb.txt` in [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB)'s form:
@@ -235,7 +246,7 @@ board drew it, and each of the board's layers by itself, with nothing where the 
 screens (`scroll1`, 8-pixel tiles; `scroll2`, 16; `scroll3`, 32) and its objects (which hold the fighters, the panel
 and parts of stages). A CPS-2 puts objects among the scroll screens by their level, so its objects can be split in
 more than one layer (`objects-0` to `objects-3`: how many scroll screens are behind them). `scene.json` lists the
-layers back to front; laid over each other on the backdrop colour in that order they make `picture.png` again. A
+layers back to front (a CPS-1 with stars behind its picture has them first, as `stars`); laid over each other on the backdrop colour in that order they make `picture.png` again. A
 fight on another game's stage has that game's layers too (`stage-...`), behind the game's.
 
 In a round of a fighting game, the scene is also saved by what is in it (issue #367): `part-stage-behind`, `part-player1`,
@@ -272,6 +283,19 @@ of 3, 5 or 10 seconds (**Clip length**), each layer's frames in a folder of thei
 each frame's layers in `scene.json`; the files are written by threads beside the game.
 
 The stage viewer's **Save whole stage** puts a stage together from one end to the other ([more](MODES.md#stage-viewer)).
+
+**View in 3D** (`port/view3d.h`, the same page, every game) shows the picture as it is now in the game's own window as the
+diorama below shows a saved scene: flat cut-outs, each further back and larger by as much, so that from the front it is the
+game's picture at any spread. It opens over the menu, so the game waits, and is not there during an online match. The
+layers are the parts in a fighting game's round, or the board's (X or Tab changes over); each can be hidden. Controls are
+listed in the view, for a gamepad, the keyboard and the mouse. A photo (RB or F12) is written in `screenshots/` at twice the
+window's size, without the list. It is drawn with SDL's GPU API in the window's own frame; with a shader preset or SDL's
+renderer, on a GPU device of its own and read back. Without the GPU API there is no view. **Play in 3D** (the page's own row, or Start or P in the view) shows each frame the game
+runs so, from where the camera was left: the scene is taken again after each frame, and only the drawing is changed. Where
+the game gives its parts, the panel and the readout stay flat on the screen, and with no round being fought the camera goes
+to the front, so that menus can be read. What the port says at the bottom of the picture is not shown meanwhile, nor is the
+zoom. It ends with its row, or as an online match begins (`--play-3d` begins it). `--view3d-test PREFIX`
+(headless) writes the last picture's view from the front and turned, and says how long the scene and each view took.
 
 **The scene diorama** (`tools/diorama/diorama.html`, issue #380) shows what these save as cut-outs at their own depths:
 the in-game menu's **Capture > Saved scenes** lists the game's, and the launcher's **Tools** tab every game's; choosing one

@@ -68,7 +68,7 @@ the settings memory) is code written for this project, not an emulator
 - A search box on the launcher's Features page (Ctrl+F or Cmd+F) finds any feature by a word in its
   name, description or choices.
 - **The board's speed**: the processor runs as on the arcade board, so the game plays at the board's speed and
-  slows down where and as much as the board does; **Slowdown → None** (Game page) gives it every clock instead.
+  slows down where and as much as the board does; **Slowdown → None** (launcher, Game section) gives it every clock instead.
   [More →](../../docs/TIMING.md)
 - **A custom soundtrack**: your own music in place of the board's music, with the board's sound effects and voices:
   a folder of music plays as a playlist (in order or shuffled), or files named for the game's songs replace those

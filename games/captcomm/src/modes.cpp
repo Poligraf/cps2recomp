@@ -51,6 +51,11 @@ bool ChoicesLeftOut() {
     return beat::AttractMode() || beat::ScoreAttack() || beat::Viewing();
 }
 
+// (a character chosen is not a help: score attack has it too)
+bool ChoosingLeftOut() {
+    return beat::AttractMode() || beat::Viewing();
+}
+
 void ModesBeforeFrame(Machine &machine) {
     beat::BeforeFrame(machine);
     if (beat::AttractMode()) {

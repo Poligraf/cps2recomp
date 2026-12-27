@@ -558,6 +558,11 @@ namespace {
                         Require(hooks.at(0x01A196)(cpu) && (cpu.pc == 0x01A1B0) == expect,
                                 "Cross Fever taunt did not use the actor owner's Start and exact attack mask");
                     };
+                    // The match won: the Start that ends the pose is still held, so the board's own test (a new press)
+                    tauntButton = 0;
+                    SetRam8(mvsc::kFight, mvsc::kDecided);
+                    Require(!hooks.at(0x01A196)(cpu), "held Start must not taunt once the match is won");
+                    SetRam8(mvsc::kFight, mvsc::kFighting);
                     for (tauntButton = 0; tauntButton <= 6; ++tauntButton) {
                         const auto attack = attacks[tauntButton];
                         check(kStart | attack, 0, true);

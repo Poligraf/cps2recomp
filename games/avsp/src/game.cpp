@@ -115,6 +115,13 @@ namespace {
                                  "board's test menu has the four too).",
                                  kFeatureEnhanced,
                                  {kAsSet, "Three, one chute", "Three, a chute each", "Two", "Four, one chute", "Four, a chute each"}});
+        // Players in the match, on the host's Online page: as many as this game's sources say (Game::coopMost), up to what the
+        // Board page's Players seats; two unless chosen. Two at one machine (People at this machine) sit side by side.
+        game.coopMost = 4;
+        game.coopPlayers = [] {
+            const int mode = FeatureValue("board_player_mode");
+            return mode >= 4 ? 4 : mode == 1 || mode == 2 ? 3 : 2; // (as set: a new board's two)
+        };
         game.features.push_back({"board_difficulty", kBoardPage, "Difficulty", "How hard the game is: 1 (easy) to 8 (hard). A new board: 4.", 0,
                                  {kAsSet, "1 (easy)", "2", "3", "4", "5", "6", "7", "8 (hard)"}});
         game.features.push_back({"board_extend", kBoardPage, "Extend", "The scores that give a life. A new board: only at 100,000.", 0,

@@ -14,12 +14,15 @@ made for it: the [European port](../xmvsf/PROGRESS.md)'s sources (`sources = xmv
 
 ## The EX sets (`patched/`)
 
-- `xmvsfex` (USA) and `xmvsfexj` (Japan), rc2. Both are made from this set, and the interpreter runs what they change.
+- `xmvsfex` (USA) and `xmvsfexj` (Japan), rc3, and rc2 kept beside it as `-rc2.cfg`. Both are made from this set, and the interpreter runs what they change.
 - The damage, clock and character choice code is EX's own at the places the cheats, training mode and hidden character hook, does
   the same there, and comes back to them.
 - The colours: a set's byte (`kColourChoice`) is 0 for a punch, 1 a kick, 2 the heavy punch and 3 the heavy kick. The last two are in
   a table of EX's own (its place in each set is in `family.h`), but Apocalypse has the board's two again. They are in another ROM file
   than the board's, so a PalMod-changed `xvs.05a` gives the first two sets, and the text files all four.
+- **rc3 moved that table** (206DE0 USA, 2070A8 Japan) and has three sets a character in it: the third (the byte is 4) is the
+  medium kick's, which only Storm and Rogue are given (0FF336); the others' is a copy of their kick's. Both releases have the same
+  set name, so the one played is told by the table that is there (`PlayedEx`, `xmvsf.h`).
 - Apocalypse's fight is tied to his own stage, so no mode chooses him.
 - Console mode is a byte of the settings record, FFFABF (1 for on).
 - At the start the port says that the instructions at 00053C, 000564 and 000682 are "not native": EX changes them, and the machine
@@ -37,6 +40,11 @@ made for it: the [European port](../xmvsf/PROGRESS.md)'s sources (`sources = xmv
   2 vs 2 (5,200) movies, with nothing left to the interpreter. Every stage is painted to both ends in widescreen.
 - Both EX sets: `--cpu native` and `--cpu blocks` the same over those four movies (30,000 frames of the ladder), over fights with
   Apocalypse and Akuma, 45,000 frames of made-up play in the console mode, and an endless battle (15,000).
+- EX rc3 (2026-12-22): 19 more of the translated instructions changed; the damage and character hooks' places lead to the same
+  code of EX's, a few bytes on. Both sets the same by `native` and `blocks` over versus (12,000), the ladder (40,000), co-op, 2 vs 2 and
+  made-up play (20,000); 20,000 in the console mode with separate presses;
+  `--video check` over versus; online's rollback; the colours each release
+  writes out. The rc2 sets over versus.
 - `--video check` found nothing over 12,000 frames of EX USA.
 - Online's rollback gives the same game on all three sets; rewind was checked on EX USA.
 

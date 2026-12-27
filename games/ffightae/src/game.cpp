@@ -195,6 +195,9 @@ namespace {
     }
 
     void RegisterBoard(Game &g) {
+        // Online: Players in the match, on the host's Online page, two or three (port/main.cpp, Game::coopMost)
+        g.coopMost = 3;
+        g.coopPlayers = [] { return 3; };
         g.pages.push_back({kBoardPage, "",
                            "The board's own settings, as AE's settings screen (the test menu's) keeps them: each as the board is "
                            "set unless chosen here. Taken when the board starts and after the test menu; the settings screen's "

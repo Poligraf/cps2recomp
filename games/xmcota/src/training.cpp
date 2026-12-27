@@ -54,6 +54,7 @@ void RegisterTraining() {
     d.facingLeft = marvel::FacingLeft;
     d.moveStart = marvel::MoveStart;
     d.boxes = marvel::Boxes;
+    d.boxKinds |= fight::kShowThrow;
     d.wideStage = marvel::WideStage;
     d.wideSide = marvel::WideSide;
     d.wideMargin = marvel::WideMargin;
@@ -64,7 +65,7 @@ void RegisterTraining() {
     d.dummy.downAfter = 34;
     TheGame().features.push_back({"gauge_refill", modes::kTraining, "Gauge refills", "Both players' X-Power gauge kept full."});
     session::Register(d);
-    AddHook(HookAt(0x006EB0), "PlayerStep", marvel::PlayerStep);
+    AddHook(HookAt(At(0x006EB0)), "PlayerStep", marvel::PlayerStep);
 }
 
 } // namespace cps2recomp

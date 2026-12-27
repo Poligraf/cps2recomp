@@ -63,6 +63,7 @@ void RegisterTraining() {
     d.facingLeft = marvel::FacingLeft;
     d.moveStart = marvel::MoveStart;
     d.boxes = marvel::Boxes;
+    d.boxKinds |= fight::kShowThrow;
     d.wideStage = marvel::WideStage;
     d.wideSide = marvel::WideSide;
     d.wideMargin = marvel::WideMargin;

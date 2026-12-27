@@ -18,6 +18,7 @@
 // battle.h) and up (a mode's wanted place), and keeping the players inside the picture (64 further out on each side;
 // the ring out lets one over an end). The panel is objects (ssf2t.h), which stay in the middle; the stage's scroll
 // screens and its pieces go with the view.
+#include "../wide_stages.h"
 #include "alternative.h"
 #include "battle.h"
 #include "court.h"
@@ -95,9 +96,9 @@ namespace {
     // castle ruins, whose floor's far lines go slower than the camera (the camera stops 6 further in) and whose two
     // planes behind go at 0.64 and 0.34 of its speed (drawn moved instead: their places with the camera at the board's
     // ends, for the 8-pixel and the 32-pixel scroll screens). On every other stage each plane goes with the camera.
-    constexpr int kCammys = 12;
+    using ssf2t_wide::kCammys;
     constexpr wide::Ends kCammysEnds = {6, 6};
-    constexpr int16_t kCammysPlanes[2][2] = {{324, 571}, {383, 512}};
+    using ssf2t_wide::kCammysPlanes; // (wide_stages.h)
     wide::Ends StageEnds() {
         return Ram16(kStage) == kCammys && !court::On() ? kCammysEnds : wide::Ends{}; // (the court's sides are its own)
     }
@@ -414,6 +415,7 @@ namespace {
         }
         Video::Wide &wide = machine.video.wide;
         wide.side = g_side;
+        wide.view = g_shift;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = g_shift;
         if (g_side && Ram16(kStage) == kCammys) {
             // (Cammy's planes behind, kept inside their painting over the camera's range: fight/wide_ends.h)
@@ -482,6 +484,7 @@ void WideForSpare(Machine &machine) {
         Video::Wide &wide = machine.video.wide;
         g_side = wide.side = g_kept.side;
         g_shift = 0;
+        wide.view = 0;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = 0;
         wide.object = g_side ? MoveObject : nullptr;
     }

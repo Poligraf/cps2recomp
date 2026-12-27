@@ -13,6 +13,7 @@
 #include "romcheck.h"
 #include "../../games/mvsc/gauge_settings.h"
 #include "../../recomp-common/folders.h"
+#include "../../runtime/own_shader.h"
 
 #include "../../machine/romset.h"
 #include "../../recomp-common/archive.h"
@@ -27,6 +28,8 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <mutex>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -60,6 +63,8 @@ struct GameInfo {
     // a collection, the set chosen for each is given to it (--guest ID=PATH); else the game looks for it beside its own.
     // None is needed to play.
     const char* guests;
+    // What it shows of them (game.cfg's guests_show: endings; "": stages), as the page of its ROM set says it
+    const char* guests_show;
     // The game it is a mod of (game.cfg's mod_of: that game's id; "": none). The launcher lists it under that game's
     // row, which opens and closes (launcher::CollectionGame::mod_of)
     const char* mod_of;
@@ -79,6 +84,9 @@ struct GameInfo {
     // Its cover for the Library (game.cfg's cover: its flyer's file name in libretro's MAME thumbnails, Collection::covers_url; "":
     // none; launcher::CollectionGame::cover_name)
     const char* cover;
+    // Another name its zip has (a patched set's also_named: what a newer release of its kit calls it, where the set keeps the
+    // name its settings are under; "": none)
+    const char* also_named;
 };
 #ifdef LAUNCHER_COLLECTION
 const GameInfo* game_of_set(const char* set);
@@ -142,8 +150,14 @@ const char* keep(std::string text) {
 std::string sets_named(const GameInfo& game) {
     std::string text = std::string(game.rom_set) + " (" + game.rom_name + ")";
     const cps2recomp::RomList list = cps2recomp::ParseRomList("", "", "", "", "", "", "", "", "", game.other_set);
-    for (size_t n = 0; n < list.others.size(); n++) {
-        text += (n == 0 ? " or another region's: " : n + 1 == list.others.size() ? " or " : ", ") + list.others[n].set;
+    std::vector<std::string> ids; // (each once: a patched set's older releases have its id too)
+    for (const cps2recomp::RomList::Other& other : list.others) {
+        if (std::find(ids.begin(), ids.end(), other.set) == ids.end()) {
+            ids.push_back(other.set);
+        }
+    }
+    for (size_t n = 0; n < ids.size(); n++) {
+        text += (n == 0 ? recomp::Tr(" or another region's: ") : n + 1 == ids.size() ? recomp::Tr(" or ") : ", ") + ids[n];
     }
     return text;
 }
@@ -180,7 +194,7 @@ launcher::FileCheck check_rom_set(const GameInfo& game, const std::string& path)
     // (the path is UTF-8, as every one the launcher keeps: by its wide name on Windows, where a folder with an accent
     // in it is not in the system's code page, #223)
     if (path.empty() || !std::filesystem::exists(std::filesystem::u8path(path), error)) {
-        check.message = "It isn't there any more.";
+        check.message = recomp::Tr("It isn't there any more.");
         return check;
     }
     // (the same reading the game does: its files by checksum, from the zip, its parent's or the folder)
@@ -194,13 +208,12 @@ launcher::FileCheck check_rom_set(const GameInfo& game, const std::string& path)
         check.message = set.name.empty() ? game.rom_name : set.name;
         // (the regions there to choose from, by what their names have in brackets: "Japan 980123")
         if (!list.others.empty()) {
-            for (const std::string& id : cps2recomp::SetsThere(path, list)) {
-                std::string full = game.rom_name;
-                for (const cps2recomp::RomList::Other& other : list.others) {
-                    if (other.set == id) {
-                        full = other.name;
-                    }
-                }
+            std::vector<std::string> names;
+            const std::vector<std::string> ids = cps2recomp::SetsThere(path, list, &names);
+            for (size_t n = 0; n < ids.size(); n++) {
+                const std::string& id = ids[n];
+                // (the name of the release there: a patched set's older ones have its id too)
+                std::string full = names[n].empty() ? game.rom_name : names[n];
                 const size_t open = full.rfind('('), close = full.rfind(')');
                 const bool bracketed = open != std::string::npos && close != std::string::npos && close > open;
                 if (id == set.set) {
@@ -209,23 +222,65 @@ launcher::FileCheck check_rom_set(const GameInfo& game, const std::string& path)
                 check.versions.push_back({id, bracketed ? full.substr(open + 1, close - open - 1) : full, full});
             }
         }
+        if (!set.differing.empty()) {
+            // (it plays: the program, the sound program and the key are the set's)
+            std::string files;
+            for (size_t n = 0; n < set.differing.size() && n < 3; n++) {
+                files += (n ? ", " : "") + set.differing[n];
+            }
+            if (set.differing.size() > 3) {
+                files += recomp::i18n::TrFormat(" and {} more", {std::to_string(set.differing.size() - 3)});
+            }
+            check.result = launcher::FileCheck::Result::Usable;
+            check.message += recomp::i18n::TrFormat("; it runs, but some graphics or sound files are not the original ones ({}), so the picture or sound may be wrong", {files});
+        }
         if (!extra_set_beside(game, path)) {
             const std::string extra = game.extra_set;
 #ifdef LAUNCHER_COLLECTION
             // (a collection's player may have chosen that set on the page of the game it is, and the launcher gives
             // it to this one then: say it, but let it run)
             check.result = launcher::FileCheck::Result::Usable;
-            check.message += "; it also needs " + extra + " (.zip, .7z or .rar) beside it, or chosen on its page.";
+            check.message += recomp::i18n::TrFormat("; it also needs {} (.zip, .7z or .rar) beside it, or chosen on its page.", {extra});
 #else
             // (this launcher starts the game with this set alone, and the game looks for the other beside it: it
             // would stop on Play)
             check.result = launcher::FileCheck::Result::NotUsable;
-            check.message = "Not usable: it also needs " + extra + " (.zip, .7z or .rar) beside it.";
+            check.message = recomp::i18n::TrFormat("Not usable: it also needs {} (.zip, .7z or .rar) beside it.", {extra});
 #endif
         }
     } else {
-        check.message = "Not usable: " + message + ". This port needs the set " + sets_named(game) + (*game.key ? ", with its key file" : "") +
-                        ". Other versions of the game will not work.";
+        // (the reason in plain words when it is one of the usual ones: a split set without its parent, an old set
+        // without its key, another version, a hack; else what the game's reading says)
+        // (worked out once for each game's set as it is: a folder set's files are all read for it. A zip added beside
+        // it, or the set changed, is a new reading)
+        static std::mutex lock;
+        static std::map<std::string, std::string> explained;
+        const std::filesystem::path at = std::filesystem::u8path(path);
+        std::error_code unknown;
+        const auto when = [&unknown](const std::filesystem::path& one) {
+            return std::to_string(static_cast<long long>(std::filesystem::last_write_time(one, unknown).time_since_epoch().count()));
+        };
+        const std::string key = recomp::i18n::Current() + "\n" + game.id + "\n" + path + "\n" + when(at) + "\n" + when(at.parent_path());
+        std::string why;
+        {
+            std::lock_guard<std::mutex> hold(lock);
+            auto found = explained.find(key);
+            if (found != explained.end()) {
+                why = found->second;
+            } else {
+                for (const romcheck::Game& one : romcheck::games()) {
+                    if (one.id == game.id) {
+                        why = romcheck::explain(std::filesystem::u8path(path), one, romcheck::games());
+                        break;
+                    }
+                }
+                explained[key] = why;
+            }
+        }
+        check.message = why.empty() ? recomp::i18n::TrFormat("Not usable: {}.", {message}) : recomp::i18n::TrFormat("Not usable. {}", {why});
+        check.message += *game.key
+                             ? recomp::i18n::TrFormat(" This port needs the set {}, with its key file. Other versions of the game will not work.", {sets_named(game)})
+                             : recomp::i18n::TrFormat(" This port needs the set {}. Other versions of the game will not work.", {sets_named(game)});
     }
     return check;
 }
@@ -248,11 +303,11 @@ std::string rom_set_nearby(const GameInfo& game, const std::filesystem::path& pr
     return {};
 }
 
-// Where in a folder of ROM sets this game's may be: its zip or a folder of its files, by the set's name (and
+// Where in a folder of ROM sets this game's may be: its zip or a folder of its files, by the set's name or names (and
 // then the parent set's, which a merged collection names it by)
 std::vector<std::filesystem::path> rom_set_candidates(const GameInfo& game, const std::filesystem::path& folder) {
     std::vector<std::filesystem::path> list;
-    std::vector<std::string> names = {game.rom_set, game.rom_parent};
+    std::vector<std::string> names = {game.also_named ? game.also_named : "", game.rom_set, game.rom_parent};
     for (const cps2recomp::RomList::Other& other : cps2recomp::ParseRomList("", "", "", "", "", "", "", "", "", game.other_set).others) {
         names.push_back(other.set);
     }
@@ -271,13 +326,14 @@ std::vector<std::filesystem::path> rom_set_candidates(const GameInfo& game, cons
 // then those of each other region of it (game.cfg's other_set, which has its own program files and key and the set's
 // graphics, sound and samples)
 std::vector<romcheck::Game> rom_games_of(const GameInfo* list, size_t count) {
-    auto add = [](std::vector<romcheck::Need>& into, const std::vector<cps2recomp::RomFile>& from) {
+    using romcheck::Part;
+    auto add = [](std::vector<romcheck::Need>& into, const std::vector<cps2recomp::RomFile>& from, Part kind = Part::Other) {
         for (const cps2recomp::RomFile& file : from) {
             for (const cps2recomp::RomFile& part : file.parts) {
-                into.push_back({part.name, part.crc});
+                into.push_back({part.name, part.crc, kind});
             }
             if (file.parts.empty()) {
-                into.push_back({file.name, file.crc});
+                into.push_back({file.name, file.crc, kind});
             }
         }
     };
@@ -294,21 +350,21 @@ std::vector<romcheck::Game> rom_games_of(const GameInfo* list, size_t count) {
         romcheck::Region own;
         own.id = game.rom_set;
         own.name = game.rom_name;
-        add(own.files, roms.program);
+        add(own.files, roms.program, Part::Program);
         add(own.files, roms.graphics);
         add(own.files, roms.soundProgram);
         add(own.files, roms.samples);
-        add(own.files, roms.key);
+        add(own.files, roms.key, Part::Key);
         one.regions.push_back(std::move(own));
         for (const cps2recomp::RomList::Other& other : roms.others) {
             romcheck::Region region;
             region.id = other.set;
             region.name = other.name;
-            add(region.files, other.program);
+            add(region.files, other.program, Part::Program);
             add(region.files, other.graphics.empty() ? roms.graphics : other.graphics);
             add(region.files, roms.soundProgram);
             add(region.files, roms.samples);
-            add(region.files, other.key);
+            add(region.files, other.key, Part::Key);
             one.regions.push_back(std::move(region));
         }
         games.push_back(std::move(one));
@@ -412,17 +468,16 @@ launcher::Description describe_game(const GameInfo& game) {
     port::AddTranslations();  // (the toolkit's words in the player's language, beside recomp-common's)
     migrate_mvc_settings(game);
     launcher::Description d;
-    const std::string set = sets_named(game);
     d.original = "in the arcade";
     d.file_heading = "ROM SET";
     // (the launcher shows only what is set before a game starts: port/main.cpp's LauncherFeatureList marks them; the
-    // board's own settings are a card on each game's page, Keyboard only is on the Controllers page, everything else
+    // board's own settings are a card on each game's page, Keyboard only and Right stick click are on the Controllers page, everything else
     // is the in-game menu's)
     d.launcher_features_only = true;
     d.icon_png = kIconPng; // (assets/icon: the window's, and beside the name in the top bar)
     d.icon_png_size = kIconPngSize;
     d.board_category = "Board";
-    d.controller_features = {"keyboard_only"};
+    d.controller_features = {"keyboard_only", "right_stick_click"};
     d.features_name = "Settings";
     d.layout = launcher::Description::Layout::Tabs;  // (the in-game menu's look: tabs along the top, the games as a grid)
     // (a game that names its own buttons is not a fighting game, and has no training mode; the collection's controls,
@@ -433,43 +488,54 @@ launcher::Description describe_game(const GameInfo& game) {
 #else
     const bool forAll = fighting;
 #endif
+    d.file_intro_text = [game, fighting]() {
+        using recomp::Tr;
+        using recomp::i18n::TrFormat;
+        std::string intro = TrFormat(*game.key ? "Choose the arcade ROM set {} with its key file." : "Choose the arcade ROM set {}.",
+                                     {sets_named(game)});
+        intro += " ";
+        intro += Tr(*game.other_set ? "Only these versions work." : "Only this version works.");
 #ifdef __ANDROID__
-    // (Android: the set is copied into the app's folder; the screen's controls have a Menu button, and Back opens it)
-    d.file_intro = keep("Choose your own copy of the game: the arcade ROM set " + set + (*game.key ? ", with its key file" : "") +
-                        (*game.other_set ? ". Only these versions work" : ". Only this version works") +
-                        ". It is copied into the app's folder.\n\nWhile playing, Back or the screen's Menu button, or the left "
-                        "stick's click (or Start and Select together) on a gamepad, opens the in-game menu: " +
+        intro += " ";
+        intro += Tr("The set is copied into the app's folder.");
+        intro += "\n\n";
+        intro += Tr("Open the menu with Back, the Menu button on screen, the left stick button or Start and Select together.");
 #else
-    d.file_intro = keep("Choose your own copy of the game: the arcade ROM set " + set + (*game.key ? ", with its key file" : "") +
-                        (*game.other_set ? ". Only these versions work" : ". Only this version works") +
-                        ". It stays where it is: the launcher only reads it.\n\nWhile playing, Esc or F1 on "
-                        "the keyboard, or the left stick's click (or Start and Select together) on a gamepad, opens the in-game menu: " +
+        intro += " ";
+        intro += Tr("The launcher reads the files without moving them.");
+        intro += "\n\n";
+        intro += Tr("Open the menu with Esc, F1, the left stick button or Start and Select together.");
 #endif
-                        (fighting ? "training mode and the other modes" : "the game's options") + ", save states, speed, and every feature.");
+        intro += " ";
+        intro += Tr(fighting ? "It includes training, other modes, save states, speed and all game options."
+                             : "It includes save states, speed and all game options.");
 #ifdef LAUNCHER_COLLECTION
-    if (const GameInfo* other = game.extra_set && *game.extra_set ? game_of_set(game.extra_set) : nullptr) {
-        d.file_intro = keep(std::string(d.file_intro) + "\n\nIt takes things from " + other->name + " too: choose that game's ROM set (" +
-                            other->rom_set + ") on its own page as well.");
-    }
-    {
+        if (const GameInfo* other = game.extra_set && *game.extra_set ? game_of_set(game.extra_set) : nullptr) {
+            intro += "\n\n" + TrFormat("Also choose the ROM set for {} ({}) on its own page.", {other->name, other->rom_set});
+        }
         std::string others;
-        const std::vector<std::string> ids = ids_in(game.guests);
-        for (size_t n = 0; n < ids.size(); n++) {
-            if (const GameInfo* other = game_of_id(ids[n])) {
-                others += std::string(others.empty() ? "" : n + 1 == ids.size() ? " or " : ", ") + other->name + "'s (" + other->rom_set + ")";
+        for (const auto& id : ids_in(game.guests)) {
+            if (const GameInfo* other = game_of_id(id)) {
+                others += std::string(others.empty() ? "" : ", ") + other->name + " (" + other->rom_set + ")";
             }
         }
         if (!others.empty()) {
-            d.file_intro = keep(std::string(d.file_intro) + "\n\nWith " + others +
-                                " ROM set chosen on its own page too, it can show that game's stages.");
+            // (what it shows of them: game.cfg's guests_show)
+            intro += "\n\n" + TrFormat(std::string_view(game.guests_show) == "endings"
+                                            ? "For the endings, choose any of these games' ROM sets on their pages: {}."
+                                            : "For extra stages, choose any of these games' ROM sets on their pages: {}.",
+                                        {others});
         }
-    }
 #endif
+        return intro;
+    };
+    d.file_empty_text = [game]() {
 #ifdef __ANDROID__
-    d.file_empty = keep("None chosen. Choose " + std::string(game.rom_set) + ".zip, .7z or .rar.");
+        return recomp::i18n::TrFormat("None chosen. Choose {}.zip, .7z or .rar.", {game.rom_set});
 #else
-    d.file_empty = keep("None chosen. Drop " + std::string(game.rom_set) + ".zip, .7z or .rar, or its folder, here, or choose the set.");
+        return recomp::i18n::TrFormat("None chosen. Drop {}.zip, .7z or .rar, or its folder, here, or choose the set.", {game.rom_set});
 #endif
+    };
     d.file_not_set_up = "The game isn't set up yet. Open the launcher (without --play) once to choose your ROM set.";
     d.file_filter = {"ROM set (zip, 7z or rar)", "zip;7z;rar"};
     d.file_key = "rom";
@@ -535,8 +601,16 @@ launcher::Description describe_game(const GameInfo& game) {
     d.folders = {{"soundtrack", "Custom soundtrack",
                   "Your own music, played in place of the board's music while the Custom soundtrack feature is on: a folder of music "
                   "plays as a playlist, or files named as the songs.txt the game writes there replace those songs. None chosen: the "
-                  "soundtrack folder in the game's own folder.",
+                  "soundtrack folder in the game's own folder. CPS+ soundtrack packs (.cpk files) go here too, or in the soundtracks "
+                  "folder beside settings.ini, where the kits put them: choose one on the game's Sound page.",
                   "--soundtrack"}};
+    // (Android: the activity has no folder picker, and a game reads no folder outside the app's: files are copied in)
+    d.folders[0].add_button = "Add music…";
+    d.folders[0].add_folder = "soundtrack"; // (Port::SoundtrackFolder)
+    d.folders[0].add_detail =
+        "Your own music (.ogg, .flac, .mp3, .wav), copied into this game's soundtrack folder and played in place of the board's "
+        "music while the Custom soundtrack feature is on: as a playlist, or files named as in docs/SONGS.md replace those songs. "
+        "CPS+ soundtrack packs (.cpk files) go here too: choose one on the game's Sound page.";
     // (online play: port/netplay.h)
     d.online = {"--host", "--join", 7845, true,
                 "Two players, each on their own machine with the game, anywhere: one hosts and gives the other the code their game "
@@ -560,6 +634,10 @@ launcher::Description describe_game(const GameInfo& game) {
     // (every one is global in the collection: one setting on the Games page for every game, and a game that has no
     // Widescreen ignores it; recomp-common's Toggle::global)
     d.display = {{"fullscreen", "Full screen", "F11 switches while playing.", false, nullptr, true}};  // (a window unless asked)
+#ifndef __ANDROID__
+    // (the Shader's Your own: the player's presets, in the shaders folder every game shares, beside launcher.ini)
+    d.own_shaders = {"display_shader", cps2recomp::kYourOwnShader};
+#endif
     for (const FeatureSwitch& one : switches) {
         d.display.push_back({keep(one.name), keep(one.title), keep(one.detail), false, nullptr, true});
     }
@@ -567,7 +645,12 @@ launcher::Description describe_game(const GameInfo& game) {
     // layout of its own on the Controllers page)
     d.bindings = port::MakeBoundTable(*game.players ? atoi(game.players) : 2, game.buttons, false).table;
     d.controls_heading = "WHILE PLAYING";
-    d.controls = {{"Keys", keep(std::string("Esc, F1, the left stick's click, or Start and Select together: the in-game menu (") + (forAll ? "training mode and the other modes" : "the game's options") + ", save states, coin, cheats, quit)   P / O: stop, one frame on   - / =: speed   " + (forAll ? "Backspace: start over (training)   " : "") + "F3: reset the game (online: for both players)   F5 / F9: save and load a state   F6 / F7: slot   F2: operator's test switch   F11: full screen. On a gamepad: right stick's click stops the game and starts it again, left trigger goes on a frame while it is stopped, left shoulder starts over. (A key or button given to the game above does only that.)")}};
+    d.controls = {{"Keys", "Esc, F1, left stick button or Start + Select: open menu. P: pause. O: advance one frame. - / =: speed. "
+                            "F3: reset for all players. F5 / F9: save / load state. F6 / F7: change slot. F2: test switch. F11: full screen."},
+                  {"Gamepad", "Right stick button: pause or resume. Left trigger: advance one frame while paused. A button assigned to the game only performs its game action."}};
+    if (forAll) {
+        d.controls.push_back({"Training", "Backspace or left shoulder: restart training."});
+    }
     return d;
 }
 
@@ -691,8 +774,9 @@ const launcher::Collection& launcher::describe_collection() {
         c.find_detail = "Finds each game's ROM set in a folder of them, and in the folders inside it, by the set's name (sfa2u.zip, sfa2u.7z or sfa2u.rar, say).";
 #endif
         for (const GameInfo& game : kGames) {
-            c.games.push_back({game.id, game.name, game.exe, "", describe_game(game), *game.series ? game.series : nullptr, nullptr, nullptr,
-                               nullptr, *game.mod_of ? game.mod_of : nullptr});
+            c.games.push_back({game.id, game.name, game.exe, "", describe_game(game), *game.series ? game.series : nullptr});
+            // (the rest by name: recomp-common puts new fields among them)
+            c.games.back().mod_of = *game.mod_of ? game.mod_of : nullptr;
             c.games.back().genre = *game.genre ? game.genre : nullptr;
             c.games.back().released = released_of(game);
             c.games.back().mod_author = *game.mod_author ? game.mod_author : nullptr;
@@ -784,10 +868,11 @@ const launcher::Collection& launcher::describe_collection() {
             {"size", "Window size", "How large the first game's window opens, in times the board's 224 lines, or as its own Display page has it. "
              "Each game after it opens where the one before was, as large.",
              {"2x", "3x", "4x", "5x", "6x", "As each game is set"}, 5},
-            // (the Display page's Shader, port/main.cpp display_shader: the same choices, in the same order)
+            // (the Display page's Shader, port/main.cpp display_shader: its choices, given by their ids, kShaders below. Kept by
+            // number here, so one that came later goes at the end)
             {"shader", "Shader", "Every game through the same shader, or each as its own Display page has it. For this run only.",
              {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines: light", "Scanlines: strong", "Scanlines: OSSC",
-              "Scanlines: dark", "xBRZ", "ScaleFX", "Your own", "As each game is set"},
+              "Scanlines: dark", "xBRZ", "ScaleFX", "Your own", "As each game is set", "CRT DOS: clean", "CRT DOS: dirty", "CRT DOS: scanlines"},
              13},
             // (port/zoom.h: --zoom 1:3, the camera on both fighters from the start; 1:4, by their distance)
             {"zoom", "Zoom", "Both fighters: in every game the camera follows the two fighters, as close as they allow (the zoom's L3 and R3 "
@@ -831,7 +916,10 @@ const launcher::Collection& launcher::describe_collection() {
                 give("window_size=" + std::to_string(kSizes[std::clamp(values[8], 0, 4)]));
             }
             if (values[9] != 13) {
-                give("display_shader=" + std::to_string(values[9]));
+                static const char* const kShaders[] = {"off", "crt", "crt-lottes", "crt-royale", "crt-guest", "crt-light", "scanlines-light",
+                    "scanlines-strong", "scanlines-ossc", "scanlines-dark", "xbrz", "scalefx", "your-own", "", "crt-dos-clean",
+                    "crt-dos-dirty", "crt-dos-scanlines"};
+                give(std::string("display_shader=") + kShaders[std::clamp(values[9], 0, 16)]);
             }
             if (!display.empty()) {
                 args.push_back("--features");

@@ -20,6 +20,8 @@
 //   Stage viewer   a stage scrolling by with nobody on it: no ships, no enemies, no shots, no panel. It scrolls at the
 //                  speed chosen; the directions take it over (forward: faster; back: back the way it came, from the
 //                  states it keeps every half second) and the shot button stops and starts it.
+//   Model viewer   (a game that says what it has to show: Description::models) one of the game's characters or enemies by
+//                  itself, on a stage or a plain colour, at any size, going through its animations (model.cpp).
 //
 // Besides the modes, everywhere a stage is played (the board's own game too): the hit boxes (the Cheats page: the
 // players' ships', the enemies' bodies', the enemies' shots'), and the slowdown (the Game page: as the board has it, or
@@ -76,6 +78,8 @@ struct Description {
     void (*setBombs)(int player, int bombs) = nullptr;
     void (*setPower)(int player, int power) = nullptr; // (none: no Power row on the Training mode page)
     int maxShips = 9, maxBombs = 8, maxPower = 3;
+    // The player has a vitality, and no ships or bombs (Forgotten Worlds): what `ships` and `setShips` count is its bars
+    bool vitality = false;
     // --- the hit boxes ---
     // The players' ships' hit boxes, the enemies' bodies and the enemies' shots, in the board's picture's pixels, as the
     // game has them in the frame just run (they are shown a frame later, with the objects: the board shows the objects
@@ -108,6 +112,19 @@ struct Description {
     // --- the stage viewer ---
     // The scroll screens shown while viewing (Video::layerMask: the panel's left out; objects are never shown)
     unsigned viewLayers = 0xF;
+    // --- the model viewer (model/model.h; none: the game has no such page) ---
+    // What it shows, by name, and the stage each is shown on when the background is plain (its own colours are there)
+    std::vector<const char *> models;
+    int (*modelStage)(int model) = nullptr;
+    // A model's animations, in lists: where each begins; how long a frame is shown (0: for good) and the one after it (0:
+    // none); and one shown in the model's place (0: none, the model as it stands)
+    void (*animations)(int model, std::vector<std::vector<uint32_t>> &lists) = nullptr;
+    int (*frameTime)(uint32_t frame) = nullptr;
+    uint32_t (*nextFrame)(uint32_t frame) = nullptr;
+    void (*showFrame)(uint32_t frame) = nullptr;
+    // An object of the picture is the model's; and where the model is in it
+    bool (*modelObject)(uint32_t tile, uint16_t attributes) = nullptr;
+    void (*modelAt)(int &x, int &y) = nullptr;
 };
 
 void Register(const Description &description);
@@ -119,6 +136,9 @@ bool ScoreAttack();
 bool Caravan();
 bool BossRush();
 bool StageViewer();
+// The model viewer is on, and which of Description::models it shows
+bool ModelViewer();
+int ViewedModel();
 // Any mode of these is on: the game's sources leave out their own choices (free play, the cheats, the board's continue,
 // "Start at stage"), and those of the Board page that a mode sets (the continue, the demo sound)
 bool AnyMode();

@@ -184,6 +184,7 @@ void RegisterTraining() {
     d.facingLeft = [](int n) { return Ram8(Player(n) + kFacesLeft) != 0; };
     d.moveStart = MoveStart;
     d.boxes = Boxes;
+    d.boxKinds = fight::kShowHurt | fight::kShowAttack | fight::kShowShot; // (no push boxes)
     d.wideStage = WideStage;
     d.wideSide = WideSide;
     d.wideMargin = WideMargin;

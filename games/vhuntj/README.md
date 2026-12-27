@@ -34,13 +34,25 @@ kit's `hbmame` folder; it is then in the Version list, with everything this port
 
 ![An ending in the English Restoration](../../docs/screenshots/vhuntj/restoration.png)
 
+## Night Warriors EX
+
+[Night Warriors EX](https://arcadepatches.com/nwarr-ex/) by Steve Gordon (strygo) adds a console mode (Arcade, Versus, Training and
+Options, each match with a pause menu), and the first Darkstalkers' stage music, colours and scenery, each with its own
+setting. The USA version has the English Restoration's words; *Vampire Hunter EX* keeps the Japanese. Its kit makes `nwarrex.zip` (USA)
+or `nwarrexj.zip` (Japan) from your own `vhuntj` and `vampj` sets; show the launcher the one it makes for HBMAME, and it is in the
+Version list. Version rc1 is the one supported.
+
+The console mode is a setting of the board's: in the test menu, Configuration, EX, Game mode, then Save & exit.
+
+![Night Warriors EX's title screen](../../docs/screenshots/vhuntj/ex-title.png)
+
 ## What you need
 
 - The ROM set `vhuntj` (*Vampire Hunter: Darkstalkers' Revenge*, Japan 950316): `vhuntj.zip` or a folder with its files, including
   `vhuntj.key`. A merged zip with its clones in it works too: the launcher finds each file by checksum.
 - One of: macOS 13 or later; Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with six buttons is recommended.
-- **Online**, both players need this version, and the same English Restoration if it is that.
+- **Online**, both players need this version, and the same English Restoration or EX if it is that.
 
 ## Building from source
 

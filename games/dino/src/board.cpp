@@ -29,6 +29,12 @@ namespace {
 bool ChoicesLeftOut(); // modes.cpp
 void SetFourPlayers(bool four); // four.cpp
 
+// The fourth player on or off as the Board page's Players has it, before each frame too: a match online starts from
+// the host's state with the host's features, and its first frame must have the fourth as the host's had
+void BoardFour() {
+    SetFourPlayers(family::kFour && !ChoicesLeftOut() && FeatureValue("board_player_mode") >= 4);
+}
+
 void BoardFrame(Machine &machine) {
     if (machine.testSwitch) {
         return;
@@ -82,6 +88,13 @@ void RegisterBoard() {
                                            : "How many can play at once, and whether they share one coin chute or have one each. A new "
                                              "board: three, a chute each.",
                              0, players});
+    // Players in the match, on the host's Online page: as many as this game's sources say (Game::coopMost), up to what the
+    // Board page's Players seats; two unless chosen. Two at one machine (People at this machine) sit side by side.
+    game.coopMost = family::kFour ? 4 : 3;
+    game.coopPlayers = [] {
+        const int mode = ChoicesLeftOut() ? 0 : FeatureValue("board_player_mode");
+        return mode >= 4 ? 4 : mode == 1 ? 2 : 3; // (as set: a new board's three)
+    };
     game.features.push_back({"board_difficulty", kPage, "Difficulty", "How hard the game is. A new board: level 3, normal.", 0,
                              {kAsSet, "Level 0, extra easy", "Level 1, very easy", "Level 2, easy", "Level 3, normal", "Level 4, hard",
                               "Level 5, very hard", "Level 6, extra hard", "Level 7, hardest"}});

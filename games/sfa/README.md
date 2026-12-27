@@ -60,17 +60,17 @@ block is checked against an interpreter of the same program ([how it was made](P
   button or for all of them; the first press is seen at once.
 - **Pure** plays exactly as the board does. **Enhanced** (the default) adds free play and your own
   [character colours](#custom-colours). Every other feature is a switch of its own.
-- **Straight to the title** (Game page): at a start or a reset, everything before the title (the board's start,
+- **Straight to the title** (launcher, Game section): at a start or a reset, everything before the title (the board's start,
   the warning, the notices and the introduction) runs unseen; with a coin in or free play, the picture comes back
   with the title that asks for Start.
 - The board's operator settings (difficulty, damage level, timer speed, game speed, rounds and the rest) on the
   Board page (launcher's Features, in-game menu), each as the board is set unless you choose; or the game's own
   test menu from the in-game menu.
 - Cheats: no damage (each player), one-hit knockouts, infinite time.
-- **Hidden characters** (Game page): Akuma, M. Bison and Dan with no code. Hold Start as you choose Ryu for Akuma,
+- **Hidden characters** (launcher, Game section): Akuma, M. Bison and Dan with no code. Hold Start as you choose Ryu for Akuma,
   Sagat for M. Bison, or Ken for Dan; the button still chooses the colours.
 - **The board's speed**: the processor runs as on the arcade board, so the game plays at the board's speed and
-  slows down where and as much as the board does; **Slowdown → None** (Game page) gives it every clock instead.
+  slows down where and as much as the board does; **Slowdown → None** (launcher, Game section) gives it every clock instead.
   [More →](../../docs/TIMING.md)
 - **Run-ahead** (Game page): what you press seen a frame or two sooner than on the board, with the game running
   exactly as without it.
@@ -115,9 +115,10 @@ have. Each has a page with a Start row and its own choices, and runs until anoth
 | Training mode | A fight with no clock that nobody loses, and the aids above |
 | Attract mode | The game's own show on a loop: everything, the introduction only (without its fights), or one demonstration fight after another |
 | Stage viewer | Any of the thirteen stages with nobody on it and no panel, scrolled with the stick or by itself, with any tune; "Infinite" scrolls through every stage in turn |
-| Model viewer | One character by itself, on a stage or on plain white or black, from a quarter of its size to 25 times. It stands and moves with your controls, or goes through any of its animations (named A0, B12, C3... as the game's own lists number them; left and right step through them), over and over or all of them one after another (Play all), at full speed or in slow motion |
+| Model viewer | One character by itself, on a stage or a plain colour, from a quarter of its size to 25 times. It stands and moves with your controls, or goes through any of its animations, played or a frame at a time, from a panel beside it, and is saved as pictures or an animated GIF |
 | Colour editor | Change a character's colours while you watch: [custom colours](#custom-colours) |
 | Survival | One computer opponent after another on the health you have left. How many can you beat? |
+| Dramatic battle | The board's own hidden fight, with no code: with the switch on the page, two players who choose Ryu (player 1) and Ken (player 2) fight M. Bison together |
 | Endless battle | Two fighters the game plays, for as long as you like, with no clock, on one stage, on stages that fade one into another, or on a floor that scrolls through them all. Touch the controls to take a fighter over |
 | Ring out | No knock-outs. Knock your opponent over the end of the stage (it is thrown into the air, as by a knock-down, and falls through the floor), then jump down after it and land on the next stage |
 | Ball battle | A ball game. A line splits the stage and each fighter keeps to a half; hit the big ball with your attacks (harder attacks send it faster, and where you strike it decides the angle: under it for a lob, over it for a spike) past the other fighter and off their end for a point. Three hits in a row make a power shot; the ball makes whoever it hits reel or fall unless they block, and the fighters can hit each other too (nobody loses health). First to 3, 5 or 10, against the CPU (easy, medium or hard) or player 2; the whole court in a 16:9 frame, or a camera that follows the play ([more](../../docs/COURT.md)) |

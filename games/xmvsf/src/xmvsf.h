@@ -201,20 +201,28 @@ constexpr uint16_t kSoundQueueMask = 0x3F0;
 // character's at set 0C, player 2's at 0F, their partners' at 12 and 15 (00FFC0).
 constexpr uint32_t kColourTable = At(0x1145A8);
 constexpr int kPalettesInSet = 3, kColoursInPalette = 16;
-// EX (a patched set) has two sets more each but Apocalypse's: the byte is 2 for the heavy punch and 3 for the heavy kick,
-// and a second table, in the ROM EX fills, has where a character's two are.
-inline uint32_t ExColourTable() {
+constexpr uint32_t kColourSetSize = 0x60;
+// EX (a patched set) has more sets each but Apocalypse's, in a second table, in the ROM EX fills: the heavy punch's and the
+// heavy kick's (the byte is 2 and 3), and from rc3 a fifth (4), which only Storm and Rogue have, for the medium kick (0FF336
+// there); the others' is their kick's again. A set's releases have one name, and the
+// table is not in the same place in each: the one played is that whose table has the board's own place for Apocalypse.
+constexpr int kApocalypseNumber = 8;
+inline uint32_t ProgramLong(uint32_t address) {
+    const uint8_t *p = cps2recomp::Program(address);
+    return (static_cast<uint32_t>(p[0]) << 24) | (static_cast<uint32_t>(p[1]) << 16) | (static_cast<uint32_t>(p[2]) << 8) | p[3];
+}
+inline const family::ExSet *PlayedEx() {
     for (const family::ExSet &set : family::kExSets) {
-        if (cps2recomp::PatchedSet() == set.name) {
-            return set.colourTable;
+        if (cps2recomp::PatchedSet() == set.name &&
+            ProgramLong(set.colourTable + kApocalypseNumber * 4) == ProgramLong(kColourTable + kApocalypseNumber * 4)) {
+            return &set;
         }
     }
-    return 0;
+    return nullptr;
 }
 inline bool Ex() {
-    return ExColourTable() != 0;
+    return PlayedEx() != nullptr;
 }
-constexpr uint32_t kColourSetSize = 0x60;
 constexpr uint32_t kColourChoice = 0x217, kPalette = 0x228;
 constexpr uint32_t kPaletteBuffer = 0x914000;
 constexpr unsigned kPlayer1Set = 0x0C, kPlayer2Set = 0x0F, kShadowSet = 0x08;

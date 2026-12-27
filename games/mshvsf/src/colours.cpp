@@ -73,7 +73,7 @@ void RegisterColours() {
         d.romFile = "mvs.10b";
         d.romFileAt = 0x380000;
         d.same = {0x399800, 0x399900};
-        d.romFileWhose = "Marvel Super Heroes vs. Street Fighter EX's, rc7";
+        d.romFileWhose = "Marvel Super Heroes vs. Street Fighter EX's";
     }
     d.featureDescription = "Characters in the colours of the files in the \"palettes\" folder in the game's data folder: an "
                            "mvs.06a changed with PalMod, and text files, one a character (Hulk.txt), which go before it. "

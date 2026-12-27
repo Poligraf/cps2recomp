@@ -77,10 +77,10 @@ namespace {
 // Where a character's set of colours is in the ROM (set: (ism + 1) * 2 + choice), for the tag style's newcomer
 // (livetag.cpp)
 // (Alpha 3 MAX: a fighter of its own has its sets where the long at B676A0 + its number * 4 says, E2100, the offset of
-// the set added as here)
+// the set added as here; Alpha 3 Upper: the same, at C72124)
 uint32_t CharacterColourSet(int number, int set) {
-    if (MaxSet() && (number >= kCharacters || !kCharacterNames[number]) && CharacterName(number)) {
-        const uint8_t *at = Program(0xB676A0 + static_cast<uint32_t>(number) * 4);
+    if (PlusSet() && (number >= kCharacters || !kCharacterNames[number]) && CharacterName(number)) {
+        const uint8_t *at = Program((UpperSet() ? 0xC72124 : 0xB676A0) + static_cast<uint32_t>(number) * 4);
         const uint32_t sets = static_cast<uint32_t>(at[0]) << 24 | at[1] << 16 | at[2] << 8 | at[3];
         return sets + static_cast<uint32_t>(set) * kColourSetSize;
     }

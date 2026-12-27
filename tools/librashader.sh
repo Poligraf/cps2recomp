@@ -28,6 +28,7 @@ case "$SYSTEM" in
     *) OUT="$DEPS/librashader-linux-$(uname -m)" ;;
 esac
 LIBRASHADER_VERSION=0.12.1
+MACOS_MIN=10.15 # (the oldest macOS the library runs on: tools/release/macos.sh's; part of the build's stamp, so a change builds it again)
 LIBRASHADER_SHA256=dfa1098ac5bda745bf0e0fc4797b0af441baaaae4b3c7f2982503d468cec9548
 SLANG_SHADERS_COMMIT=2b0530bac0e8083d9d643c194929dc0a6b69bd35
 SLANG_SHADERS_SHA256=97427ee7a2b61257f2419314684ae5694ae68b645bae34d820c05254bb14551c
@@ -50,7 +51,7 @@ case "$SYSTEM" in
     Android) LIB=librashader.so; TARGETS="" ;;
     *) LIB=librashader.so; TARGETS="" ;;
 esac
-if [ ! -f "$OUT/$LIB" ] || [ ! -f "$OUT/version-$LIBRASHADER_VERSION" ]; then
+if [ ! -f "$OUT/$LIB" ] || [ ! -f "$OUT/version-$LIBRASHADER_VERSION-$MACOS_MIN" ]; then
     fetch "librashader-$LIBRASHADER_VERSION.tar.gz" \
         "https://github.com/SnowflakePowered/librashader/archive/refs/tags/librashader-v$LIBRASHADER_VERSION.tar.gz" "$LIBRASHADER_SHA256"
     [ -d "$SOURCE" ] || tar -xzf "$DEPS/librashader-$LIBRASHADER_VERSION.tar.gz" -C "$DEPS"
@@ -62,7 +63,7 @@ if [ ! -f "$OUT/$LIB" ] || [ ! -f "$OUT/version-$LIBRASHADER_VERSION" ]; then
     FLAGS="--remap-path-prefix=$SOURCE=/librashader --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo \
         --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup --remap-path-prefix=$HOME=/home"
     build() { # (the library for one target: $1, or none for the system it runs on)
-        (cd "$SOURCE" && MACOSX_DEPLOYMENT_TARGET=13.0 RUSTFLAGS="$FLAGS" cargo build --quiet --release --locked \
+        (cd "$SOURCE" && MACOSX_DEPLOYMENT_TARGET=$MACOS_MIN RUSTFLAGS="$FLAGS" cargo build --quiet --release --locked \
             -p librashader-capi --lib --no-default-features --features runtime-opengl ${1:+--target "$1"})
     }
     if [ -n "$TARGETS" ]; then
@@ -105,7 +106,7 @@ if [ ! -f "$OUT/$LIB" ] || [ ! -f "$OUT/version-$LIBRASHADER_VERSION" ]; then
     fi
     cp "$SOURCE/LICENSE.md" "$OUT/librashader-LICENSE.md"
     cp "$SOURCE/LICENSE-GPL.md" "$OUT/librashader-LICENSE-GPL.md"
-    rm -f "$OUT"/version-* && touch "$OUT/version-$LIBRASHADER_VERSION"
+    rm -f "$OUT"/version-* && touch "$OUT/version-$LIBRASHADER_VERSION-$MACOS_MIN"
 fi
 
 if [ ! -d "$OUT/shaders" ] || [ "$ROOT/port/main.cpp" -nt "$OUT/shaders" ] || [ "$ROOT/tools/shaders.py" -nt "$OUT/shaders" ]; then

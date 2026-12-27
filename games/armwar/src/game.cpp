@@ -185,6 +185,13 @@ void RegisterGame() {
                              0,
                              {kAsSet, "Two, one chute", "Two, a chute each", "Three, one chute", "Three, a chute each", "Four, one chute",
                               "Four, a chute each"}});
+    // Players in the match, on the host's Online page: as many as this game's sources say (Game::coopMost), up to what the
+    // Board page's Players seats; two unless chosen. Two at one machine (People at this machine) sit side by side.
+    game.coopMost = 4;
+    game.coopPlayers = [] {
+        const int mode = FeatureValue("board_player_mode");
+        return mode >= 5 ? 4 : mode >= 3 || mode == 0 ? 3 : 2; // (as set: a new board's three)
+    };
     game.features.push_back({"board_difficulty", kBoardPage, "Difficulty", "How hard the game is. A new board: 3 (medium).", 0,
                              {kAsSet, "0 (easiest)", "1 (very easy)", "2 (easy)", "3 (medium)", "4 (medium hard)", "5 (hard)",
                               "6 (very hard)", "7 (hardest)"}});
@@ -198,7 +205,8 @@ void RegisterGame() {
                              {kAsSet, "Off", "On"}});
     game.features.push_back({"board_demo_sound", kBoardPage, "Demo sound", "Whether the attract mode plays sound. A new board: off.",
                              0, {kAsSet, "Off", "On"}});
-    game.features.push_back({"free_play", "Game", "Free play", "Start works without a coin (the credits kept up). Off: the board starts with none."});
+    game.features.push_back({"free_play", "Game", "Free play", "Start works without a coin (the credits kept up). Off: the board starts with none.",
+                             kFeatureEnhanced});
     AddHook(0x000EE8, "SettingsIn", SettingsIn);
     AddHook(0x000EEC, "SettingsOut", SettingsOut);
     game.features.push_back({"start_stage", "Game", "Start at stage", "A new game starts at the beginning of the stage chosen.", 0,

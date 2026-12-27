@@ -18,6 +18,7 @@ void ModesBeforeFrame(Machine &machine);
 void ModesFrame(Machine &machine);
 void ModesState(Archive &ar);
 void BoardFrame(Machine &machine);
+void BoardFour();
 void RegisterFour(); // four.cpp
 void FourFrame(Machine &machine);
 bool FourPlayers();
@@ -127,7 +128,10 @@ void RegisterGame() {
     game.features.push_back({"infinite_lives", "Cheats", "Infinite lives", "A player who goes down always has another life."});
     game.features.push_back({"infinite_time", "Cheats", "Infinite time", "The stage's clock stands still."});
     AddHook(At(0x00A9F2), "GameBegins", GameBegins);
-    game.beforeFrame = ModesBeforeFrame;
+    game.beforeFrame = [](Machine &machine) {
+        BoardFour(); // (board.cpp)
+        ModesBeforeFrame(machine);
+    };
     game.frame = Frame;
     game.state = ModesState;
     OwnFeatures({"start_stage"});

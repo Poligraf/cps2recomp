@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "mmatrix"
+title = "Mars Matrix"
+released = "2000"
+developer = ["Takumi"]
+publisher = ["Capcom"]
+board = "cps2"
+genre = "shmup"
+subgenre = ["vertical"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 1 }
+status = "complete"
+features = ["online", "rollback", "training", "side-art", "modes", "hit-boxes", "stages", "crt", "save-states"]

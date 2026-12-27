@@ -71,7 +71,7 @@ emulator ([how it works](docs/PORT.md)).
 - A search box on the launcher's Features page (Ctrl+F or Cmd+F) finds any feature by a word in its
   name, description or choices.
 - **The board's speed**: the processor runs as on the arcade board, so the game plays at the board's speed and
-  slows down where and as much as the board does; **Slowdown → None** (Game page) gives it every clock instead.
+  slows down where and as much as the board does; **Slowdown → None** (launcher, Game section) gives it every clock instead.
   [More →](../../docs/TIMING.md)
 - **A custom soundtrack**: your own music in place of the board's music, with the board's sound effects and voices:
   a folder of music plays as a playlist (in order or shuffled), or files named for the game's songs replace those
@@ -126,7 +126,7 @@ menu's Reset game.
 | Training mode | A fight with no clock that nobody loses, and the aids above |
 | Attract mode | The game's own show on a loop: everything, the introduction only, or one demonstration fight after another |
 | Stage viewer | Any of the eighteen stages with nobody on it and no panel, scrolled with the stick or by itself, with any tune; "Infinite" scrolls through every stage in turn |
-| Model viewer | One character by itself, on a stage or on plain white or black, from a quarter of its size to 25 times. It stands and moves with your controls, or goes through any of its animations (named A0, B12, C3... as the game's own lists number them; left and right step through them), over and over or all of them one after another (Play all), at full speed or in slow motion. At its own size, what the stage has in front of the fighters stays in front |
+| Model viewer | One character by itself, on a stage or a plain colour, from a quarter of its size to 25 times. It stands and moves with your controls, or goes through any of its animations, played or a frame at a time, from a panel beside it, and is saved as pictures or an animated GIF |
 | Colour editor | Change a character's colours while you watch: [custom colours](#custom-colours) |
 | Survival | One computer opponent after another on the health you have left. How many can you beat? |
 | Endless battle | Two fighters the game plays, for as long as you like, with no bars and no clock, on one stage, on stages that fade one into another, or on a floor that scrolls through them all. Touch the controls to take a fighter over |

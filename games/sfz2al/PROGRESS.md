@@ -106,5 +106,7 @@ versus movie), the test menu's Game configuration with board choices set (the bo
 ## Not checked by a person
 
 Nobody has played it with a gamepad or a keyboard, listened to it, or looked at it in a window. Characters 1C and
-1D (a Chun-Li and a Sakura no code was seen to choose) are left out; the board's own hidden modes (survival, the
-dramatic battle) were not looked at. PalMod's tables for this set have not been tried.
+1D (a Chun-Li and a Sakura no code was seen to choose) are left out; the board's own survival was not looked at. Its
+dramatic battle (A5+16C, set by the three kicks held at Start, 00AC4E; mode of play A5+138 2, the third record the
+opponent of both) is on the Alternative modes page (games/sfa2/src/dramatic.cpp): the ladder and versus movies with it
+show two fighters against the computer's. PalMod's tables for this set have not been tried.

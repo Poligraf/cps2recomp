@@ -4,6 +4,7 @@
 // Final Fight: game-side features (free play, skip intro, stage select, cheats, custom soundtrack, and beat-'em-up
 // modes).
 #include "beat.h"
+#include "family.h"
 #include "ffight.h"
 #include "game.h"
 #include "lift.h"
@@ -166,6 +167,7 @@ void RegisterGame() {
     g.frame = Frame;
     g.state = State;
     OwnFeatures({"start_stage"});
+    ffight::family::RegisterOwnSources(g); // (what is only this game's: its family.h)
 }
 
 } // namespace cps2recomp

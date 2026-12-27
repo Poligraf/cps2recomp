@@ -237,7 +237,8 @@ namespace {
         const uint16_t x = Ram16(kCameraX);
         g_there = x == g_lastX ? g_there + 1 : 0;
         g_lastX = x;
-        return g_there > 120;
+        // (the model viewer: and its mech seen. The first part begins in space, some fifteen seconds before the landing)
+        return g_there > 120 && (!beat::ModelViewer() || !g_drawn[1].empty());
     }
 
     void View(Machine &, int stage, int x, int) {

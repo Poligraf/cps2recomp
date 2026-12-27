@@ -19,7 +19,9 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace cps2recomp::wide {
 
@@ -62,6 +64,18 @@ struct Stage {
     Ends ends;
     int16_t places[3][2];
 };
+
+// A stage's places alone, for a list of them (guest_stages.h, Guest::planes)
+struct Planes {
+    int16_t places[3][2] = {};
+};
+template <size_t kCount> std::vector<Planes> PlanesOf(const Stage (&stages)[kCount]) {
+    std::vector<Planes> all(kCount);
+    for (size_t n = 0; n < kCount; n++) {
+        std::copy(&stages[n].places[0][0], &stages[n].places[0][0] + 6, &all[n].places[0][0]);
+    }
+    return all;
+}
 
 // The far planes' Video::Wide::scroll (the others left as they are: the view's shift), for the picture made from the
 // camera at `camera` between the board's ends; `play`: fights played in the wide picture (the camera then stops short

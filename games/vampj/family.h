@@ -69,6 +69,10 @@ inline constexpr auto kPlaces = std::to_array(kPlaceList);
 inline constexpr uint32_t kPlayerSize = 0x400;
 inline constexpr uint32_t kChoice = 0x3A1, kColoursWord = 0x3A6, kColoursChosen = 0x3A7, kPerson = 0x39F, kModeChosen = 0,
                           kAtEdge = 0x6A;
+// A player's byte: it has hold of the other one, in a throw (02)
+inline constexpr uint32_t kThrowing = 0x4D;
+// Where the characters' animations begin in the ROM, or a little before (Darkstalkers' Demitri's at 0FD0E4)
+inline constexpr uint32_t kAnimationsFrom = 0x0FD000;
 // A byte (from A5) of a bit for each player still choosing its character, which the choice clears (0: the sources
 // tell it from the colours chosen and the guard mode); the step word FF8004 while the players choose
 inline constexpr int32_t kChoosingBits = 0x7417;

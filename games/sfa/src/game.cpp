@@ -34,6 +34,7 @@ void ModelState(Archive &ar);
 bool ModelViewer();
 void RegisterColours();   // colours.cpp
 void RegisterChoosing();  // choosing.cpp
+void RegisterDramatic();  // dramatic.cpp
 void ChoosingBeforeFrame(Machine &machine);
 void RegisterWidescreen(); // widescreen.cpp
 void WidescreenBeforeFrame(Machine &machine);
@@ -49,6 +50,7 @@ void RegisterGame() {
     RegisterModel();
     RegisterColours();
     RegisterChoosing();
+    RegisterDramatic();
     RegisterWidescreen();
     RegisterCoins();
     RegisterCheats();

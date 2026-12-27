@@ -23,7 +23,7 @@ The launcher has only what has to be set before a game starts. **Settings** has 
 arcade, or Enhanced), the window's size, how the picture is drawn, VSync, the arcade monitor's mode, finding your ROM
 sets (**Choose folder…**), updates and the language. **Controllers** sets the keys and buttons for every game (its
 Layout for chooses a game, and Its own layout gives that game its own), and has **Keyboard only** for JoyToKey and
-other keyboard mappers. Everything else (training, the modes, cheats, stages, shaders, the online readouts, capture)
+other keyboard mappers, and **Right stick click** to stop that click pausing the game or opening the chat. Everything else (training, the modes, cheats, stages, the online readouts, capture)
 is in each game's in-game menu, where it can be tried on the picture.
 
 A release that ships its sets beside the launcher — a `roms` folder of zips, 7zs or rars — has them found when it opens: each
@@ -87,7 +87,8 @@ sfa2 --soundtrack ~/music/sfa2-arranged          # a custom soundtrack's folder 
 sfa2 --help                                     # what a game's program takes
 ```
 
-The games' ids are the names of their folders in [`games/`](../games). `--features` may be given more than once, and
+For frontends, arcade cabinets and the list of ids: [CABINET.md](CABINET.md). The games' ids are the names of their
+folders in [`games/`](../games). `--features` may be given more than once, and
 a later one wins.
 
 ## Coming from a game's own download

@@ -6,8 +6,11 @@
 #include "romset.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
+
+#include <zlib.h>
 
 using namespace cps2recomp;
 
@@ -60,6 +63,13 @@ int main(int argc, char **argv) {
     Same("split: Japan's chosen, the game's own wanted", Read(in + "/split/gamej.zip", list, "game"), "game:E");
     Same("split: Japan wanted", Read(in + "/split/game.zip", list, "gamej"), "gamej:J");
     Same("split: Asia wanted and not there", Read(in + "/split/game.zip", list, "gamea"), "game:E");
+    // A clone that is a game of its own (game.cfg's rom_parent): the file it shares is in its parent's zip, split or merged
+    {
+        const std::string clone = std::string("japan.03:") + argv[3] + " both.04";
+        const RomList child = ParseRomList(clone.c_str(), "", "", "", "", "gamej", "game", "cps1-classic");
+        Same("clone: split, its parent beside it", Read(in + "/split/gamej.zip", child, ""), "gamej:J");
+        Same("clone: the parent's merged zip", Read(in + "/merged/game.zip", child, ""), "gamej:J");
+    }
     // A folder a region, side by side
     Same("folders: there", There(in + "/folders/game", list), "game gamej");
     Same("folders: none wanted", Read(in + "/folders/game", list, ""), "game:E");
@@ -92,6 +102,84 @@ int main(int argc, char **argv) {
         Same("graphics: Japan wanted", first(in + "/graphics/game", "gamej"), "gamej:xyxy:abcdefgh");
         Same("graphics: Japan's chosen", first(in + "/graphics/gamej", ""), "gamej:xyxy:abcdefgh");
         Same("graphics: Japan's without one of them", There(in + "/lacking/gamej", own8), "");
+    }
+    // A patched set's two releases, by the same name (the kits make one at a time), the game's own set beside each:
+    // whichever is there is read (not the game's own), listed once, by its own name, and --patched (`only`) takes it too
+    {
+        auto crc = [](char c) {
+            const std::string data(64, c);
+            char text[16];
+            snprintf(text, sizeof text, "%08lx", crc32(0, reinterpret_cast<const Bytef *>(data.data()), static_cast<uInt>(data.size())));
+            return std::string(text);
+        };
+        const std::string releases = "gamex | Game X [rc2] | rc2.03:" + crc('2') + " both.04 |  || gamex | Game X [rc1] | rc1.03:" + crc('1') +
+                                     " both.04 | ";
+        RomList list2 = ParseRomList(own.c_str(), "", "", "", "", "game", "", "cps1-classic", "", releases.c_str());
+        auto named = [&](const std::string &path) {
+            std::vector<std::string> names;
+            const std::vector<std::string> ids = SetsThere(path, list2, &names);
+            std::string text;
+            for (size_t n = 0; n < ids.size(); n++) {
+                text += (text.empty() ? "" : ", ") + ids[n] + " " + names[n];
+            }
+            return text;
+        };
+        Same("releases: the new one there", named(in + "/rc2/gamex.zip"), "game , gamex Game X [rc2]");
+        Same("releases: the old one there", named(in + "/rc1/gamex.zip"), "game , gamex Game X [rc1]");
+        Same("releases: both there, listed once", named(in + "/rcboth/gamex"), "gamex Game X [rc2]");
+        Same("releases: the new one read", Read(in + "/rc2/gamex.zip", list2, ""), "gamex:2");
+        Same("releases: the old one read", Read(in + "/rc1/gamex.zip", list2, ""), "gamex:1");
+        Same("releases: the old one wanted", Read(in + "/rc1/gamex.zip", list2, "gamex"), "gamex:1");
+        list2.only = "gamex";
+        Same("releases: the old one with --patched", Read(in + "/rc1/gamex.zip", list2, ""), "gamex:1");
+        Same("releases: the new one with --patched", Read(in + "/rc2/gamex.zip", list2, ""), "gamex:2");
+    }
+    // Another dump of a graphics or samples file is taken by its name and size, and said; the program and the sound program
+    // are not, nor a file of another size, nor one that is not there
+    {
+        auto crc = [](char c, size_t size) {
+            const std::string data(size, c);
+            char text[16];
+            snprintf(text, sizeof text, "%08lx", crc32(0, reinterpret_cast<const Bytef *>(data.data()), static_cast<uInt>(data.size())));
+            return std::string(text);
+        };
+        const std::string program = "own.03:" + crc('E', 64) + " both.04:" + crc('b', 64);
+        const std::string graphics = "g0:" + crc('0', 32) + " g1:" + crc('1', 32) + " g2:" + crc('2', 32) + " g3:" + crc('3', 32);
+        const std::string sound = "z0:" + crc('z', 32), samples = "s0:" + crc('s', 32);
+        const RomList dumps = ParseRomList(program.c_str(), graphics.c_str(), sound.c_str(), samples.c_str(), "", "game", "", "cps1-classic");
+        auto read = [&](const std::string &name) {
+            std::string both;
+            for (const char *form : {"/game.zip", "/folder/game"}) {
+                RomSet loaded, checked;
+                std::string error;
+                const std::string path = in + "/dumps/" + name + form;
+                const bool ok = LoadRomSet(path, dumps, loaded, error), said = CheckRomSet(path, dumps, checked, error);
+                std::string text = ok ? "read" : "refused";
+                for (const std::string &one : loaded.differing) {
+                    text += ok ? " " + one : "";
+                }
+                text += ok && loaded.differingSamples ? " (samples)" : "";
+                if (ok != said || (ok && loaded.differing != checked.differing)) {
+                    text += ", the launcher's check not alike";
+                }
+                if (both.empty()) {
+                    both = text;
+                } else if (both != text) {
+                    both += "; as a folder: " + text;
+                }
+                if (name == "right" || name == "missing") {
+                    break; // (only a zip)
+                }
+            }
+            return both;
+        };
+        Same("dumps: the set's own", read("right"), "read");
+        Same("dumps: another graphics file", read("picture"), "read g1");
+        Same("dumps: another samples file", read("samples"), "read s0 (samples)");
+        Same("dumps: another sound program", read("sound"), "refused");
+        Same("dumps: another program", read("program"), "refused");
+        Same("dumps: a graphics file too short", read("short"), "refused");
+        Same("dumps: a graphics file missing", read("missing"), "refused");
     }
     return failures ? 1 : 0;
 }

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "batcir"
+title = "Battle Circuit"
+released = "1997"
+developer = ["Capcom"]
+board = "cps2"
+genre = "beat-em-up"
+players = { max = 4, simultaneous = true, coop = true, versus = false }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 2 }
+status = "complete"
+features = ["online", "rollback", "soundtrack", "side-art", "modes", "crt", "save-states"]

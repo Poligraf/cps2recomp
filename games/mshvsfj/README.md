@@ -39,9 +39,10 @@ Norimaro too, and a new English translation.
 ![The port's training mode with EX's Norimaro and Cyber-Akuma](../../docs/screenshots/mshvsfj/ex-training.png)
 
 The patch is not included: its kit makes the sets from your own `mshvsfj.zip`, as its readme says. Show the launcher the
-`mshvsfex.zip` (USA) or `mshvsfej.zip` (Japan) it makes in `out/hbmame`. Each is then in the launcher's Version list on Marvel
+`mshvsfex.zip` (USA) or `mshvsfexj.zip` (Japan) it makes in `out/hbmame`. Each is then in the launcher's Version list on Marvel
 Super Heroes vs. Street Fighter, with everything this port adds. To have the console mode, open the game's own test menu (F2,
-or from the in-game menu) and set GAME MODE to CONSOLE on its EX page, then Save & Exit. Version rc7 is the one supported.
+or from the in-game menu) and set GAME MODE to CONSOLE on its EX page, then Save & Exit. Version rc8 is the one supported; sets
+made with the rc7 kit (`mshvsfex.zip`, `mshvsfej.zip`) still play.
 
 - **Custom colours**: each fighter has four sets (P, K, HP, HK).
 - **Endless battle** and the other modes that choose for you can choose Norimaro and Cyber-Akuma; Apocalypse, who only fights on

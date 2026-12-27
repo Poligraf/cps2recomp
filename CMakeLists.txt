@@ -52,11 +52,11 @@ set(MACHINE_SOURCES
 # The toolkit: what every game's program has, compiled the same for every game (it includes nothing of a game's), so
 # once for all the games of a build. Only the few files below that take the game's own headers (game_info.h, the
 # game's family.h and features) are compiled for each game, with its sources and its translated code.
-set(TOOLKIT_SOURCES port/movie.cpp port/scene.cpp port/video_record.cpp port/gpu_picture.cpp recomp-common/arcade_screen.cpp port/present.cpp port/bezel.cpp port/shading.cpp port/zoom.cpp port/menu.cpp port/hud.cpp port/soundtrack.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp port/decoders.cpp recomp-common/menu.cpp recomp-common/settings.cpp runtime/game.cpp runtime/board.cpp runtime/spare.cpp runtime/guest.cpp fight/frames.cpp fight/training.cpp fight/colours.cpp fight/colour_editor.cpp fight/battle.cpp fight/court.cpp fight/alternative.cpp fight/session.cpp fight/tag.cpp fight/marvel.cpp fight/guest_stages.cpp beat/modes.cpp beat/model.cpp model/model.cpp shmup/modes.cpp ${MACHINE_SOURCES})
+set(TOOLKIT_SOURCES port/movie.cpp port/scene.cpp port/view3d.cpp port/video_record.cpp port/gpu_picture.cpp recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp port/present.cpp port/bezel.cpp port/shading.cpp port/zoom.cpp port/menu.cpp port/hud.cpp port/smooth_text.cpp port/soundtrack.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp port/decoders.cpp recomp-common/menu.cpp recomp-common/settings.cpp runtime/game.cpp runtime/board.cpp runtime/spare.cpp runtime/guest.cpp fight/frames.cpp fight/training.cpp fight/colours.cpp fight/colour_editor.cpp fight/battle.cpp fight/court.cpp fight/alternative.cpp fight/session.cpp fight/tag.cpp fight/marvel.cpp fight/guest_stages.cpp beat/modes.cpp beat/model.cpp model/model.cpp shmup/modes.cpp shmup/model.cpp ${MACHINE_SOURCES})
 set(PORT_SOURCES port/main.cpp port/match_replay.cpp port/frontend_sdl.cpp port/touch.cpp port/netplay.cpp video/lifts.cpp)
 
 # (the sound files' decoders, third_party/, are other projects' code, compiled as they are)
-set_source_files_properties(port/decoders.cpp PROPERTIES COMPILE_OPTIONS "-w")
+set_source_files_properties(port/decoders.cpp port/smooth_text.cpp PROPERTIES COMPILE_OPTIONS "-w")
 # (ymfm's published YM2151 implementation for the classic CPS-1 sound board)
 set_source_files_properties(third_party/ymfm_opm.cpp PROPERTIES COMPILE_OPTIONS "-w")
 
@@ -85,6 +85,8 @@ endif ()
 # Switchres (GPL-2.0-or-later, Antonio Giner and others), the modes made for an arcade monitor at the board's exact rate
 # (recomp-common/arcade_screen.h): downloaded and linked in statically on Windows by recomp-common's switchres.cmake
 include(recomp-common/switchres.cmake)
+# (Side art's pictures of the player's own, recomp-common/own_pictures.h: stb_image, downloaded)
+include(recomp-common/own_pictures.cmake)
 # (the ROM sets' .zip, .7z and .rar reader, recomp-common/archive.h)
 include(recomp-common/archive.cmake)
 
@@ -116,6 +118,7 @@ function(cps2recomp_setup target)
         target_compile_definitions(${target} PRIVATE RECOMP_WINHTTP=1)
     endif ()
     recomp_switchres(${target})
+    recomp_own_pictures(${target})
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-label -Wno-unused-variable -Wno-parentheses-equality)
     # (a char is signed, as on x86 and Apple's ARM, also on Linux ARM64, whose own is unsigned: every build does the
     # same sums)

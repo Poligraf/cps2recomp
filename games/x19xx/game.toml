@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "x19xx"
+title = "19XX: The War Against Destiny"
+series = ["19XX", "194X"]
+released = "1996"
+developer = ["Capcom"]
+board = "cps2"
+genre = "shmup"
+subgenre = ["vertical"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 2 }
+status = "complete"
+features = ["online", "rollback", "training", "soundtrack", "side-art", "modes", "hit-boxes", "stages", "crt", "save-states"]

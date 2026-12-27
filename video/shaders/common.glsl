@@ -13,7 +13,7 @@
 #define L_SIDE 14u       // (a wider picture's columns each side: PictureOptions::side)
 #define L_WIDTH 15u      // (the picture's width)
 #define L_OWN_LEFT 16u   // 3 words: where the board's own columns start, for each screen (moved: the game's sources')
-#define L_FILL_HOLES 19u
+#define L_FILL_HOLES 19u // (bit 0; above it PictureOptions::view, and 400 more)
 #define L_OVERRIDES 20u  // (how many tiles the game's sources give beyond the board's columns on the line)
 #define L_CPS1 21u       // (a CPS-1's line: its layers' order and priority masks are another board's)
 #define L_ENABLE 22u     // (a CPS-1's: the layer control's bits that switch scroll screens 1-3 on, a byte each)

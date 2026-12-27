@@ -12,6 +12,7 @@
 
 #include "guest_stages.h"
 #include "../../runtime/lift.h"
+#include "wide_stages.h"
 
 #include <array>
 
@@ -37,6 +38,7 @@ inline cps2recomp::guest_stages::Guest Description() {
     Guest d;
     d.id = "mshvsf";
     d.stageNames.assign(kStageNames.begin(), kStageNames.end());
+    d.planes = cps2recomp::wide::PlanesOf(mshvsf_wide::kWideStages);
     d.credits = 0xFF4C75;
     d.playersIn = 0xFF4901;
     d.setStage = [](cps2recomp::M68K &c, int stage) { c.bus.Write8(0xFF4913, static_cast<uint8_t>(stage)); };

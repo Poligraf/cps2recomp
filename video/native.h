@@ -115,6 +115,7 @@ public:
     uint8_t paletteControl = 0x30;     // (where the CPS-B's palette control is in its registers: Board::paletteControl)
     uint8_t layerControl = 0x26;       // (... its layer control: Board::layerControl)
     const uint8_t *cps1Masks = nullptr;
+    int starTime = -1;                 // (native_video::StarTime of the frame, for a board with stars)
     // (a game with another set's graphics: which object entries and which tiles are drawn from them, the machine's
     // marks: Machine::objectsFromExtra, scrollFromExtra)
     const uint8_t (*objectsFromExtra)[0x400] = nullptr;
@@ -131,6 +132,9 @@ public:
     }
     void SetPlus() {
         m_raster.SetPlus();
+    }
+    void SetStars(const native_video::Stars &stars) {
+        m_raster.SetStars(stars);
     }
     void SetGfx(const GfxTable *gfx) {
         m_raster.SetGfx(gfx);
@@ -151,8 +155,9 @@ public:
     void TakeList(const uint8_t *bank, const uint8_t *second, const uint8_t *extra);
     void BoardObjects(const native_video::ObjectList &list, const native_video::PictureOptions &options);
     void BoardLayers(const native_video::Layers &layers, int line);
-    // ... a CPS-1's object list, from video RAM where its register says (or `base`: Machine::objectBankShown's)
-    void BoardObjectsCps1(const native_video::ObjectList &list, const native_video::PictureOptions &options, int base = -1);
+    // ... a CPS-1's object list, from video RAM where its register says (or `base`, Machine::objectBankShown's, and `kept`, Machine::objectListShown's)
+    void BoardObjectsCps1(const native_video::ObjectList &list, const native_video::PictureOptions &options, int base = -1,
+                          const uint8_t *kept = nullptr);
     // ... and a line it drew (Video::Width() pixels, as the game's sources set the picture: `options`), when it drew a
     // CPS-2's picture from its own graphics (Video::ComparablePicture): the line drawn from the game's side's records
     // alone (native_render.h) must be the same
@@ -160,6 +165,8 @@ public:
     void SetGraphics(const uint8_t *graphics, size_t size) {
         m_raster.SetGraphics(graphics, size);
     }
+    // The game's side's uploads changed as the board's are (Video::paletteTaken: set to the same)
+    void (*paletteTaken)(native_video::PaletteUpload &upload) = nullptr;
     // The game wrote a word of video RAM (its maps, its row scroll's table, its palettes' buffers): for the frame drawn
     // at once (below), with the line it came before
     void VideoWritten(uint32_t address);

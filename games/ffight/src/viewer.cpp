@@ -97,8 +97,8 @@ bool ViewerGameBegins() {
 }
 
 void DescribeViewer(beat::Description &d) {
-    AddHook(0x0057B4, "StandStillEnemies", StandStill);
-    AddHook(0x0059DC, "StandStillItems", StandStill);
+    AddHook(kEnemiesRun, "StandStillEnemies", StandStill);
+    AddHook(kBossesRun, "StandStillBosses", StandStill);
 
     for (const StageInfo &s : kViewed) {
         d.stages.push_back(s.name);

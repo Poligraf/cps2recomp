@@ -112,7 +112,7 @@ gauge, infinite time).
 | Training mode | A fight with no clock that nobody loses, and the aids above |
 | Attract mode | The game's own show on a loop, as a cabinet left alone plays it, with no coin to keep out |
 | Stage viewer | Any of the thirteen stages with nobody on it and no panel, its own pieces moving and its music playing (or another stage's). Scroll it with the stick, or let it drift from end to end. "Infinite" is all thirteen in turn, each scrolling into the next |
-| Model viewer | One character by itself, on a stage or on plain white or black, from a quarter of its size to 25 times, standing and moving with your controls or going through any of its animations, at full speed or in slow motion |
+| Model viewer | One character by itself, on a stage or a plain colour, from a quarter of its size to 25 times, standing and moving with your controls or going through any of its animations a frame at a time, from a panel beside it |
 | Survival | One opponent after another on the health you have left. How many can you beat? |
 | Endless battle | Two fighters the game plays, for as long as you like, with no bars and no clock, on one stage, on stages that fade one into another, or on a floor that scrolls through them all. Touch the controls to take a fighter over |
 | Ring out | No health. Knock your opponent over the end of the stage (it is thrown back, as by a knock-down, and falls through the floor), then jump down after it and land on the next stage. The CPU plays it as a ring out, not for damage, and guards as it always does: it walks you towards an end, throws or sweeps you when your back is to it, and keeps off its own end, getting out of a corner with a throw that swaps sides or a jump over you |

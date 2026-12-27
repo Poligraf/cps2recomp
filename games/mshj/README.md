@@ -38,9 +38,10 @@ The USA version has the English Restoration's win quotes and endings.
 ![Anita in the port's training mode](../../docs/screenshots/mshj/ex-training.png)
 
 The patch is not included: its kit makes the sets from your own `mshj.zip`, as its readme says. Show the launcher the
-`mshexu.zip` (USA) or `mshexj.zip` (Japan) it makes in its `hbmame` folder. Each is then in the launcher's Version list on Marvel Super
+`mshex.zip` (USA) or `mshexj.zip` (Japan) it makes in its `hbmame` folder. Each is then in the launcher's Version list on Marvel Super
 Heroes, with everything this port adds. To have the console mode, open the game's own test menu (F2, or from the
-in-game menu) and set GAME MODE to CONSOLE on its EX page (under Configuration), then Save & Exit. Version rc2 is the one supported.
+in-game menu) and set GAME MODE to CONSOLE on its EX page (under Configuration), then Save & Exit. Version rc3 is the one
+supported; sets made with the rc2 kit (`mshexu.zip`, `mshexj.zip`) still play.
 
 - **Custom colours**: each fighter has four sets (P, K, HP, HK), changed with the text files; a PalMod-changed ROM file is for
   the game without EX.

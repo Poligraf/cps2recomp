@@ -232,8 +232,8 @@ private:
 // --- the dummy (player 2) ---
 
 // The features a dummy is worked by, with the names every port gives them (Register puts them in the game's
-// list, under the category "Dummy"): what it does left alone (one of stand, crouch, jump, record, replay,
-// replay any), the recording slot, when recording and replays start, guarding, what it does while guarding, answering with the recording, and the
+// list, under the category "Dummy"): what it does left alone ("Dummy does", dummy_does: one choice of its own controls,
+// stand, crouch, jump, record, replay, replay any, and a game's own ways, AddDummyWay), the recording slot, when recording and replays start, guarding, what it does while guarding, answering with the recording, and the
 // game's own choices (`guardActions`, `heldAction`, `getUp`, `airRecovery`).
 struct DummyOptions {
     // What it can do while guarding a hit (beyond nothing): a name, its description's words, and what it holds at
@@ -258,6 +258,14 @@ struct DummyOptions {
     int downAfter = 34; // frames of reeling after which the dummy is taken to be knocked down
 };
 void RegisterDummy(const DummyOptions &options);
+// "Dummy does"'s choices (kept in settings.ini by their ids: own, stand, crouch, jump, record, replay, replay_any), and a
+// game's own after them, added after RegisterDummy (its id, title and description's words): the way's number
+enum DummyWay : int { kDummyOwn, kDummyStands, kDummyCrouches, kDummyJumps, kDummyRecord, kDummyReplay, kDummyReplayAny };
+int AddDummyWay(const char *id, const char *title, const char *words);
+// The way chosen now is this one (outside a training session none is: a training aid)
+bool DummyDoes(int way);
+// The way of this id in the game's list, or -1 (a settings file's or the command line's old switches, runtime/game.cpp)
+int DummyWayOf(const char *id);
 
 // What the dummy needs to know of the fight each frame, from the game's sources
 struct DummyView {
@@ -323,7 +331,7 @@ private:
     struct Taps {
         bool held = false;
         int count = 0, since = 0;
-        const char *before = nullptr; // the dummy's way before the keys switched it (nullptr: none of them)
+        int before = kDummyOwn; // the dummy's way before the keys switched it
     } m_taps;
     static constexpr int kTapWindow = 15; // frames a second tap may follow the first in
 };
@@ -331,6 +339,9 @@ private:
 // --- boxes ---
 
 enum class BoxKind : uint8_t { Hurt, Attack, Push, Throw, ThrowRange };
+// The kinds the Hit boxes page shows apart (fight/session.cpp): hurt boxes, players' attacks, the attacks of things
+// thrown, push boxes, and throws (Throw and ThrowRange)
+enum BoxShown : unsigned { kShowHurt = 1, kShowAttack = 2, kShowShot = 4, kShowPush = 8, kShowThrow = 16 };
 // A box in the stage: its middle and half sizes (y upwards from the floor)
 struct StageBox {
     BoxKind kind;

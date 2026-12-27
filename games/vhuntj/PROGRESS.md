@@ -12,6 +12,13 @@
 ## The English Restoration (`patched/`)
 
 - `nwarrru`, rc2: text, pictures and a little code. No change is in a place or table the sources name.
+- `nwarrex` (USA) and `nwarrexj` (Japan), Night Warriors EX rc1 (2026-12-14): 186 and 146 of the translated instructions changed, its new
+  code in the blank ROM from 106xxx on, its own sound program and samples. The zips' `vphex.01b` and `.02b` are blank halves of the
+  two sound chips and are not listed. Console mode is in the test menu's EX page (7-3), off as the set comes.
+- Checked 2026-12-14, both sets: `--cpu native` and `--cpu blocks` the same over versus (12,000 frames), the ladder (30,000) and made-up
+  two-player play after the versus movie (20,000), and with `nwarrex` the console mode's Arcade, Versus and Training (12,000 each);
+  `--video check` over versus; online's rollback. Training, the endless battle and the cheats start and play on it.
+  The game's own set over the same made-up play. Not done: hand play, its sound heard, a real online match.
 
 ## The checks (2026-12-04)
 

@@ -334,5 +334,11 @@ the Board page's and the title's tests above); Vampire Savior's and the games bu
   editor, in a window.
 - The game's own extras for the dummy, as Alpha 2's port has them (the Alpha counter while guarding), once their
   commands are checked here.
-- The Dramatic Battle (the hidden three-player fight) needs a code made-up play never enters: a movie of it, played by
-  hand, so that its code is translated and checked too.
+
+## Dramatic battle
+
+The board's hidden three-fighter fight (src/dramatic.cpp): Ryu (player 1) and Ken (player 2) against M. Bison in the
+third record (C00) on his stage. Its codes set A5+2E49 when the second player has chosen (018D98: both players' +66
+negative, no hidden pick); a round's set-up (0043AC) with it and the two characters sets A5+2E38. The Alternative
+modes switch takes the codes as done at 018DB2. Run with games/sfa/movies/versus.txt (whose players choose Ryu and
+Ken) and `--features free_play,dramatic_battle`: 12,000 frames with no instruction left to the interpreter.

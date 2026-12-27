@@ -25,6 +25,7 @@
 #pragma once
 
 #include "../machine/m68k.h"
+#include "wide_ends.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -64,6 +65,10 @@ struct Guest {
     // Its camera's ends across: the game's camera's place goes to the same place between them; and how much lower
     // (in pixels) its camera is put than the game's
     int cameraLeft = 256, cameraRight = 640, lower = 0;
+    // Its planes behind its stages' own, for the wide picture: each stage's three scroll screens' places across with its
+    // camera at its ends (fight/wide_ends.h, Stage::places; {0, 0}: it goes with the view), as its own widescreen has them
+    // (games/<id>/wide_stages.h). None: every plane goes with the view
+    std::vector<wide::Planes> planes;
     // How its camera is put where it is wanted, by one of:
     // - Steps: the routines that step its camera (an object, A6) across and up, done here: the camera's place
     //   (words), the step it took (words: the scroll screens behind move by it) and which way (bytes)

@@ -21,7 +21,7 @@ using cps2recomp::M68K;
 
 // A byte: 8 while a round is being fought (the damage routines test it before taking health)
 constexpr uint32_t kFight = 0xFF4000;
-enum : uint8_t { kFighting = 0x08 };
+enum : uint8_t { kFighting = 0x08, kDecided = 0x0A }; // (0A on: the match is won, the winner's pose, the result)
 
 // A byte, set once a game is being played, and the byte after it: who is in, bit 0 player 1, bit 1 player 2 (RAM
 // dumps of one- and two-player games; the attract mode's fights set 3)

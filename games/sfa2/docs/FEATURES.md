@@ -19,10 +19,10 @@ another is started or with the menu's Reset.
 - **Attract mode**: the game's own show on a loop with no coin in, even with free play on.
 - **Stage viewer**: any of the eighteen stages with nobody on it and no panel, scrolled with the stick
   or by itself, with any tune; "Infinite" scrolls through every stage in turn.
-- **Model viewer**: one character by itself, on a stage or plain white or black, from a quarter of its
-  size to 25 times. It stands as in a fight and player 1's controls move it, or it goes through one of
-  its animations over and over (named by the game's three lists and a number: A34; left and right go
-  to the one before and after), or through all of them in turn (Play all).
+- **Model viewer**: one character by itself, on a stage or a plain colour, from a quarter of its size to 25 times,
+  with a panel beside it worked by player 1's controls: its animations (named by the game's three lists and a number:
+  A34), played, stepped a frame at a time or all in turn (Play all), and saved as pictures. Start hands you the
+  character, and gives the panel back. The choices are for the session: the viewer starts at the first each time.
 - **Colour editor**: the model viewer's character with a panel worked by player 1's controls: the
   set of colours (P, K, PP, KK, AUTOP, AUTOK), its line (the character's own colours or an effect's;
   choosing one shows an animation that uses it, found by running each animation on a copy of the
@@ -76,13 +76,12 @@ another is started or with the menu's Reset.
 | Feature | Name in `settings.ini` | What it does |
 | --- | --- | --- |
 | Character | `model_character` | Who is shown. Changing it while viewing goes to the new one. Choices: Ryu, Ken ... Evil Ryu (24). |
-| Background | `model_background` | What is behind the character: one of the stages, or plain white or black. Changing it while viewing goes to the new one. Choices: Ryu's (moonlit snow), Ken's (the yacht) ... Black (20). |
-| Stage in front | `model_foreground` | What the stage has in front of the fighters: in front of the character too, as in a fight, or behind it so that all of it is seen. In front only at the character's own size, and not in the colour editor. Choices: In front, Behind. |
+| Background | `model_background` | What is behind the character: one of the stages, or a plain colour. Changing it while viewing goes to the new one. Choices: Ryu's (moonlit snow), Ken's (the yacht) ... Green (22). |
 | Size | `model_size` | How large the character is drawn, from a quarter of its own size to 25 times. Choices: 1x, 1.5x ... 0.75x (13). |
-| Animation | `model_animation` | What the character does: stands as in a fight, moved with player 1's controls, or goes through one of its animations over and over. They are named by the game's three lists of them and a number (A34); the ones a character has not got are passed over. While one is showing, left and right go to the one before and the one after, and its name is shown. Choices: Standing (you control it), A0 ... C255 (769). |
-| Speed | `model_speed` | How fast the viewer runs: slow motion for looking at an animation frame by frame. (The menu's own speed, and the - and = keys, slow it further.) Choices: Full, 1/2, 1/4, 1/8. |
+| Animation | `model_animation` | What the character does: stands as in a fight or goes through one of its animations over and over. They are named by the game's three lists of them and a number (A34); the ones a character has not got are passed over. Choices: Standing, A0 ... C255 (769). |
+| Speed | `model_speed` | How fast the animations go, and the game while you play as the character. Choices: Full, 1/2, 1/4, 1/8. |
 | Repeat after | `model_repeat` | How long an animation's last frame is held before it starts again. Choices: At once, 1 second, 2 seconds, 3 seconds, 4 seconds, 5 seconds, 6 seconds, 7 seconds, 8 seconds, 9 seconds, 10 seconds. |
-| Play all | `model_all` | Goes through all of the character's animations, one after another: each is shown once (and its last frame held for "Repeat after") and then the next starts, round from the last to the first. Left and right still step through them. |
+| Play all | `model_all` | Every animation the character has, one after another, from the one chosen. |
 
 ## Board
 
@@ -141,8 +140,6 @@ Its own page on the in-game menu's first page. Online, the match is on the host'
 | Stun readout | `stun_readout` | Under each bar: how much stun the player has taken and how much stuns them (it drains when they are left alone for a while). |
 | Custom Combo time | `custom_combo_readout` | While a player's Custom Combo goes on, how much of its time is left, under that player's bar. |
 | Input display | `input_display` | What each player presses and for how many frames: the stick as a keypad number from the player's side (6 forward, 4 back, 2 down), then the buttons. |
-| Hit boxes | `hit_boxes` | Draws the boxes the game tests: where a player can be hit (blue), attacks (red; orange for things thrown), and the boxes that keep the players apart (green). |
-| Throw range | `throw_range` | With hit boxes on: the zone in front of each player that the other's push box edge (the yellow line) has to be in for a throw, as the game tests it (both on the floor and free to act). |
 | Frame data | `frame_data` | After a move: the step it can first hit on (startup), how many it can hit for (active) and how many follow before the player can act (recovery). After a hit or a guarded one: who can act first, by how many steps (+: the attacker). |
 | Frame data log | `frame_log` | Writes every move's frame data to frame_data.csv, beside the settings file: the character, what was held as it began, startup, active, recovery and the advantage after a hit or a guarded one. |
 | Frame meter | `frame_meter` | A row of cells for each player, one for every step of the game: green before a move can hit, red while it can, blue after; yellow reeling from a hit, light blue from a guarded one; grey in the air. |
@@ -151,16 +148,23 @@ Its own page on the in-game menu's first page. Online, the match is on the host'
 | Gauge refills | `gauge_refill` | Both players' super combo gauge kept full (three levels), filled again after a Custom Combo. |
 | Fixed damage | `fixed_damage` | The damage of a hit has no random part (the average of the game's own in its place), so the same combo always does the same damage. (On the board each hit's damage varies a little.) |
 
+## Hit boxes
+
+| Feature | Name in `settings.ini` | What it does |
+| --- | --- | --- |
+| Show hit boxes | `hit_boxes` | Draws the boxes the game tests over the picture: where a player can be hit (blue), attacks (red; orange for things thrown), and the boxes that keep the players apart (green). Each kind below can be given a colour of its own, or hidden. |
+| Hurt boxes | `hit_box_hurt` | Where each player can be hit. Choices: Blue, Red, Orange, Green, Yellow, Pink, Cyan, Purple, White, Hidden. |
+| Attack boxes | `hit_box_attack` | Each player's attacks, on the frames they can hit. Choices: Red, Blue, Orange, Green, Yellow, Pink, Cyan, Purple, White, Hidden. |
+| Projectile attacks | `hit_box_shot` | The attacks of what the players throw: fireballs and the like. Choices: Orange, Blue, Red, Green, Yellow, Pink, Cyan, Purple, White, Hidden. |
+| Push boxes | `hit_box_push` | The bodies that keep the players apart. Choices: Green, Blue, Red, Orange, Yellow, Pink, Cyan, Purple, White, Hidden. |
+| Throw boxes | `hit_box_throw` | Where a throw reaches, as the game tests it. Choices: Yellow, Blue, Red, Orange, Green, Pink, Cyan, Purple, White, Hidden. |
+| Throw range | `throw_range` | With hit boxes on: the zone in front of each player that the other's push box edge (the yellow line) has to be in for a throw, as the game tests it (both on the floor and free to act). |
+
 ## Dummy
 
 | Feature | Name in `settings.ini` | What it does |
 | --- | --- | --- |
-| Stands | `dummy_stand` | Player 2 stands still, whatever its controls do. |
-| Crouches | `dummy_crouch` | Player 2 crouches. |
-| Jumps | `dummy_jump` | Player 2 jumps on the spot, again and again. |
-| Record | `dummy_record` | Player 1's controls work player 2, and what they do is recorded in the slot chosen (20 seconds at most). Switch to Replay when done. |
-| Replay | `dummy_replay` | Player 2 does what was recorded in the slot chosen, over and over. |
-| Replay any slot | `dummy_replay_any` | Player 2 does what was recorded, over and over, each time from a slot picked at random. |
+| Dummy does | `dummy_does` | What player 2 does in a training session. Own controls: whatever its controls do. Stands, Crouches, Jumps (again and again): that, whatever its controls do. Record: player 1's controls work player 2, and what they do is kept in the slot chosen (20 seconds at most); switch to Replay when done. Replay: player 2 does the recording over and over (any slot: each time from one picked at random). Played by the game: Player 2 is the game's own computer player, as in a one-player game (at the board's difficulty setting). Choices: Own controls, Stands, Crouches, Jumps, Record, Replay, Replay any slot, Played by the game. |
 | Recording slot | `dummy_slot` | Which of three recordings Record makes and Replay plays. Choices: 1, 2, 3. |
 | Recording starts | `dummy_record_start` | When Record begins to keep what player 1 does: at once, or after counting down one or three seconds, in which player 1's controls already work player 2 (to put it where the recording should start from). Choices: At once, After 1 second, After 3 seconds. |
 | Replays start | `dummy_replay_start` | Where Replay and the answer with the recording start: at the first thing pressed, without the standing about before it (for an answer on the first frame it can act); or as recorded, with that wait kept (for an answer that waits, or a timing). The standing about after the last press is never kept. Choices: At the first press, As recorded. |
@@ -171,7 +175,6 @@ Its own page on the in-game menu's first page. Online, the match is on the host'
 | Softens throws | `dummy_tech` | Player 2 does a throw's own command while being thrown (a "tech hit", which takes less damage). Choices: Off, Always, At random. |
 | Gets up | `dummy_getup` | How player 2 gets up after being knocked down. Choices: Where it fell, Quick rise, At random. |
 | Mashes out of stun | `dummy_stun_mash` | Stunned, the dummy works the stick and the buttons as fast as it can, as a player does to get out sooner. |
-| Played by the game | `dummy_computer` | Player 2 is the game's own computer player, as in a one-player game (at the board's difficulty setting). |
 
 ## Cheats
 

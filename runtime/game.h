@@ -67,6 +67,9 @@ enum : unsigned {
     // Off on both machines in online play, whatever page it is on (port/netplay.cpp: Shared), and so in the match's
     // record and its replay: a help the board never had that would make the match unfair (Puzzle Fighter's up drop)
     kFeatureNotOnline = 2048,
+    // Never the player's to choose, so on no page of the menu or the launcher: what an online match decides for every
+    // machine (Game::withoutGuest)
+    kFeatureHidden = 4096,
 };
 
 // The category of a game's Advanced options: rare, narrow ones (a fix for one game's own board fault, say), set once on
@@ -116,9 +119,18 @@ struct Game {
     void (*migrateOption)(std::string &name, int &value) = nullptr; // the equivalent old --features spellings
     std::vector<Command> commands;
     std::vector<Page> pages;
+    bool testMenu = true; // the board has a test menu (game.cfg's board says `no-test` where it has none)
     void (*beforeFrame)(Machine &machine) = nullptr; // with the players' input set, before the game runs a frame
     void (*frame)(Machine &machine) = nullptr;       // after every frame the game ran
+    // For a game whose sources use a gamepad's right stick: the bits of its player's controls (Machine::players) that say
+    // where it is, from bits the board has no button for, so that movies, rewind and online play carry it as they do a
+    // button. `x`, `y`: -32768 to 32767, right and down. Not given, the right stick does nothing.
+    uint16_t (*rightStick)(int x, int y) = nullptr;
     void (*state)(Archive &ar) = nullptr;            // the game sources' own state, for save states
+    // The graphics ROMs as loaded (RomSet::graphics, `size` bytes), once, after RegisterGame and before the first frame
+    // is drawn: for game sources that add tiles of their own where the board has none (the space before a set's
+    // graphics that start past 0, game.cfg's "@ADDRESS"). Written in place, never resized; the same on every machine
+    void (*graphics)(uint8_t *graphics, size_t size) = nullptr;
     // Work RAM that only the picture uses (inclusive ranges, FFxxxx, in order): values the game keeps for the video's registers,
     // which an option that shows the picture sooner changes (One frame less: each game's src/early_picture.cpp) and the
     // game never reads for its play. Port::StateHash leaves them out, so two machines
@@ -178,6 +190,19 @@ struct Game {
     // How many players an online match is for, as the host's features have it now (fight/tag.h sets it to three or four
     // for split-team versus). Not given: two.
     int (*matchPlayers)() = nullptr;
+    // A co-operative game online with more than two (a beat-'em-up's three or four): the most it seats, and how many the
+    // board seats as it is set now (its Board page's Players). The host's Online page then has Players in the match, two
+    // unless chosen, up to that; the port gives it matchPlayers, matchOwner and hostsWidescreen.
+    int coopMost = 0;
+    int (*coopPlayers)() = nullptr;
+    // A match of more than two is played in the host's widescreen, whoever comes (a co-operative game's); not given, in
+    // 4:3, as it is welcomed before every machine has said whether it has widescreen on.
+    bool hostsWidescreen = false;
+    // A game whose play, not only its picture, takes something of a guest's (runtime/guest.h: an ending shown from its
+    // board): whether this machine has the guest's set, and the feature (kFeatureHidden, kFeatureMatch) that plays the
+    // game as without it. Online it is on unless every machine has the set, as they would part there.
+    bool (*guestReady)() = nullptr;
+    const char *withoutGuest = nullptr;
     int onlineBottomInset = 0; // board pixels occupied by native gauges under online notices
     // Owner of the indicated team and fighter (0-based). A local pair can sit together on a split team.
     int (*matchOwner)(int side, int pick) = nullptr;
@@ -298,6 +323,11 @@ int ProgramEnded(); // (-1: not asked)
 // ends it. (-1: not asked; else the port's tick it was asked on)
 void AskNextGame(int64_t tick);
 int64_t NextGameAsked();
+
+// What the game calls its buttons, first to last, a bar between them (game.cfg's `buttons`; "": the six of a fighting
+// game), said by the port, for the game's sources that name them (the model viewer's panel)
+void SetButtonNames(const std::string &names);
+const std::string &ButtonNames();
 
 // The readout: lines of text the game's sources want shown over the picture while it plays (a training
 // display and the like). The port draws each as a small panel.

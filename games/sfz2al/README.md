@@ -59,9 +59,9 @@ What the program expects of the board is code written for this project, not an e
 - The board's operator settings (difficulty, damage level, timer speed, game speed, rounds and the rest) on the
   Board page, each as the board is set unless you choose; or the game's own test menu from the in-game menu. A new
   board's difficulty is Expert.
-- **Straight to the title** (Game page): at a start or a reset, everything before the title runs unseen.
+- **Straight to the title** (launcher, Game section): at a start or a reset, everything before the title runs unseen.
 - **The board's speed**: the processor runs as on the arcade board, so the game plays at the board's speed and
-  slows down where and as much as the board does; **Slowdown → None** (Game page) gives it every clock instead.
+  slows down where and as much as the board does; **Slowdown → None** (launcher, Game section) gives it every clock instead.
   [More →](../../docs/TIMING.md)
 - **A custom soundtrack**: your own music in place of the board's, with the board's sound effects and voices: a
   folder of music plays as a playlist (in order or shuffled), or files named for the game's songs replace those
@@ -115,9 +115,10 @@ time, no stun).
 | Training mode | A fight with no clock that nobody loses, and the aids above |
 | Attract mode | The game's own show on a loop: everything, the introduction only, or one demonstration fight after another |
 | Stage viewer | Any of the eighteen stages with nobody on it and no panel, scrolled with the stick or by itself, with any tune; "Infinite" scrolls through every stage in turn |
-| Model viewer | One character by itself (any of the 28), on a stage or on plain white or black, from a quarter of its size to 25 times, standing and moving with your controls or going through any of its animations, at full speed or in slow motion |
+| Model viewer | One character by itself (any of the 28), on a stage or a plain colour, from a quarter of its size to 25 times, standing and moving with your controls or going through any of its animations a frame at a time, from a panel beside it |
 | Colour editor | Change a character's colours while you watch: custom colours, below |
 | Survival | One computer opponent after another on the health you have left. How many can you beat? |
+| Dramatic battle | The board's own hidden fight, with no code: a switch on the page makes the next game begun two fighters against one of the computer's. Two players fight side by side; alone, the computer plays your partner |
 | Endless battle | Two fighters the game plays, for as long as you like, with no bars and no clock, on one stage, on stages that fade one into another, or on a floor that scrolls through them all. Touch the controls to take a fighter over. It is in the launcher's Multi game page too |
 | Ring out | No health. Knock your opponent over the end of the stage, then jump down after it and land on the next stage. The CPU plays it as a ring out, not for damage: it throws or sweeps you when your back is to an end, and keeps off its own end |
 | Ball battle | A ball game. A line splits the stage and each fighter keeps to a half; hit the big ball with your attacks (harder attacks send it faster, and where you strike it decides the angle: under it for a lob, over it for a spike) past the other fighter and off their end for a point. Three hits in a row make a power shot; the ball makes whoever it hits reel or fall unless they block, and the fighters can hit each other too (nobody loses health). First to 3, 5 or 10, against the CPU (easy, medium or hard) or player 2; the whole court in a 16:9 frame, or a camera that follows the play ([more](../../docs/COURT.md)) |

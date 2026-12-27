@@ -41,6 +41,7 @@ namespace {
     std::vector<uint8_t> g_mine;       // (the shown stage's, while the other's runs)
     std::vector<int16_t> g_otherSound; // sound the next stage has made and that has not been heard yet
     std::vector<int16_t> g_carry;      // sound to come before the next frame's
+    std::vector<int16_t> g_otherMusic, g_carryMusic; // (the same of a soundtrack pack's recording: Machine::MixMusic)
     size_t g_soundBefore = 0;          // how much sound the machine held before the frame
     bool g_fast = false;               // this file asked for the game to run unseen
     int g_chosenStage = -1;            // the menu's stage for the viewer when last looked at
@@ -93,6 +94,8 @@ namespace {
         g_other.clear();
         g_otherSound.clear();
         g_carry.clear();
+        g_otherMusic.clear();
+        g_carryMusic.clear();
         Fast(false);
     }
 
@@ -242,14 +245,16 @@ namespace {
             Archive ar(g_mine, true);
             machine.Serialize(ar);
         }
+        static std::vector<int16_t> music; // (a soundtrack pack's recording, the next stage's)
+        machine.musicTo = &music;
         if (g_other.empty()) {
             machine.Reset();
             g.nextReady = false;
             g.nextFrames = 0;
             g_otherSound.assign(kSoundAhead * 2, 0);
+            g_otherMusic.assign(kSoundAhead * 4, 0);
         } else {
-            Archive ar(g_other, false);
-            machine.Serialize(ar);
+            RestoreSpare(machine, g_other);
         }
         g_wanted.stage = g.next;
         machine.video.hideObject = d.notTheStage;
@@ -259,6 +264,7 @@ namespace {
         }
         for (int n = 0; n < kOnTheWay; n++) {
             machine.audio.resize(g_soundBefore);
+            music.clear();
             g.nextReady = g.nextReady || ToRound(machine, g.nextFrames);
             if (g.nextReady) {
                 machine.players[0] = machine.players[1] = 0;
@@ -271,6 +277,7 @@ namespace {
         }
         if (g.nextReady) {
             g_otherSound.insert(g_otherSound.end(), machine.audio.begin() + static_cast<std::ptrdiff_t>(g_soundBefore), machine.audio.end());
+            g_otherMusic.insert(g_otherMusic.end(), music.begin(), music.end());
         }
         machine.audio.resize(g_soundBefore);
 
@@ -296,6 +303,7 @@ namespace {
             sound[i] = static_cast<int16_t>(std::clamp(mixed, -32768, 32767));
         }
         g_otherSound.erase(g_otherSound.begin(), g_otherSound.begin() + static_cast<std::ptrdiff_t>(count));
+        machine.MixMusic(g_otherMusic, nextGain, shownGain);
 
         if (g.slide >= Across()) {
             // The next stage has come all the way in: its machine is the one the port runs from here, and the stage
@@ -309,6 +317,8 @@ namespace {
             g_other.clear();
             g_carry = g_otherSound; // (what it has made and was not yet heard comes first)
             g_otherSound.clear();
+            g_carryMusic = g_otherMusic;
+            g_otherMusic.clear();
         } else {
             g_other.clear();
             {
@@ -318,6 +328,7 @@ namespace {
             Archive ar(g_mine, false);
             machine.Serialize(ar);
         }
+        machine.musicTo = nullptr;
         g_wanted.stage = g.stage;
         machine.players[0] = held[0];
         machine.players[1] = held[1];
@@ -355,6 +366,8 @@ namespace {
                 machine.audio.insert(machine.audio.begin() + static_cast<std::ptrdiff_t>(std::min(g_soundBefore, machine.audio.size())),
                                      g_carry.begin(), g_carry.end());
                 g_carry.clear();
+                machine.MusicBefore(g_carryMusic);
+                g_carryMusic.clear();
             }
             RunNext(machine); // (each stage with its own tune)
         } else {
@@ -573,6 +586,8 @@ void State(Archive &ar) {
         Fast(false);
         g_otherSound.assign(kSoundAhead * 2, 0);
         g_carry.clear();
+        g_otherMusic.assign(kSoundAhead * 4, 0);
+        g_carryMusic.clear();
         g_chosenStage = -1;
         if (!kept) {
             g_wanted.stage = g.stage;

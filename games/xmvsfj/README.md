@@ -41,9 +41,10 @@ it). The USA version has the English Restoration's win quotes and endings.
 The patch is not included: its kit makes the sets from your own `xmvsfj.zip`, as its readme says. Show the launcher the
 `xmvsfex.zip` (USA) or `xmvsfexj.zip` (Japan) it makes in `out/hbmame`. Each is then in the launcher's Version list on X-Men vs.
 Street Fighter, with everything this port adds. To have the console mode, open the game's own test menu (F2, or from the in-game
-menu) and set GAME MODE to CONSOLE on its EX page (under Configuration), then Save & Exit. Version rc2 is the one supported.
+menu) and set GAME MODE to CONSOLE on its EX page (under Configuration), then Save & Exit. Version rc3 is the one supported;
+sets made with the rc2 kit still play.
 
-- **Custom colours**: each fighter but Apocalypse has four sets (P, K, HP, HK).
+- **Custom colours**: each fighter but Apocalypse has four sets (P, K, HP, HK); Storm and Rogue have a fifth (MK) from rc3 on.
 - **Endless battle** and the other modes that choose for you never choose Apocalypse, who only fights on his own stage.
 
 ## X-Men vs. Street Fighter in English

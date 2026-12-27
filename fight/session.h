@@ -71,8 +71,10 @@ struct Description {
     bool (*facingLeft)(int player) = nullptr;
     // A move's start, for the frame data log (none: no log)
     fight::MoveLog::StartFn moveStart = nullptr;
-    // The boxes the game's hit tests test (none: no hit boxes)
+    // The boxes the game's hit tests test (none: no hit boxes), and the kinds of them it gives (fight::BoxShown bits:
+    // the Hit boxes page has a colour for each)
     std::vector<fight::StageBox> (*boxes)(Machine &machine) = nullptr;
+    unsigned boxKinds = fight::kShowHurt | fight::kShowAttack | fight::kShowShot | fight::kShowPush;
     // For the dummy's guard: whether something of player 1's is near enough to guard, and whether it must be guarded
     // standing (none: the dummy guards whenever player 1 attacks)
     void (*guardView)(Machine &machine, bool &inRange, bool &standing) = nullptr;

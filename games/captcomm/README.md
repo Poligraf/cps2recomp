@@ -28,7 +28,8 @@ CPS-B-21's multiplier, four players' inputs, the DIP switches, and YM2151 + OKI 
 
 - **Four players at once**, each with a keyboard layout or a gamepad of their own, and online.
 - **Widescreen**: the stages fill 16:9. Only the picture is wider; the game plays as it does in 4:3.
-- **Play options**: free play, straight to the title, and a start at any of the nine stages.
+- **Play options**: free play, straight to the title, a player select for all four players (the board gives each place its
+  own character), and a start at any of the nine stages.
 - **Alternative modes**: score attack (one credit, no continue, the best score kept), a stage viewer with every part of
   every stage, and attract mode, all of it or only the story, the fights or the ranking.
 - **Custom soundtrack**, **side art** beside a 4:3 picture, and the board's own **DIP switches** on the Board page.

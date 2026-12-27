@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 #include "beat.h"
+#include "model.h"
 
 #include "state.h"
 
@@ -10,6 +11,7 @@
 #include <cstdio>
 #include <fstream>
 #include <string>
+#include <zlib.h>
 
 namespace cps2recomp::beat {
 
@@ -19,6 +21,12 @@ namespace {
     constexpr int kShownFor = 6 * 60; // frames a score attack's words stay up
 
     Description g_d;
+
+    // The hit boxes go with the objects the board shows (drawing only: not in the state): the boxes of the frame
+    // before, the object list the board takes next (a hash of it: a new one is a list the game has made), and the boxes
+    // of the places that list was made from
+    std::vector<HudBox> g_boxesBefore, g_boxesListed;
+    uint32_t g_listed = 0;
 
     enum class Mode : int32_t { None, Attract, Score, Viewer, Model };
     struct State {
@@ -67,13 +75,17 @@ namespace {
         const size_t slash = settings.find_last_of('/');
         return (slash == std::string::npos ? std::string(".") : settings.substr(0, slash)) + "/score_attack.txt";
     }
+    // (a line's name: "best", or the game's on a board of several)
+    std::string BestName() {
+        return g_d.scoreOf ? g_d.scoreOf() : "best";
+    }
     uint32_t ReadBest() {
         std::ifstream file(BestPath());
+        const std::string name = BestName() + " = ";
         std::string line;
         while (std::getline(file, line)) {
-            unsigned long value = 0;
-            if (std::sscanf(line.c_str(), "best = %lu", &value) == 1) {
-                return static_cast<uint32_t>(value);
+            if (line.compare(0, name.size(), name) == 0) {
+                return static_cast<uint32_t>(std::strtoul(line.c_str() + name.size(), nullptr, 10));
             }
         }
         return 0;
@@ -82,8 +94,15 @@ namespace {
         if (SettingsPath().empty()) {
             return; // (a test run with no settings: nothing kept)
         }
+        const std::string name = BestName() + " = ";
+        std::string others, line;
+        for (std::ifstream before(BestPath()); std::getline(before, line);) {
+            if (line.compare(0, 1, "#") != 0 && line.compare(0, name.size(), name) != 0) {
+                others += line + "\n";
+            }
+        }
         std::ofstream file(BestPath());
-        file << "# The best score of the in-game menu's score attack\nbest = " << best << "\n";
+        file << "# The best score of the in-game menu's score attack\n" << others << name << best << "\n";
     }
 
     std::string Grouped(uint32_t value) {
@@ -110,7 +129,7 @@ namespace {
         End();
         g.mode = Mode::Score;
         g.starting = true;
-        g.best = ReadBest();
+        g.best = g_d.scoreOf ? 0 : ReadBest(); // (of several games: once one is chosen)
         machine.Reset();
     }
 
@@ -224,9 +243,12 @@ namespace {
             }
             return;
         }
+        // (left and right go back and on along the way; in a vertical game, whose way goes up its upright picture, down
+        // and up too)
+        const uint16_t back = TheGame().vertical ? (kLeft | kDown) : kLeft, on = TheGame().vertical ? (kRight | kUp) : kRight;
         uint16_t stick = 0;
         for (uint16_t &held : machine.players) {
-            stick |= held & (kLeft | kRight);
+            stick |= (held & on ? kRight : 0) | (held & back ? kLeft : 0);
             held = 0;
         }
         if (g_path.size() < 2) {
@@ -245,7 +267,7 @@ namespace {
         const int scroll = std::clamp(FeatureValue("viewer_scroll"), 0, 3);
         const int32_t length = PathLength();
         if (scroll == 0) {
-            g.along += stick == kRight ? kStick : stick == kLeft ? -kStick : 0;
+            g.along += stick == kRight ? kStick : stick == kLeft && !g_d.oneWay ? -kStick : 0;
         } else {
             g.along += g.direction * kScroll[scroll];
         }
@@ -255,6 +277,10 @@ namespace {
             if (g.infinite && scroll != 0) {
                 StartStage(machine, (g.stage + 1) % Stages());
                 g.infinite = true;
+                return;
+            }
+            if (g_d.oneWay && scroll != 0) {
+                StartStage(machine, g.stage); // (from the stage's start again: the game cannot go back)
                 return;
             }
         } else if (g.along <= 0) {
@@ -288,6 +314,10 @@ namespace {
             return;
         }
         if (g_d.inGame()) {
+            if (g_d.scoreOf && !g.played) {
+                g.best = ReadBest();
+                g.shown = kShownFor;
+            }
             // (the most it showed: a game clears the score before its game over is through)
             g.played = true;
             g.score = std::max(g.score, g_d.score());
@@ -314,7 +344,7 @@ namespace {
             const std::string text = g.newBest ? "A new best: " + Grouped(g.score) + "!"
                                                : "Score " + Grouped(g.score) + ", best " + Grouped(g.best);
             SetHud({{0.5f, 0.74f, 0, "Score attack over"}, {0.5f, 0.82f, 0, text}});
-        } else if (g.shown > 0) {
+        } else if (g.shown > 0 && (g.played || !g_d.scoreOf)) {
             SetHud({{0.5f, 0.88f, 0, "Score attack: best " + Grouped(g.best)}});
         } else {
             SetHud({});
@@ -360,7 +390,7 @@ void EndModes() {
 void BeforeFrame(Machine &machine) {
     if (g.mode == Mode::Attract) {
         // (Start or a coin ends it, and is the game's: a game can begin from the show)
-        if ((machine.players[0] | machine.players[1] | machine.players[2]) & (kStart | kCoin)) {
+        if ((machine.players[0] | machine.players[1] | machine.players[2] | machine.players[3]) & (kStart | kCoin)) {
             End();
             return;
         }
@@ -407,11 +437,9 @@ void BeforeFrame(Machine &machine) {
                 Fast(false);
             }
             g_d.view(machine, g.stage, -1, -1);
-            // (in the middle until player 1 moves it while it stands; while an animation is shown, its controls are
-            // the viewer's and it stays there)
-            const bool animated = FeatureValue("model_animation") != 0 || FeatureValue("model_all") != 0;
-            g.moved = g.moved || (!animated && (machine.players[0] & (kLeft | kRight | kUp | kDown)));
-            if (g_d.centre && (animated || !g.moved)) {
+            // (in the middle until player 1, given its controls, moves it; while an animation is shown it stays there)
+            g.moved = g.moved || (model::Playing() && (machine.players[0] & (kLeft | kRight | kUp | kDown)));
+            if (g_d.centre && (model::Animated() || !g.moved)) {
                 g_d.centre();
             }
             ModelBeforeFrame(machine);
@@ -423,6 +451,43 @@ void BeforeFrame(Machine &machine) {
         }
         machine.players[0] &= static_cast<uint16_t>(~kCoin);
     }
+}
+
+namespace {
+    void Boxes(const Machine &machine, bool viewing) {
+        std::vector<HudBox> boxes;
+        if (g_d.hitBoxes && FeatureOn("hitboxes") && !viewing && !g.starting) {
+            g_d.hitBoxes(boxes);
+            for (HudBox &box : boxes) {
+                // (the fighting games' colours: blue where it can be hit, red its attacks)
+                if (box.kind == kHudAttack) {
+                    box.r = 255, box.g = 40, box.b = 40;
+                } else {
+                    box.r = 70, box.g = 130, box.b = 255;
+                }
+            }
+        }
+        std::vector<HudBox> drawn;
+        if (g_d.drawnBoxes && !viewing) {
+            g_d.drawnBoxes(drawn);
+        }
+        if (boxes.empty() && drawn.empty() && g_boxesBefore.empty() && g_boxesListed.empty() && cps2recomp::Boxes().empty()) {
+            return;
+        }
+        std::vector<HudBox> shown = g_boxesListed;
+        shown.insert(shown.end(), drawn.begin(), drawn.end());
+        const uint32_t listed = static_cast<uint32_t>(crc32(0, machine.ObjectsToCome(), 0x2000));
+        if (listed != g_listed) {
+            g_listed = listed;
+            g_boxesListed = g_d.listLag ? g_boxesBefore : boxes;
+        }
+        g_boxesBefore = std::move(boxes);
+        SetBoxes(shown);
+    }
+} // namespace
+
+void CentreModel() {
+    g.moved = false;
 }
 
 void Frame(Machine &machine) {
@@ -453,6 +518,7 @@ void Frame(Machine &machine) {
         machine.video.layerMask = viewing ? g_d.viewLayers : 0xF;
         hid = viewing;
     }
+    Boxes(machine, viewing);
 }
 
 void State(Archive &ar) {
@@ -498,9 +564,14 @@ void Register(const Description &description) {
                                  "back (Infinite: on to the next stage at the end).",
                                  0, {"With the stick", "Slow", "Medium", "Fast"}});
     }
+    if (description.hitBoxes) {
+        game.features.push_back({"hitboxes", "Cheats", "Hit boxes",
+                                 "Draws the boxes the game tests over the picture: where each player, enemy and thing can be hit "
+                                 "(blue) and their attacks (red). In every mode but the viewers."});
+    }
     RegisterModel(description);
     // (their choices are this game's: in the collection, the fighting games' rows of the same names are others')
-    OwnFeatures({"attract_show", "viewer_stage", "model_character", "model_background", "model_animation"});
+    OwnFeatures({"attract_show", "viewer_stage", "model_character", "model_background", "model_animation", "hitboxes"});
     game.commands.push_back({"score_start", kScore, "Start",
                              "Starts a game for player 1 alone: one credit and no continue, from the first round, with free play, "
                              "the cheats and \"Start at round\" left out. The best score is kept. The game over ends it.",

@@ -49,7 +49,7 @@ program; what the program expects of the board is code written for this project,
   - **Stage viewer**: each of the rounds' scenes with nobody on it, only the scenery and its music, scrolled with
     the stick or by itself (slow, medium, fast), or every scene in turn.
   - **Model viewer**: the Predator Warrior, Dutch Schaefer, the Predator Hunter or Linn Kurosawa by themselves,
-    on a scene or on white or black, from a quarter of their size to 25 times, moved with your controls or going
+    on a scene or a plain colour, from a quarter of their size to 25 times, moved with your controls or going
     through any of their animations, in slow motion if you like.
 - **Custom soundtrack**: your own music files in place of the board's music ([how](../../docs/SOUNDTRACK.md));
   the game names its pieces in `songs.txt` (each round's music, the bosses', player select, the results, continue).

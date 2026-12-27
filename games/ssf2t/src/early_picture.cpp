@@ -21,6 +21,13 @@
 // after the board has taken the list, and the scroll registers from values kept the vertical blank before. On, the
 // board takes the list from the kept base (family.h's kEarlyListBase), and the frame service is the same as above.
 //
+// At Turbo speed a frame can have two sprite passes, and Hyper Fighting's second (Champion Edition's too) does not flip: it
+// writes over the list the first has finished, which the board does not show until it is done. With the option it is the
+// list shown, so a second pass still at work at the vertical blank would be drawn half new and half old (a fighter cut in
+// two). So each finished list is kept as its pass ends (family.h's kEarlyListEnd, a watch), with the cameras it was made
+// with, and those are shown for that vertical blank. A CPS-2's game can only write the bank the board is not showing,
+// so there the list taken is always the one the board shows next.
+//
 // The rest of the family (Super, Super Turbo's USA set, World Warrior and the Champion Edition sets) are each their own
 // build of the program, with the same scheme at their own addresses and, in World Warrior, the variables four bytes on
 // (family.h's kEarlyShift).
@@ -34,6 +41,9 @@
 #include "ssf2t.h"
 
 #include "../../../machine/machine.h"
+
+#include <array>
+#include <cstring>
 
 namespace cps2recomp {
 
@@ -51,23 +61,83 @@ namespace {
     constexpr uint32_t kBank = 0xFF82C4;         // the object bank the game will hand over next
     constexpr uint32_t kFlipPending = 0xFF82C8;  // its banks flipped and the bank not handed over yet
 
+    // (Hyper Fighting's and Champion Edition's, the same place in each)
+    constexpr uint32_t kBlankPassed = 0xFF833B; // a vertical blank has passed since the last flip
+    // In a list: where the passes' own entries begin (those before, the bars' and others, are written at any time)
+    constexpr uint32_t kPassPart = 0x200;
+
     bool On() {
         return FeatureOn("one_frame_less");
+    }
+
+    // The last list a sprite pass finished, and the cameras it was made with. Not in save states: NotFinished says
+    // whether it is still the one to show, and without it the list is taken as it is
+    struct {
+        const Machine *machine = nullptr;
+        uint64_t frame = 0, cycles = 0;
+        uint16_t base = 0;
+        bool shown = false; // in place of the one being written over, at the last vertical blank
+        std::array<uint8_t, Machine::kCps1List> list;
+        std::array<uint16_t, (kRowScrollCamY - kLayer1CamX) / 2 + 1> cameras;
+    } g_kept;
+
+    uint32_t ListAt(uint16_t base) {
+        return (base * 256u) & 0x3F800;
+    }
+
+    // A sprite pass's end, A0 at the end of the list it filled (not always the one the bases say: a pass that began before
+    // a vertical blank and ends after it has filled the list since handed over)
+    bool ListEnd(M68K &c) {
+        if (!On()) {
+            return false;
+        }
+        Machine &m = static_cast<Machine &>(c.bus);
+        g_kept.machine = &m;
+        g_kept.frame = m.frame;
+        g_kept.cycles = c.cycles;
+        g_kept.base = static_cast<uint16_t>((c.a[0] >> 8) & 0xFFF8);
+        g_kept.shown = false;
+        memcpy(g_kept.list.data(), &m.videoRam[ListAt(g_kept.base)], g_kept.list.size());
+        for (size_t n = 0; n < g_kept.cameras.size(); n++) {
+            g_kept.cameras[n] = m.Read16(kLayer1CamX + static_cast<uint32_t>(n) * 2);
+        }
+        return false;
+    }
+
+    // At the vertical blank: whether the list the game names, `base`, is not the last one finished: another pass is writing
+    // over it, or has yet to (the one finished is the list handed over, where its pass ran past the vertical blank before)
+    bool NotFinished(Machine &m, uint16_t base) {
+        // (kept since the last vertical blank, and before now: not by a frame since undone, by a rollback or a state put back)
+        if (g_kept.machine != &m || m.frame - g_kept.frame > 1 || g_kept.cycles > m.cpu.cycles || m.Read8(kBlankPassed)) {
+            return false;
+        }
+        if (g_kept.base != base) {
+            return true;
+        }
+        const uint8_t *const now = &m.videoRam[ListAt(base)], *const kept = g_kept.list.data();
+        return memcmp(now + kPassPart, kept + kPassPart, g_kept.list.size() - kPassPart) != 0;
     }
 
     // The vertical blank's list: the bank the game has just finished, while it has yet to hand it over
     // (a CPS-1's: the object base the game keeps, which names its finished list from the flip on)
     int BankShown(Machine &m) {
+        g_kept.shown = false;
         if (!On()) {
             return -1;
         }
         if (family::kEarlyListBase) {
-            return m.Read16(family::kEarlyListBase);
+            const uint16_t base = m.Read16(family::kEarlyListBase);
+            g_kept.shown = family::kEarlyListEnd != kNoPlace && NotFinished(m, base);
+            return base;
         }
         if (!m.Read8(kFlipPending)) {
             return -1;
         }
         return m.Read16(kBank) & 1;
+    }
+
+    const uint8_t *ListShown(Machine &) {
+        return g_kept.shown ? g_kept.list.data() : nullptr;
     }
 
     // The frame service's start: the values it writes to the scroll registers, from the cameras as they are
@@ -76,7 +146,11 @@ namespace {
             return false;
         }
         Machine &m = static_cast<Machine &>(c.bus);
-        const auto word = [&m](uint32_t at) { return m.Read16(at); };
+        // (the cameras: those of the list shown, where it is the kept one)
+        const bool kept = g_kept.shown && g_kept.machine == &m;
+        const auto word = [&m, kept](uint32_t at) {
+            return kept && at >= kLayer1CamX && at <= kRowScrollCamY ? g_kept.cameras[(at - kLayer1CamX) / 2] : m.Read16(at);
+        };
         const auto set = [&m](uint32_t at, uint32_t value) { m.Write16(at, static_cast<uint16_t>(value)); };
         static constexpr uint16_t kTop[3] = {0x100, 0x300, 0x700};
         for (uint32_t n = 0; n < 3; n++) {
@@ -102,6 +176,10 @@ void RegisterEarlyPicture() {
         return;
     }
     Machine::objectBankShown = BankShown;
+    if (family::kEarlyListEnd != kNoPlace) {
+        Machine::objectListShown = ListShown;
+        AddWatch(family::kEarlyListEnd, "EarlyListEnd", ListEnd);
+    }
     AddWatch(family::kEarlyFrameService, "EarlyFrameService", FrameService);
     // (each player's own, online and in match replays: what it changes of the game's memory, the values kept for the
     // video's registers, and the registers, are left out of the state two machines compare: Game::pictureOnlyRam)

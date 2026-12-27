@@ -33,9 +33,13 @@ inline constexpr Place kPlaceList[] = {
     {0x008FFC, 0x008380}, // moved as the code before or after it, 1 on alike; as many at 00836E: check
     {0x00D69C, 0x00C11A}, // the same entry of a jump table, 9 on alike
     {0x00D714, 0x00C192}, // the same entry of a jump table, 2 on alike
+    {0x00E2F0, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00E316, 0x00CBE2}, // the select opens: who has just joined is asked (addq.b #2; tst.b of the byte below) by hand
+    {0x00E76E, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
+    {0x00E7A2, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00E93A, 0x00CF70}, // an instruction, 2 on alike
     {0x00EA5C, 0x00D00C}, // an instruction, 3 on alike
+    {0x00ED50, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00FCE2, 0x00DE98}, // an instruction, 6 on alike
     {0x00FCE6, 0x00DE9C}, // an instruction, 5 on alike
     {0x00FD62, 0x00DF0C}, // an instruction, 6 on alike
@@ -45,6 +49,7 @@ inline constexpr Place kPlaceList[] = {
     {0x00FE74, 0x00E018}, // an instruction, 3 on alike
     {0x0102F2, 0x00E5D2}, // the panel's names and faces of both players (lea 709090, 7090D8; portmap's own pair) by hand
     {0x0104B2, 0x000000}, // none: no routine makes the faces' palettes apart (livetag.cpp) by hand
+    {0x030674, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x078030, 0x06AB1A}, // an instruction, 6 on alike
     {0x07804A, 0x06AB48}, // an instruction, 4 on alike
     {0x078052, 0x06AB50}, // an instruction, 2 on alike
@@ -256,6 +261,8 @@ inline constexpr uint32_t kEarlyFrameService = 0x0019A6;
 inline constexpr uint32_t kEarlyFlipScreen = 0xFF8095;
 inline constexpr uint32_t kEarlySplitShift = 0xFF8EF4;
 inline constexpr uint32_t kEarlyListBase = 0;
+// ... and where a CPS-1's sprite pass has finished its list (none: the board keeps a CPS-2's waiting bank from being written)
+inline constexpr uint32_t kEarlyListEnd = 0;
 // ... and how many bytes above Super Turbo's the cameras (FF8032) and the kept scroll values (FF805C) sit in this program
 inline constexpr uint32_t kEarlyShift = 0;
 

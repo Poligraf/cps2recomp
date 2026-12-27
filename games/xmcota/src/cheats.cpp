@@ -69,12 +69,12 @@ void CheatsFrame(Machine &) {
 }
 
 void RegisterCheats() {
-    AddHook(0x00D36C, "Damage", Damage);
-    AddHook(0x00D8AE, "DamageOther", Damage);
-    AddHook(0x00E28A, "HealthCost", Cost);
+    AddHook(At(0x00D36C), "Damage", Damage);
+    AddHook(At(0x00D8AE), "DamageOther", Damage);
+    AddHook(At(0x00E28A), "HealthCost", Cost);
     // 06CBB4: the frames left of the round's second, read to be taken one off (at nothing a second comes off the
     // clock). With the cheat the frame is given back first, so the clock stands still.
-    AddHook(0x06CBB4, "ClockFrame", [](M68K &) {
+    AddHook(At(0x06CBB4), "ClockFrame", [](M68K &) {
         if (FeatureOn("infinite_time") || session::NoClock()) {
             SetRam8(kClockFrames, static_cast<uint8_t>(Ram8(kClockFrames) + 1));
         }

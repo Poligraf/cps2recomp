@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 
 namespace {
@@ -27,6 +28,11 @@ void Require(bool condition, const std::string &message) {
 namespace cps2recomp {
 Game &TheGame() { static Game game; return game; }
 int testTagMode = -1, testTeamOrder = 0;
+bool testWithoutGuest = false, testGuestReady = false;
+bool FeatureOn(const char *name) {
+    if (TheGame().withoutGuest && !strcmp(name, TheGame().withoutGuest)) return testWithoutGuest;
+    throw std::runtime_error("unexpected game feature lookup");
+}
 int FeatureValue(const char *name) {
     if (!strcmp(name, tag::kFeature) && testTagMode >= 0) return testTagMode;
     if (!strcmp(name, tag::kTeamOrder)) return testTeamOrder;
@@ -36,6 +42,14 @@ int FeatureValue(const char *name) {
 namespace launcher {
 std::vector<LocalAddress> local_addresses() {
     throw std::runtime_error("unexpected network interface discovery");
+}
+// (the match said on this network: Settings::lan is off here)
+LanBeacon::~LanBeacon() {}
+void LanBeacon::say(const std::string &) {
+    throw std::runtime_error("unexpected broadcast on this network");
+}
+std::string lan_words(const LanMatch &) {
+    throw std::runtime_error("unexpected broadcast on this network");
 }
 }
 
@@ -53,6 +67,7 @@ struct NetplayTest {
         settings.people = 1;
         settings.name = hosting ? "Host" : "Guest";
         settings.service = "off";
+        settings.lan = false;
         return settings;
     }
 
@@ -95,6 +110,38 @@ struct NetplayTest {
         }
         client.machines = 4;
         client.Take(client.links[0], packet.data(), packet.size());
+    }
+
+    // A packet read late (a frame reads what came during the one before) keeps the time it came: the ping is the
+    // network's alone, and never 0
+    static void ArrivalTimes() {
+        using namespace std::chrono;
+        const auto ms = [] { return static_cast<uint64_t>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count()); };
+        UdpSocket from, to;
+        std::string error;
+        NetAddress address, sender;
+        Require(from.Open(0, error) && to.Open(0, error), "arrival sockets: " + error);
+        Require(UdpSocket::Resolve("127.0.0.1", to.LocalPort(), address, error), "arrival address: " + error);
+        const uint8_t one[] = {1}, two[] = {2, 2};
+        uint8_t got[16];
+        const uint64_t sent = ms();
+        from.Send(address, one, sizeof(one));
+        std::this_thread::sleep_for(milliseconds(120));
+        from.Send(address, two, sizeof(two));
+        std::this_thread::sleep_for(milliseconds(120));
+        const uint64_t read = ms();
+        Require(to.Receive(got, sizeof(got), sender) == 1 && to.Arrived() >= sent && to.Arrived() + 180 < read,
+                "a packet read late lost the time it came");
+        Require(to.Receive(got, sizeof(got), sender) == 2 && to.Arrived() >= sent + 119 && to.Arrived() + 60 < read,
+                "the second packet's time or order is wrong");
+        Require(to.Receive(got, sizeof(got), sender) == -1, "a packet came twice");
+        Netplay host(Settings(true));
+        Netplay::Link link;
+        Require(host.LinkPing(link) == 0, "a ping before any was measured");
+        link.ping = 0.2;
+        Require(host.LinkPing(link) == 1, "a measured ping shown as 0");
+        link.ping = 10.4;
+        Require(host.LinkPing(link) == 10, "a ping shown with something taken off");
     }
 
     static void ReopeningPackets() {
@@ -365,6 +412,25 @@ struct NetplayTest {
             host.viewers.clear();
         }
 
+        // A match that plays something of a guest's set (Game::withoutGuest off): only for a viewer that has the set too
+        TheGame().withoutGuest = "without_guest";
+        TheGame().guestReady = [] { return testGuestReady; };
+        for (const bool without : {false, true}) {
+            for (const bool ready : {false, true}) {
+                testWithoutGuest = without;
+                testGuestReady = ready;
+                Netplay other(options);
+                other.Hello();
+                host.WatchPacket(other.greeting.data(), other.greeting.size(), from);
+                Require(host.viewers.size() == (without || ready ? 1u : 0u), "a viewer's guest set was not asked for as the match needs it");
+                if (!without && !ready) {
+                    Require(Receive(socket, 1)[0][4] == kRefuse, "a viewer without the guest's set was not told so");
+                }
+                host.viewers.clear();
+            }
+        }
+        testWithoutGuest = testGuestReady = false;
+
         testTagMode = -1;
         TheGame() = previous;
     }
@@ -603,9 +669,44 @@ struct NetplayTest {
         Require(host.Ready(boundary), "new real input failed to release the prediction stall");
     }
 
+    // (the overlay's text: nothing drawn outside its line's box but an accent, lines broken to fit, and no two of a match
+    // code's characters alike)
+    static void OverlayText() {
+        using namespace overlay;
+        for (int n = 0; n < kSizes; n++) {
+            const Size size = static_cast<Size>(n);
+            constexpr int kWide = 40, kHigh = 40, kTop = 10;
+            const std::string letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz";
+            std::map<std::vector<uint32_t>, char> seen;
+            for (char letter : letters) {
+                std::vector<uint32_t> px(kWide * kHigh, 0xFF808080u);
+                Draw({px.data(), kWide, kHigh}, 4, kTop, size, {255, 255, 255, 255}, std::string(1, letter));
+                for (int i = 0; i < kWide * kHigh; i++) {
+                    Require(px[i] == 0xFF808080u || (i / kWide >= kTop && i / kWide < kTop + LineHeight(size) + 1 && i % kWide >= 3 && i % kWide < 4 + CharWidth(size)),
+                            "an overlay letter is drawn outside its cell");
+                }
+                const auto [at, fresh] = seen.insert({px, letter});
+                Require(fresh, (std::string("two overlay letters look the same: ") + letter + " " + at->second).c_str());
+            }
+            const std::string text = "MATCH CODE K7QX2B   ON THIS NETWORK 203.0.113.200:7845";
+            for (int room : {90, 214, 374}) {
+                std::string joined;
+                for (const std::string &line : Lines(text, size, room)) {
+                    Require(!line.empty() && (Width(line, size) <= room), "an overlay line is wider than its room");
+                    joined += line;
+                }
+                std::string bare = text;
+                std::erase(bare, ' ');
+                std::erase(joined, ' ');
+                Require(joined == bare, "breaking an overlay line lost some of it");
+            }
+        }
+    }
+
     static void TopHudNames() {
         using Labels = std::vector<std::pair<std::string, bool>>;
         using namespace recomp::text;
+        constexpr int kCell = overlay::CharWidth(overlay::Size::Small);
         const Labels names{{"P1 ABCDEFGHIJKLMNOP", true}, {"P3 ÉéÇçÑßÉéÇçÑßÉéÇç", false}};
         for (int width : {224, 384, 512}) {
             for (int scorePixels : {0, 24, 36}) { // half-width of the reserved casual / FT5 / FT10 strip
@@ -613,9 +714,9 @@ struct NetplayTest {
                     Labels row = names;
                     if (wins) row.push_back({"STREAK " + std::to_string(wins), true});
                     const int budget = width / 2 - scorePixels - 14;
-                    const int gap = FitHudNames(row, wins, budget);
+                    const int gap = FitHudNames(row, wins, budget, kCell);
                     int drawn = (static_cast<int>(row.size()) - 1) * gap;
-                    for (const auto &part : row) drawn += static_cast<int>(SmallTextWidth(part.first.c_str(), 1));
+                    for (const auto &part : row) drawn += static_cast<int>(Count(part.first.data(), part.first.size())) * kCell;
                     Require(drawn <= budget, "top name panel covers the other team or the first-to score");
                     for (size_t i = 0; i < names.size(); ++i) {
                         const auto &original = names[i].first;
@@ -630,10 +731,11 @@ struct NetplayTest {
         }
         Labels shortNames{{"P1 AB", true}, {"P3 CD", false}, {"STREAK 2", true}};
         const auto original = shortNames;
-        Require(FitHudNames(shortNames, 2, 180) == 2 * kSmallCharWidth && shortNames == original,
+        Require(FitHudNames(shortNames, 2, 180, kCell) == 2 * kCell && shortNames == original,
                 "a short row lost its original labels or spacing");
         Require(SmallHudName("Zoé Ñandú ß 7") == "ZoE NandU S 7",
-                "an accented letter was lost in the small letters");
+                "an accented letter was lost in the names along the top");
+        OverlayText();
     }
 
     static void WindowStallInputs() {
@@ -1263,6 +1365,37 @@ struct NetplayTest {
         }
     }
 
+    // One machine, heard from several addresses as the way changes in the handshake (the relay's copy of a hello first,
+    // then a direct one): its packets are still its own on both sides, and nobody else's are taken for them
+    static void MovedLinks() {
+        std::string error;
+        std::array<NetAddress, 5> at;
+        for (int n = 0; n < 5; ++n) {
+            Require(UdpSocket::Resolve("127.0.0.1", 21000 + n, at[n], error), "address: " + error);
+        }
+        Netplay client(Settings(false));
+        client.candidates = {at[0], at[1]};
+        Require(!client.LinkMoved(at[0]), "a host was made of an address before its welcome");
+        client.links.resize(1);
+        client.links[0].address = at[0];
+        Require(client.LinkMoved(at[1]) == &client.links[0] && client.links[0].address == at[1],
+                "the host's packets from another of its addresses were not taken");
+        Require(!client.LinkMoved(at[2]) && client.links[0].address == at[1], "a stranger was taken for the host");
+
+        Netplay host(Settings(true));
+        host.candidates = {at[0], at[1], at[2], at[3]};
+        host.Belongs(at[0], 1), host.Belongs(at[1], 1), host.Belongs(at[2], 2), host.Belongs(at[3], 3), host.Belongs(at[4], 0);
+        host.links.resize(2);
+        host.links[0].address = at[0], host.links[0].ticket = 1;
+        host.links[1].address = at[2], host.links[1].ticket = 2;
+        Require(host.LinkMoved(at[1]) == &host.links[0] && host.links[0].address == at[1], "a player who changed ways was not known");
+        Require(host.LinkMoved(at[2]) == &host.links[1] && host.links[0].address == at[1], "one player's address went to another");
+        Require(!host.LinkMoved(at[3]), "one who is not here yet was taken for a player");
+        Require(!host.LinkMoved(at[4]), "an address of no ticket was taken for a player's");
+        host.Belongs(at[0], 2); // (the last to say it has it)
+        Require(host.LinkMoved(at[0]) == &host.links[1], "an address did not go to the ticket that said it last");
+    }
+
     // A host waiting for a player: a STUN server is asked now and then (the router keeps the port), and another address in
     // the answer is told to the service with the same code, once it says nobody has joined
     static void WaitingHostAddress() {
@@ -1452,11 +1585,19 @@ struct NetplayTest {
         viewer.start = viewer.ack = 10000;
         viewer.heard = NowMs();
         host.confirmed = 10005;
+        for (int m = 0; m < 4; ++m) { // (each machine's readout: delay, run-ahead, Early frame and One frame less)
+            host.delays[m] = m + 1;
+            host.aheads[m] = m == 3 ? -1 : m;
+            host.earlies[m] = m & 1;
+            host.lesses[m] = m == 2 ? 1 : 0;
+        }
         for (uint32_t frame = viewer.start; frame < host.confirmed; ++frame) {
             auto &input = host.watchInputs[frame % Netplay::kWatchFrames];
             for (int player = 0; player < 4; ++player) input.players[player] = InputAt(player, frame - viewer.start);
             input.hash = frame * 7;
         }
+        Require(!host.links.empty(), "the spectated host has no player");
+        host.links[0].jitter = 3.68; // (said to a tenth: 4 ms less 3 tenths)
         host.WatchSend();
         const auto packet = Receive(receiver, 1)[0];
         Require(packet[4] == kWatchControls, "spectator did not receive confirmed inputs");
@@ -1472,6 +1613,22 @@ struct NetplayTest {
         watch.watchToken = viewer.token;
         watch.Take(watch.links[0], packet.data(), packet.size());
         Require(watch.watchUpTo == host.confirmed, "late spectator did not advance to confirmed frame");
+        Require(watch.MatchSaid() && watch.MatchPing() == host.Ping() && std::abs(watch.MatchJitter() - 3.7) < 0.001 &&
+                    watch.DelayOf(0) == 1 && watch.DelayOf(3) == 4 &&
+                    watch.AheadOf(2) == 2 && watch.AheadOf(3) == -1 && watch.EarlyOf(1) == 1 && watch.EarlyOf(2) == 0 &&
+                    watch.OneLessOf(2) == 1 && watch.OneLessOf(1) == 0,
+                "spectator did not take the match's readout sent with the controls");
+        {
+            // (a host from before it sends the controls alone: the spectator reads them, and says no readout)
+            Netplay older(settings);
+            older.links.resize(1);
+            older.needed = older.machines = 4;
+            older.current = older.watchUpTo = 10000;
+            older.watchToken = viewer.token;
+            const size_t controls = 5 + 2 + viewer.token.size() + 4 + 1 + 5 * (4 * 2 + 4);
+            older.Take(older.links[0], packet.data(), controls);
+            Require(older.watchUpTo == host.confirmed && !older.MatchSaid(), "controls without a readout were refused, or read as one");
+        }
         for (uint32_t frame = viewer.start; frame < host.confirmed; ++frame) {
             const auto &actual = watch.watchInputs[frame % Netplay::kWatchFrames];
             const auto &expected = host.watchInputs[frame % Netplay::kWatchFrames];
@@ -1581,8 +1738,47 @@ struct NetplayTest {
                 "right Alt binding took the wrong physical key");
     }
 
+    // Preferred side in a match of two (Netplay::Assign): one who wants a side gets it, both wanting the same one is
+    // picked at random (both ways seen), none wanted leaves the host player 1; no preferences when the host's welcome
+    // didn't give them (a match it played while waiting), and the side wanted rides in the hello's flags
+    static void PreferredSides() {
+        const auto assign = [](int mine, int theirs, bool byPreference) {
+            Netplay host(Settings(true));
+            host.settings.side = mine;
+            host.needed = 2;
+            host.people = 1;
+            host.sidesByPreference = byPreference;
+            host.links.resize(1);
+            host.links[0].people = 1;
+            host.links[0].side = theirs;
+            host.Assign();
+            Require(host.Player(0, 0) + host.Player(1, 0) == 1, "preferred sides: both players on one side");
+            return host.Player(0, 0); // (the host's player)
+        };
+        Require(assign(0, 0, true) == 0, "no preference: the host is not player 1");
+        Require(assign(2, 0, true) == 1, "the host's Player 2 not given");
+        Require(assign(0, 1, true) == 1, "the joiner's Player 1 not given");
+        Require(assign(1, 0, true) == 0 && assign(0, 2, true) == 0, "a preference for the usual sides changed them");
+        Require(assign(2, 1, true) == 1, "different preferences not both given");
+        Require(assign(0, 1, false) == 0 && assign(2, 0, false) == 0, "preferences used without the welcome's flag");
+        bool sawHostOne = false, sawHostTwo = false;
+        for (int i = 0; i < 200 && !(sawHostOne && sawHostTwo); ++i) {
+            const int host = assign(1, 1, true);
+            sawHostOne = sawHostOne || host == 0;
+            sawHostTwo = sawHostTwo || host == 1;
+        }
+        Require(sawHostOne && sawHostTwo, "the same preference was not picked at random");
+        for (int side = 0; side <= 2; ++side) {
+            Netplay guest(Settings(false));
+            guest.settings.side = side;
+            guest.Hello();
+            Require(guest.greeting.size() >= 1 && ((guest.greeting.back() >> 3) & 3) == side, "the hello's side wanted differs");
+        }
+    }
+
     static void Run() {
         for (const auto &[name, run] : std::initializer_list<std::pair<const char *, void (*)()>>{
+                 {"a packet read late keeps the time it came, and no ping of 0", ArrivalTimes},
                  {"reopening host packets (loopback UDP)", ReopeningPackets},
                  {"intentional leave and reconnect fallback", LeaveKinds},
                  {"reordered/repeated end messages", EndOrdering},
@@ -1603,8 +1799,10 @@ struct NetplayTest {
                  {"fighter picks before same-frame mode commands under rollback", ModePickOrder},
                  {"four-stream confirmed spectators and read-only controls", SpectatorControls},
                  {"host seat changes in a match of four, three or two, frame-exact and rolled back to", SeatChanges},
+                 {"preferred sides in a match of two: given, both the same at random, the hello's flags", PreferredSides},
                  {"a strict network from two STUN servers' answers", StrictNetwork},
                  {"a strict host, heard from another port than it told", StrictHost},
+                 {"one machine heard from several addresses as its way changes", MovedLinks},
                  {"a waiting host's port kept open, a changed address told", WaitingHostAddress},
                  {"the relay's TURN client: digests, private addresses, an allocation", TurnClient},
                  {"the router's forward: UPnP (a taken port, chunked description), NAT-PMP, a private address, no router", RouterForward}}) {

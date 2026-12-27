@@ -561,6 +561,7 @@ void M68K::Execute(uint16_t op) {
             pc = Pop32();
             SetSR(sr & 0xA71F);
             m_cycles += 20;
+            m_returned = true;
             return;
         }
         if (op == 0x4E77) { // RTR

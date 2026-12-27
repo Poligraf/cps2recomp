@@ -19,6 +19,7 @@
 // The rules the wide picture changes are written again here as readable C++ (rewrites: lift.h), each with the margin
 // as a line in it: the camera's place across and up (its ends 64 nearer the middle; a mode's wanted place: battle.h),
 // and keeping the players inside the picture (64 further out on each side; the ring out lets one over an end).
+#include "../wide_stages.h"
 #include "battle.h"
 #include "alternative.h"
 #include "pocket.h"
@@ -313,19 +314,7 @@ namespace {
         return CameraRightEnd() >= CameraLeftEnd() + 2 * kSide && camera >= CameraLeftEnd() && camera <= CameraRightEnd();
     }
 
-    // The planes behind each stage's own (by kStage): their places across with the camera at the board's ends, each
-    // drawn moved so that it reaches the end of its painting as the camera reaches its own ({0, 0}: it goes with the
-    // view). The camera itself stops in time on every stage. Measured by tools/stage_ends.sh (fight/wide_ends.h).
-    constexpr int16_t kFarPlanes[kStages][3][2] = {
-        {{0, 128}, {0, 0}, {0, 0}}, // 1
-        {{0, 128}, {0, 0}, {0, 0}}, // 2
-        {{48, 112}, {0, 0}, {88, 168}}, // 3
-        {{0, 128}, {0, 0}, {0, 0}}, // 4
-        {{400, 624}, {0, 0}, {0, 0}}, // 5
-        {{0, 128}, {0, 0}, {112, 144}}, // 6
-        {{32, 224}, {0, 0}, {64, 192}}, // 7
-        {{0, 128}, {0, 0}, {32, 224}}, // 8
-    };
+    using pocket_fighter_wide::kFarPlanes; // (the planes behind each stage's own: wide_stages.h)
 
     // An object's place: the panel's stay in the middle, the stage's and the fighters' go with the view
     int MoveObject(uint32_t tile, uint16_t attributes, int) {
@@ -345,6 +334,7 @@ namespace {
         }
         Video::Wide &wide = machine.video.wide;
         wide.side = g_side;
+        wide.view = g_shift;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = g_shift;
         const unsigned stage = Ram16(kStage) / 2;
         if (g_side && stage < kStages) {
@@ -401,6 +391,7 @@ void WideForSpare(Machine &machine) {
         Video::Wide &wide = machine.video.wide;
         g_side = wide.side = g_kept.side;
         g_shift = 0;
+        wide.view = 0;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = 0;
         wide.object = g_side ? MoveObject : nullptr;
     }

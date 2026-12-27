@@ -13,7 +13,7 @@ made for it: the [European port](../mshvsf/PROGRESS.md)'s sources (`sources = ms
 
 ## The EX sets (`patched/`)
 
-- `mshvsfex` (USA) and `mshvsfej` (Japan), rc7. Both are made from this set, and the interpreter runs what they change.
+- `mshvsfex` (USA) and `mshvsfej` (Japan; the rc8 kit calls it `mshvsfexj`), rc8, and rc7 kept beside it as `-rc7.cfg`. Both are made from this set, and the interpreter runs what they change.
 - EX calls its own code from places inside a translated block, and comes back into the middle of one. The runtime then
   carries that block on to its end before it looks at the time, as `--cpu blocks` does (`M68K::Run`, `runtime/recomp.cpp`);
   without that the two parted by an instruction in 2 frames of 12,000.
@@ -36,6 +36,10 @@ made for it: the [European port](../mshvsf/PROGRESS.md)'s sources (`sources = ms
   2 vs 2 (5,200) movies, with nothing left to the interpreter. Every stage is painted to both ends in widescreen.
 - Both EX sets: `--cpu native` and `--cpu blocks` the same over those four movies, over fights with Apocalypse, Norimaro and
   Cyber-Akuma, and (USA) over 60,000 frames of made-up play in the console mode; `--video check` found nothing over 12,000.
+- EX rc8 (2026-12-22): 31 more of the translated instructions changed, none at a place the sources name; four sets of colours
+  a fighter as before. Both sets the same by `native` and `blocks` over versus (12,000), the ladder (40,000), co-op, 2 vs 2 and
+  made-up play (20,000); 20,000 in the console mode with separate presses (a movie: `--auto` holds several buttons at once, which
+  its pause menu and character screen ignore, so it stays on them); `--video check` over versus; online's rollback. The rc7 sets over versus.
 - Online's rollback gives the same game on all three sets; rewind was checked on EX USA.
 
 ## Next

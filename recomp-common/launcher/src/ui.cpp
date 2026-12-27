@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <unordered_map>
 
@@ -67,7 +68,13 @@ void add_font(int index, const char* name) {
     config.FontDataOwnedByAtlas = false;
     config.OversampleH = 2;
     config.OversampleV = 2;
-    g_fonts[index] = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+    ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+    g_fonts[index] = atlas->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+    data = blob("font_korean");
+    if (!data.empty()) {
+        config.MergeMode = true;
+        atlas->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+    }
 }
 
 // The ring round whatever the arrow keys or a gamepad are on (nothing while the mouse is in use); `rounding`
@@ -487,6 +494,123 @@ bool toggle(const char* id_text, bool value) {
     return pressed;
 }
 
+namespace {
+ImGuiID g_arrows_item = 0;  // (the slider the ring was last on: Left and Right are its)
+}
+
+bool takes_arrows(ImGuiID id) {
+    return id != 0 && id == g_arrows_item;
+}
+
+bool slider(const char* id_text, int& value, int lo, int hi, int step, float width, const char* label) {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    const ImGuiID id = window->GetID(id_text);
+    const ImVec2 box(px(width), px(24));
+    const ImRect rect(window->DC.CursorPos, window->DC.CursorPos + box);
+    bool hovered = false;
+    bool held = false;
+    behavior(rect, id, true, hovered, held);
+    step = std::max(1, step);
+    const int before = value;
+    const float label_width = px(48);
+    const float knob = px(9);
+    const float left = rect.Min.x + knob;
+    const float right = std::max(left + 1.0f, rect.Max.x - label_width - knob);
+    ImGuiContext& g = *GImGui;
+    if (held && g.ActiveIdSource == ImGuiInputSource_Mouse) {
+        const float t = std::clamp((ImGui::GetIO().MousePos.x - left) / (right - left), 0.0f, 1.0f);
+        value = lo + static_cast<int>(std::lround(t * static_cast<float>(hi - lo) / static_cast<float>(step))) * step;
+    }
+    if (g.NavId == id && g.NavCursorVisible) {
+        g_arrows_item = id;
+        static constexpr ImGuiKey kLess[] = {ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft};
+        static constexpr ImGuiKey kMore[] = {ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight};
+        for (ImGuiKey key : kLess) {
+            ImGui::SetKeyOwner(key, id);
+            if (ImGui::IsKeyPressed(key, ImGuiInputFlags_Repeat, id)) {
+                value -= step;
+            }
+        }
+        for (ImGuiKey key : kMore) {
+            ImGui::SetKeyOwner(key, id);
+            if (ImGui::IsKeyPressed(key, ImGuiInputFlags_Repeat, id)) {
+                value += step;
+            }
+        }
+    }
+    value = std::clamp(value, lo, hi);
+    const Palette& p = palette();
+    const float hover = animate(id + 1, hovered || held ? 1.0f : 0.0f, 22.0f);
+    const float t = hi > lo ? static_cast<float>(value - lo) / static_cast<float>(hi - lo) : 0.0f;
+    const float y = rect.GetCenter().y;
+    const float track = px(4);
+    window->DrawList->AddRectFilled(ImVec2(left, y - track * 0.5f), ImVec2(right, y + track * 0.5f),
+                                    mix(p.control_active, p.tertiary, hover * 0.35f), track * 0.5f);
+    const ImVec2 center(left + (right - left) * t, y);
+    window->DrawList->AddRectFilled(ImVec2(left, y - track * 0.5f), ImVec2(center.x, y + track * 0.5f), p.primary, track * 0.5f);
+    window->DrawList->AddCircleFilled(center + ImVec2(0, px(1)), knob, IM_COL32(0, 0, 0, 30), 32);
+    window->DrawList->AddCircleFilled(center, knob, g_dark ? p.text : IM_COL32(255, 255, 255, 255), 32);
+    window->DrawList->AddCircle(center, knob, fade(p.primary, 0.5f + 0.5f * hover), 32, px(1.5f));
+    char shown[32];
+    if (label) {
+        std::snprintf(shown, sizeof(shown), "%s", Tr(label));
+    } else {
+        std::snprintf(shown, sizeof(shown), "%d%%", value);
+    }
+    push_font(Font::Regular, size::kBody);
+    const ImVec2 words = ImGui::CalcTextSize(shown);
+    window->DrawList->AddText(ImVec2(rect.Max.x - words.x, std::round(y - words.y * 0.5f)), p.text, shown);
+    pop_font();
+    focus_ring(rect, id, box.y * 0.5f);
+    return value != before;
+}
+
+float check_box_width(const char* label) {
+    return px(18) + px(8) + text_size(label, Font::Regular, size::kBody).x;
+}
+
+bool check_box(const char* id_text, const char* label, bool value, ImU32 ink) {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    const ImGuiID id = window->GetID(id_text);
+    const ImRect rect(window->DC.CursorPos, window->DC.CursorPos + ImVec2(check_box_width(label), px(36)));
+    bool hovered = false;
+    bool held = false;
+    const bool pressed = behavior(rect, id, true, hovered, held);
+    const float hover = animate(id + 1, hovered ? 1.0f : 0.0f, 22.0f);
+    const ImVec2 at(rect.Min.x, std::round(rect.GetCenter().y - px(9)));
+    const ImVec2 end = at + ImVec2(px(18), px(18));
+    window->DrawList->AddRectFilled(at, end, fade(ink, 0.16f * hover), px(4));
+    window->DrawList->AddRect(at, end, ink, px(4), px(1.5f));
+    if (value) {
+        check_mark((at + end) * 0.5f, px(10), ink);
+    }
+    const ImVec2 words = text_size(label, Font::Regular, size::kBody);
+    push_font(Font::Regular, size::kBody);
+    window->DrawList->AddText(ImVec2(end.x + px(8), std::round(rect.GetCenter().y - words.y * 0.5f)), ink, Tr(label));
+    pop_font();
+    focus_ring(rect, id, px(6), false, IM_COL32(255, 255, 255, 255));
+    return pressed;
+}
+
+// A five-pointed star (a favourite's mark): filled, or its outline
+void star(ImDrawList* list, ImVec2 centre, float radius, ImU32 colour, bool filled, float thickness) {
+    ImVec2 points[10];
+    for (int i = 0; i < 10; i++) {
+        const float r = i % 2 ? radius * 0.45f : radius;
+        const float angle = -1.5707963f + i * 0.6283185f;
+        points[i] = ImVec2(centre.x + std::cos(angle) * r, centre.y + std::sin(angle) * r);
+    }
+    if (filled) {
+        for (int i = 0; i < 10; i++) {
+            list->AddTriangleFilled(centre, points[i], points[(i + 1) % 10], colour);
+        }
+    } else {
+        for (int i = 0; i < 10; i++) {
+            list->AddLine(points[i], points[(i + 1) % 10], colour, thickness);
+        }
+    }
+}
+
 void chevron(ImVec2 center, float value, ImU32 ink, bool down) {
     float h = value * 0.5f;
     ImDrawList* list = ImGui::GetWindowDrawList();
@@ -684,7 +808,7 @@ bool search_box(const char* id_text, char* buffer, size_t size, const char* hint
     ImGui::PushStyleColor(ImGuiCol_Text, p.text);
     ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));  // (the ring is ours, round the whole box)
     // (a gamepad's B leaves the box with what was typed kept; Esc, from a keyboard, empties it first)
-    if (active && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (active && ImGui::IsKeyPressed(ImGui::GetIO().ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight, false)) {
         ImGui::ClearActiveID();
     }
     ImGui::SetNextItemWidth(box.x - px(34 + 36));
@@ -735,7 +859,7 @@ bool text_field(const char* id_text, char* buffer, size_t size, const char* hint
     ImGui::PushStyleColor(ImGuiCol_TextDisabled, p.tertiary);
     ImGui::PushStyleColor(ImGuiCol_Text, p.text);
     ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0));  // (the ring is ours, round the whole box)
-    if (active && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (active && ImGui::IsKeyPressed(ImGui::GetIO().ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight, false)) {
         ImGui::ClearActiveID();
     }
     ImGui::SetNextItemWidth(box.x - px(24));

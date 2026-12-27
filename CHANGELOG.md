@@ -1,5 +1,520 @@
 # Changelog
 
+## Unreleased
+
+- **Your own side art can be a JPG, GIF or BMP**, not only a PNG: `left`, `right` or `split` in the game's side-art folder (Side art >
+  Show side art folder), of any size. A picture that is there and not shown now says why: another kind of file, another name,
+  or one for Split while it is On. With your own picture shown, nothing is said of a missing cover any more.
+- **Side art on Windows with an accent in your user name**: covers, your own pictures and the ones the launcher makes were not
+  read or not written.
+- **Developer in the launcher's Filter & Sort**: only the games by Capcom, Eighting, Mitchell, Takumi and so on, or Other for
+  the makers of one game. The search finds games by their developer too.
+- **Pnickies** (early; `games/pnickies`, set `pnickj`, CPS-1, Japan 940608): Compile's and Capcom's falling jelly of 1994, for one player or
+  two against each other or side by side, at one machine or online. The game's words in Japanese or in the English the program has too,
+  a start at any level, any of the board's thirty-two unused songs, cheats, score attack, attract mode by its parts, the pictures in a viewer,
+  the King in the model viewer, the board's settings, the two rankings kept, the custom soundtrack.
+- **Gulun.Pa!** (early; `games/gulunpa`, set `gulunpa`, CPS-1, Japan 931220 L): Capcom's unsold prototype of 1993, critters to line up by
+  fours with a ring that turns them, for one player or two against each other or side by side, at one machine or online. Free play (which its
+  program has and never turns on), a start at any level, any of the board's twenty-one unused songs, cheats, score attack, attract mode by its
+  parts, the pictures in a viewer, the board's settings, the two rankings kept, the custom soundtrack.
+- **Capcom World 2** (early; `games/cworld2j`, set `cworld2j`, CPS-1, Japan 920611): Capcom's 1992 quiz across a kingdom, by the throw of a
+  die and against its own characters, in Japanese, for one or two players, at one machine or online. A start at any of its sixteen stages,
+  the right answer marked and four other cheats, score attack, attract mode by its parts, the stages in a viewer, the board's settings, the
+  ranking kept, the custom soundtrack.
+- **Quiz Nanairo Dreams** (early; `games/qndream`, set `qndream`, CPS-2, Japan 960826): Capcom's 1996 quiz with a town's girls to win over from
+  April to September, in Japanese, for one or two players, at one machine or online. A start in any month, the right answer marked and five
+  other cheats, score attack, attract mode by its parts, the six months' boards in a viewer, the board's settings, the ranking kept, the
+  custom soundtrack. The toolkit knows a CPS-2 board with four answer buttons and no stick (`board = cps2 answer_buttons`).
+- **Mega Man: The Power Battle (CPS-2)** (early; `games/mmancp2u`, set `mmancp2u`, USA 951006): the game's CPS-2 version, with QSound, beside the
+  CPS-1 one under its row in the launcher. It builds the CPS-1 game's sources and has all it has: a start at any of the 24 fights, hit boxes,
+  the stage and model viewers, score attack, attract mode by its parts, cheats, the high scores kept, and the board's settings (the test menu's).
+- **Shader settings are the same in every game**: what you change under Display > Shader settings is kept for that shader in
+  the whole collection, and no longer has to be set again in each game. Settings you had already made are taken from the
+  first game you play with that shader.
+- **Other games' stages, wide and with invisible walls**: at a stage's end another game's stage now moves with the
+  fighters (it stood 64 columns off, with a black strip behind them), and the parts of the wide view no board ever showed
+  are filled right across, in every game with widescreen. Its far planes stop where their art does.
+- **Alpha 3's stages in the other games** have the pieces they were missing, among them the city behind Sodom's window.
+- **Survival keeps your team** in the tag-team games (X-Men vs. Street Fighter, Marvel Super Heroes vs. Street Fighter, Marvel
+  vs. Capcom; issues #335, #336): from the second opponent on the partner was a character the game chose, with full health.
+  Both characters go on now, each with the health it had left and a little back, whoever is on first staying on.
+- **No Test menu row where the board has none** (issue #672): Final Fight, Ultra Final Fighter, Ghouls'n Ghosts and
+  Daimakaimura. It did nothing there; their settings are on the Board page.
+- **All the text over the game in new letters**: names, score, ping, chat, notices, training readouts, the modes' counters, the
+  replay bar, the FPS counter and the timer are at the screen's own size, outlined, with no boxes behind them (High contrast has
+  them; an arcade monitor keeps the pixel letters).
+- **The ping is at the top right**, on the same line as the names and the score, above the health bars, as on Fightcade.
+  Network stats → Detailed adds jitter, rollbacks and each player's delay there, and Corner stacks it all at the top right.
+  Only the numbers move as they change, and a win streak is under the name, out of their way.
+- **Fewer settings for it**: Ping and Input delay are part of Network stats, and Overlay text is Normal, Large or Extra large.
+- **Overlay font** (Display, and the Online menu): Retro, in square dots, or Smooth, the launcher's font.
+- **Window size 1x** (Display): the board's own 224 lines, for a program that enlarges the window itself.
+- **Android TV** (issue #629): the app is listed among a TV's apps, with a picture of its own.
+
+## 2.8.0
+
+**Twenty-four more arcade games from Capcom's boards, Ultra Final Fighter, 3D views of every game, and a menu in your own colours.**
+Both Dungeons & Dragons games, Battle Circuit, The King of Dragons, Knights of the Round, Eco Fighters, Strider, Mercs, both
+arcade Mega Man games, U.N. Squadron, Carrier Air Wing, Varth, Forgotten Worlds, Three Wonders, Magic Sword, Willow and
+more join the collection, all early: tell us what you find. Mercs and Knights of the Round can be played by four. Any game
+can be looked at, and played, in 3D; the in-game menu has themes; your own shaders have one folder for every game;
+CPS+ 2.0 soundtracks play; and Android takes your own music. **Online, both players need this version.**
+
+- **The in-game menu in your own colours**: the cog beside Resume opens eight themes (Standard, Ember, Forest, Violet, Rose,
+  Arcade, Black and white, and Paper, a light one) and every colour of the menu, each set on a colour wheel or typed as
+  red, green and blue or hex. **Export theme** writes your colours to a JSON file to share; to import one, put it in the
+  `menu_themes` folder (**Open themes folder**) or drop it on the open menu. All the games share the choice.
+- **Your own shaders, from the launcher**: Settings has Shader again, with **Open shaders folder**, one folder for every
+  game, and **Your own preset**, which chooses among the `.slangp` presets in it (the Display page has it too while
+  playing). RetroArch packs can go in whole. Presets already in a game's own `shaders` folder still work and come first.
+  A preset that can't be drawn now says why in the menu.
+- **Shaders of your own that 2.7.0 stopped loading**: it kept each game's files in a new place and left the old folder,
+  with its `shaders`, behind. The launcher now moves them over by itself, as it does the saves and settings.
+- **Knights of the Round: four players** (Board page: Players, "Four, one chute" or "Four, a chute each"), the port's own. The
+  character select is laid out for four, two players can be the same knight (the Lady of the Lake decides when more pick
+  him), the second to pick him in colours of his own (a pink Lancelot, a teal Arthur, a violet Perceval), and the four have their
+  panels, credits, points, continues and names in the ranking. At one machine or online. **Two players per knight** (Board
+  page) lets two or three players share a knight so too.
+- **Knights of the Round** (early; `games/knights`, set `knights`, World 911127): Capcom's 1991 beat-'em-up on the
+  classic CPS-1, for up to three players at one machine or online, with Lancelot, Arthur and Perceval. Free play (the
+  board's own), straight to the title, a start at any of the seven stages, cheats (infinite health, lives and time, and
+  enemies who fall in one hit), score attack, attract mode (all of it, or only the title, the story, the knights, how to
+  play, the demonstrations or the ranking), a stage viewer for every part of every stage, a model viewer (each knight at
+  any of his sixteen levels, with its armour and weapon), the custom soundtrack, the ranking kept from one
+  play to the next and the board's DIP switches on the Board page.
+- **Mega Man: The Power Battle** (early; `games/megaman`, set `megaman`, CPS-1, USA 951006, and with it `megamana`, Asia):
+  Capcom's boss fights of 1995, for two players at one machine or online, as Mega Man, Proto Man or Bass. Free play (the
+  board's own), straight to the title, a start at any of the 24 fights of the three courses, cheats (infinite energy, time
+  and weapon energy, every weapon, bosses who fall in one hit), hit boxes, score attack, the stage viewer, the model viewer
+  with every animation of the three and of the 21 bosses, attract mode (all of it, or only the story, the demonstrations or
+  the high scores), the custom soundtrack with every song named, the high scores and best times kept from one play to the
+  next and the board's switches on the Board page.
+- **Mega Man 2: The Power Fighters** (early; `games/megaman2`, set `megaman2`, USA 960708, and with it `megaman2a`, Asia, and
+  `rockman2j`, Japan): Capcom's boss fights of 1996 on the CPS-2, for two players at one machine or online, as Mega Man, Proto
+  Man, Bass or Duo. Free play (the board's own), straight to the title, a start at any of the 24 fights of the three stories,
+  cheats (infinite energy, time and weapon energy, every weapon, bosses who fall in one hit), hit boxes, score attack, the
+  stage viewer, the model viewer with every animation of the four and of the 22 bosses, attract mode (all of it, or only the story, the
+  demonstrations or the high scores), the custom soundtrack with every song named, the high scores and best times kept from
+  one play to the next and the board's settings on the Board page.
+- **Mercs** (`games/mercs`, set `mercs`, World 900302, and `mercsur1` and `mercsj`, USA and Japan 900302): Capcom's
+  1990 vertical run-and-gun for up to three players at one machine or online, or four with the port's own fourth player,
+  on its upright screen. Free play (the board has none: Start gives a credit), straight to the title, a mission to start
+  at, cheats (infinite health, infinite Mega Crash, infinite time), score attack, attract mode (all of it, or only the
+  title, the demonstrations, the story or the ranking), a stage viewer (each mission up to its boss) and a model viewer
+  (Joseph Gibson, Thomas Clarke and Howard Powell, walking, aiming and more), the custom soundtrack, the ranking kept from
+  one play to the next, and the board's settings on the Board page (players and coin slots, difficulty, continue, demo
+  sound, two coins to start).
+- **Mercs with four players** (the Board page's Players: "Four, a slot each" or "Four, one slot"): Charlie Nash, Joseph
+  Gibson in green, with a panel of his own among four equal ones, his own coin slot, credits, continue and name in the
+  ranking, his column in the missions' tally, his picture after a boss, his walk in the ending, a fourth card in the
+  story and a fourth seat in the tank; and online matches of four.
+- **The stage viewer, one way** (`beat.h`'s `oneWay`): for a game that only ever scrolls on (Mercs draws the rows
+  coming in ahead, and its stages' own scrolling is not undone going back), the viewer goes along the way only and at
+  its end begins the stage again. In a vertical game, up and down move it along the way too (up goes on).
+- **The model viewer's larger sizes** (`beat.h`'s `largeLift`): how far above its feet they centre the character, 48 as
+  before; 0 centres it on the place the game's sources give, for a small character or a vertical game's, whose picture
+  lies on its side.
+- **Strider** (early; `games/strider`, set `strider`, CPS-1, USA, B-Board 89624B-2): Capcom's ninja of 1989, for one player or two
+  who take turns, at one machine or online. A start at any of 35 places in the five stages, score attack, the stage viewer
+  (any of those places, with nobody in it), a model viewer (Strider and 19 of those he meets), attract mode by its parts, hit boxes,
+  free play (the board's own), cheats (infinite health, lives and time, a sharper sword), the custom soundtrack with every song
+  named, the ranking kept from one play to the next and the board's switches on the Board page.
+- **Forgotten Worlds** (early; `games/forgottn`, set `forgottn`, CPS-1, World, and with it `forgottna`, World, and `forgottnuaa`,
+  USA): Capcom's flying soldiers of 1988, the first game on the CPS-1, for two players at one machine or online. The arcade's
+  stick, turned to aim, is two buttons, or a gamepad's right stick. Training mode at any of the nine stages or its boss, score
+  attack, caravan, boss rush, the stage viewer, **a model viewer** (the soldiers and 37 enemies and bosses: any shooting game can
+  have one now), hit boxes, free play (the board has none), a start at any stage, cheats (infinite vitality, a full purse,
+  enemies who fall in one hit), the custom soundtrack with every song named, the ranking kept from one play to the next and the
+  board's switches on the Board page.
+- **Marvel vs. Capcom, Cross Fever**: Start after a match is won gives the winner back at once, as on the board. It went
+  into a taunt first when held for more than a frame, which cost the time for another combo.
+- **Your own music on Android**: **Add music…** on a game's page, under Sound, copies the files you pick into that game's
+  soundtrack folder. The Choose… button that was there did nothing.
+- **A menu while watching a match**: Esc (or the gamepad's menu button) opens a menu for spectators, where it only asked
+  whether to stop: Network stats (the match's ping), text sizes, overlay opacity, names, chat, the picture and the sound.
+  Only your own screen changes, and the match goes on.
+- **The text over the game is larger, and you choose its size**: online names, network stats, notices, the FPS counter and
+  the timer were in tiny letters. **Overlay text** (Display) has Small, Medium (the usual), Large and Extra large, all made
+  of the game's own pixels, so they read on a CRT too. Every letter has a dark outline and the panels are a little darker.
+  A match's code is always Large or more. Chat text has the same sizes.
+- **Network stats take up less room**: Simple is one line at the bottom, the ping and how much it varies (JIT). Detailed adds
+  rollbacks and each player's delay and run-ahead, in words. The spectator count shows for a few seconds as someone comes
+  or goes, not all match.
+- **The online ping is the real one**: it could say 0 ms between players near each other, and be up to a frame (17 ms) off
+  for anyone, as each packet was timed when the game next read it. It is now timed as it comes.
+- **Network stats** show the jitter to a tenth of a millisecond.
+- **A better model viewer**: it is worked from a panel beside the character, with your controller. Step through an animation
+  a frame at a time (each with how long the game shows it), move the view, hide the panel, and save the picture or the
+  whole animation from it. Start hands you the character, and Start again gives the panel back. White, black, grey and green
+  backgrounds. The whole character is always seen (Stage in front is gone), and the viewer starts afresh each time. The
+  character stays in the middle while an animation plays.
+- **Three Wonders** (early; `games/3wonders`, set `3wonders`, CPS-1, World 910520): the three games of 1991 on one board, for one or two players,
+  at one machine or online: Midnight Wanderers (run and jump), Chariot (a shooter) and Don't Pull (a puzzle). A start at any stage of each,
+  hit boxes, score attack with a best score for each game, a stage viewer and a model viewer, attract mode by its parts, cheats, the
+  board's settings, the three rankings kept, the custom soundtrack.
+- **Model viewer, the Darkstalkers and the X-Men and Marvel games**: Play all no longer goes on to things that are not
+  animations, which made the character disappear for good or ended the round. Darkstalkers' Demitri had no animations at all.
+  In Darkstalkers and Night Warriors a throw no longer carries the character away. In Vampire Hunter 2 four of Demitri's,
+  which reset the game, are left out.
+- **Super Gem Fighter Mini Mix, model viewer**: the costumes are in their own colours (Sakura's bunny suit, Morrigan's nurse,
+  Ibuki's penguin), where they were drawn in the character's usual ones, and Play all goes through every animation: it
+  stopped at the first gap in a character's list, so many were never shown.
+- **Armored Warriors, model viewer**: on Stage 1 (1) it opens once the mech has landed, not with some fifteen seconds of empty
+  space first.
+- **QSound as the chip makes it.** On the board every voice goes through the chip's own filters and delays, which is what
+  gives QSound its wide stereo; the port only panned it between left and right. With the chip's program (`dl-1425.bin`, in
+  many ROM sets, or in a `qsound.zip` or `qsound_hle.zip` beside yours) the sound is now the same as that program's, sample
+  for sample. Without it the panning is as before. In every QSound game the echo is one sample longer, as on the chip. Save
+  states from before still load.
+- **View in 3D** (Capture, Scene export; every game, not online): the picture as it is now taken apart into flat cut-outs at
+  their own depths, in the game's own window: turn it, move it, pull it apart, hide a layer, take a photo. In a fight the
+  layers are the stage, each fighter and the panel, or the board's own. No browser, and nothing saved but the photos.
+- **Pang! 3** (early; `games/pang3`, set `pang3`, CPS-1, Europe 950601): Mitchell's game of 1995 of balloons to split, for one or two
+  players, at one machine or online: Beginner, Normal and Panic. A start at any of the fifty stages, hit boxes, score attack, a stage
+  viewer and a model viewer (the four hunters, and the four that get in their way), attract mode by its parts, cheats, the board's
+  settings, the custom soundtrack. The toolkit takes a classic CPS-1 with a settings memory (`eeprom=`), Pang! 3's security chip
+  (`scrambled=`) and graphics in pairs of chips (`halves`): docs/TOOLKIT.md.
+- **Play in 3D** (same page; Start or P in View in 3D): the game goes on like that, from the angle chosen, with the health
+  bars flat on the screen in the fighting games that tell them apart. Only the picture is changed. Not online.
+- **CRT DOS shaders** (Shader): three of Retro Crisis' presets, a sharp computer monitor made for a 4K screen: clean, dirty
+  (softer, the colours bleeding) and with scanlines.
+- **Mono sound** (Sound): left and right played together, the same in both ears, so that with one earbud in nothing is
+  missed. Recordings stay stereo.
+- **Willow** (early; `games/willow`, set `willow`, CPS-1, World): Capcom's 1989 game of the film, for one player or two in turn, at one
+  machine or online. A start at any of the six stages, hit boxes, score attack, attract mode by its parts, a stage viewer (with the last
+  castle's rooms) and a model viewer (Willow, Madmartigan and 22 of those they meet), free play (the board's own), cheats (infinite lives,
+  vitality and time, plenty of gold, full power, one-hit knockouts), the custom soundtrack with its songs named, the ranking kept from one
+  play to the next and the board's DIP switches on the Board page.
+- **Nemo** (early; `games/nemo`, set `nemo`, CPS-1, World 901130): Capcom's 1990 trip through Slumberland for one or two players, at one
+  machine or online. A start at any of the seven stages, hit boxes, score attack, attract mode by its parts, a stage viewer and a model
+  viewer (Nemo, Flip and 27 of those they meet), free play (the board's own), cheats (infinite lives, vitality and time, full power,
+  one-hit knockouts), the custom soundtrack with its songs named, the ranking kept from one play to the next and the board's DIP switches
+  on the Board page.
+- **Mega Twins** (early; `games/mtwins`, set `mtwins`, CPS-1, World 900619): Capcom's 1990 platform game for one or two players, at one
+  machine or online. A start at any round, hit boxes, score attack, attract mode by its parts, a viewer of the nine rounds and a model
+  viewer (the twins and 41 of those they meet), free play (the board's own), cheats (infinite lives, vitality, time and magic, full
+  power, one-hit knockouts), the custom soundtrack with its songs named, the ranking kept from one play to the next and the
+  board's DIP switches on the Board page.
+- **Magic Sword** (early; `games/msword`, set `msword`, CPS-1, World 900725): Capcom's climb of 1990 up the fifty floors of the
+  Dragon's Tower, for one or two players together, at one machine or online. A start at any floor, on either of the tower's two
+  ways, with a companion to match; score attack, the stage viewer (any floor with nobody on it), a model viewer (the heroes, the
+  eight companions and 24 of those they fight), attract mode by its parts, hit boxes, free play (the board's own), cheats
+  (infinite health, time and keys, a full gauge, one-hit knockouts), the custom soundtrack with its songs named, the ranking
+  kept from one play to the next and the board's switches on the Board page.
+- **Dynasty Wars** (early; `games/dynwar`, set `dynwar`, CPS-1, USA, B-Board 89624B-?): Capcom's 1989 battles on horseback for one or two
+  players, at one machine or online. A start at any stage, hit boxes, score attack, attract mode by its parts, a viewer of the eight stages
+  and a model viewer (the four heroes and 30 of those they meet), free play (the board's own), cheats (infinite men and time, free
+  tactics, full power, one-hit knockouts), the custom soundtrack with its songs named, the ranking kept from one play to the next and the
+  board's DIP switches on the Board page.
+- **Varth** (early; `games/varth`, set `varth`, CPS-1, World 920714): Capcom's vertical shooter of 1992, for one or two players
+  together, at one machine or online. Training mode, score attack, caravan, boss rush, attract mode, the stage viewer and a model
+  viewer (the two planes and 44 of those they fight), a start at any of the thirty areas, hit boxes, free play (the board's own),
+  cheats (invincibility, planes, bombs, full power, one-hit knockouts), the custom soundtrack with its songs named, the ranking
+  kept from one play to the next and the board's switches on the Board page.
+- **A model viewer for the shooters** (`shmup/model.cpp`), and a training mode for one whose player has a vitality and no ships.
+- **U.N. Squadron** (early; `games/unsquad`, set `unsquad`, CPS-1, USA): Capcom's horizontal shooter of 1989, for one or two
+  players together, at one machine or online. Training mode, score attack, caravan, boss rush, attract mode, the stage viewer and
+  a model viewer (the three pilots' planes and 43 of those they fight), a start at any mission, hit boxes, free play (the board's
+  own), cheats (vitality, special weapons, full power, a full purse, one-hit knockouts), the custom soundtrack with its songs
+  named, the ranking kept from one play to the next and the board's switches on the Board page.
+- Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
+
+- **Quiz & Dragons** (early; `games/qad`, set `qad`, CPS-1, USA 920701): Capcom's 1992 quiz game for one or two players, at one machine or
+  online: four heroes, nine boards, fifty opponents and 5,729 questions. A start at any stage, questions about one category, score
+  attack, attract mode by its parts, a viewer of the boards and a model viewer (the heroes and every opponent), free play (the
+  board's own), cheats (the right answer marked, fewer answers, one right answer wins, no clock, infinite vitality, the die), the custom
+  soundtrack with its songs named, the ranking kept from one play to the next and the board's DIP switches on the Board page. In
+  the toolkit, a classic CPS-1 board can have four buttons a player.
+
+- **Puzz Loop 2** (early; `games/pzloop2`, set `pzloop2`, CPS-2, Europe 010302): Mitchell's puzzle game of 2001 of balls that roll to the
+  middle, for one player or two against each other, at one machine or online, with its four modes (Stage, Panic, Versus, Power). A start
+  at any of the 45 stages of its map, score attack, attract mode, the stage viewer and a model viewer (the two gunners and the winged
+  beast), free play (the board's own), cheats (no game over, slower balls, fewer colours), the custom soundtrack with its songs named, the
+  three rankings kept from one play to the next and the board's settings on the Board page.
+
+- **Mighty! Pang** (early; `games/mpang`, set `mpang`, CPS-2, Europe 001010): Mitchell's game of 2000 of balls to split, for one or two
+  players together, at one machine or online, with its three modes (Tour, Panic, Expert). A start at any stage of the Tour, score
+  attack, attract mode, the stage viewer and a model viewer (the two hunters and three animals), hit boxes, free play (the board's own),
+  cheats (invincibility, lives, time, a weapon for good), the custom soundtrack with its songs named, the three rankings kept from one
+  play to the next and the board's settings on the Board page.
+
+- **Carrier Air Wing** (early; `games/cawing`, set `cawing`, CPS-1, World 901012): Capcom's 1990 shoot-'em-up (*U.S. Navy* in Japan), for one or
+  two players at one machine or online. Training mode, hit boxes, score attack, caravan, boss rush, attract mode, a stage viewer and a
+  model viewer (the three planes and 50 of those they fight), a start at any of the ten missions, free play (the board's own), cheats
+  (infinite fuel, special weapons that never run out, full power, a full purse, one-hit knockouts), the custom soundtrack with its songs
+  named, the ranking kept from one play to the next and the board's DIP switches on the Board page.
+
+- **The sticks can be given to any action**: each way of the right stick, and of the left one, in the launcher's
+  Controllers page and in the game's own Set up buttons. The right stick was not heard at all. A way of the left stick
+  given to something does that alone, so a stick can be turned a quarter for a screen held upright.
+- **Set up buttons in the launcher keeps the right stick**, which a layout saved before has not got (Reset to default, or
+  set it up again).
+- **Frame time graph** (Display, off by default): how long this machine works on each frame, as bars against the board's
+  own frame time, in the top right corner: green with time to spare, yellow, then red at the line where frames begin to
+  drop, so how close a game is to that shows while it still runs at full speed.
+- **A loading screen** while the game is run unseen to where something begins (straight to the title, a training session or
+  another mode's start, a viewer's stage, a long jump in a replay), in place of the game seen racing there.
+- **A red close button in the launcher**, always at its top right: with a gamepad, Right along the tabs gets to it. It was
+  there only in full screen, and not in Steam's game mode, so a gamepad alone could not close the launcher.
+- **Super Turbo, Cammy's stage**: the lower background no longer jumps sideways for a frame now and then. The port let the
+  game's mid-screen interrupt in late (docs/TIMING.md). Online, both players need this version.
+- **Custom music volume** (Sound): how loud a custom soundtrack plays beside the game's effects and voices, from 100% down to
+  off, changed as you play and kept for each game. It is on top of any `volume` in `soundtrack.ini`.
+- **Eco Fighters** (early; `games/ecofghtr`, set `ecofghtru`, USA 940215): Capcom's horizontal shoot-'em-up of 1994 on the
+  CPS-2, for two players at one machine or online, whose ships turn a weapon on an arm all the way round. Free play (the
+  board's own), straight to the title, a start at any of the seven stages, cheats (infinite ships, the arm at its highest
+  level, enemies who fall in one hit, invincibility for each player), training mode at any stage or its boss with the arm
+  you choose, the hit boxes of the ships, the enemies and their shots, score attack, caravan, boss rush, the stage viewer,
+  attract mode (all of it, or only the story, the title, the demonstrations, the arms or the high scores), the custom
+  soundtrack with every song named, the high scores kept from one play to the next and the board's settings on the Board
+  page.
+- **X-Men: Children of the Atom: Juggernaut, Magneto and Akuma on the character screen** (Hidden characters, Game page:
+  **Beside the grid**). They have a row of their own under the grid, with their faces, pictures and names: move down to
+  it and press any button, no code. Start held with a punch still works, and is what the choice **Hold Start** (On, before)
+  gives alone.
+- **X-Men: Children of the Atom: a computer opponent in the alternative modes no longer goes astray.** In survival, ring out
+  and the others the computer took player 2 over without the game's own preparation, and could stop the fighters being drawn
+  and the clock running.
+- **CPS+ 2.0 soundtracks** (by strygo, arcadepatches.com): put a game's `.cpk` packs in `soundtracks/` beside `settings.ini`, then
+  choose the recording and its volume on the Sound page. The board still plays the effects.
+- **The QSound games are quieter, as the board is**: their sound came out about 6 dB too loud. A custom soundtrack is louder
+  beside the effects than it was: `volume` in `soundtrack.ini` turns it down.
+- **Battle Circuit** (early; `games/batcir`, set `batcir`, Europe 970319), by TimeLincoln: Capcom's 1997 beat-'em-up for up
+  to four players at one machine or online (four on one chute in Enhanced), with Cyber Blue, Captain Silver, Yellow Iris,
+  Alien Green and Pink Ostrich. Free play (the board's own, kept in its settings memory), straight to the title, cheats
+  (infinite health, and infinite time: the stage's LIMIT TIME stands still), score attack, attract mode (all of it, or only
+  the story or the demonstrations), the custom soundtrack, and the board's settings on the Board page (players and chutes,
+  difficulty, lives, extra lives, continue, demo sound).
+- **X-Men: Children of the Atom from Japan's last ROM set** (`games/xmcotaj`, `xmcotaj`, 950105, and the USA, Asia, European
+  and Hispanic sets of that date), with everything the European release has, in that game's tile, in the **Version** list.
+  And **its English Restoration**, strygo's patch from [arcadepatches.com](https://arcadepatches.com/xmcota-restoration/):
+  the whole win quotes, story scenes, endings and Continue tips in English (`xmcotare`), or in Japanese with the same fixes
+  (`xmcotarej`). Its kit makes both from your own `xmcotaj` set.
+- **Marvel Super Heroes EX rc3, Marvel Super Heroes vs. Street Fighter EX rc8 and X-Men vs. Street Fighter EX rc3**
+  (strygo's 2026-12-14 releases) are the versions supported. The colour editor has X-Men's fifth colour for Storm and Rogue
+  (medium kick). Sets made with the earlier kits (rc2, rc7, rc2) still play. The new kits call two of them `mshex.zip` (it
+  was `mshexu.zip`) and `mshvsfexj.zip` (it was `mshvsfej.zip`); in `dat/cps2recomp.dat` and the launcher both keep the
+  names they had.
+- **Street Fighter Alpha 3 English Restoration rc8** (`sfa3ru`, `sfz3rj`) is the version supported: Guy's stage shows the US
+  Mega Man sign in English. Sets made with the rc7 kit still play.
+- **Street Fighter Alpha 3 MAX rc4 and Upper rc7** (strygo's 2026-12-20 releases; `sfa3max` and `sfz3dup`, `sfa3up` and
+  `sfz3up`) are the versions supported. The sets made with the earlier kits (MAX and Double Upper rc2, Upper rc5) still play,
+  so remake them only if you want the new release. Fixes in both include the jump-turn animation of T. Hawk, Guile, Fei
+  Long and Dee Jay, Shin M. Bison's intro against Rose, the life bars' colours and Evil Ryu's ending. In the USA sets,
+  Survival shows English ordinals and CUSTOM COMBO FINISH is in English.
+  MAX also takes HBMAME's zip, as Upper and Double Upper already did.
+- **Ultra Final Fighter** (early; `games/ffightsf2`, set `ffightsf2`, a mod of Final Fight): Final Fight with the cast of
+  Ultra Street Fighter II's backport, seventeen fighters and three secret forms, for one or two players. Their own strings,
+  specials and supers, a block, a character select with eight palettes each, and their own Street Fighter II endings,
+  played from the player's own `usf2u` set. Two more versions, each with the cast and moves its game has: **Super Final
+  Fighter Turbo** (`ffightst`, from `ssf2t`) and **Super Final Fighter** (`ffights2`, from `ssf2`). The sets are made from
+  the player's own ROMs by the [Super Final Fighter](https://github.com/TimeLincoln/super-final-fighter) builder.
+- **For ports of mods** (the toolkit): a CPS-1 set with more object tiles than 16 bits can number (`gfx_map` past 0x1FFFF
+  only); a beat-'em-up's own bars over the picture (`drawnBoxes`); a button panel with a place left empty; the other sets a
+  guest's board can be (`guest_sets`), a patched set as a guest (`GAME/SET`), and a mod's own patched sets as rows.
+- **Saves and settings from before are back**: a launcher update in December kept each game's things in a new folder and
+  began with an empty one, leaving the old folder unused. The old folder is now moved in, and where the game has been
+  played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
+- **Super Street Fighter II Turbo: Akuma on the character screen** (Hidden characters, Game page: **Beside the grid**). He has
+  his own place with his face, right of M. Bison: move there and press any button, no code. The three punches for Akuma
+  and two buttons for an old version still work, and are what the choice **Buttons** (On, before) gives alone. In the
+  Japanese and the USA and World sets.
+- **Dungeons & Dragons: Shadow over Mystara** (early; `games/ddsom`, set `ddsomu`, USA 960619, and `ddsomj` and
+  `ddsoma`, Japan and Asia 960619): Capcom's 1996 fantasy beat-'em-up for up to four players at one machine or online
+  (four on one chute in Enhanced), with the Fighter, the Cleric, the Elf, the Dwarf, the Thief and the Magic-User. Free
+  play (the board's own, kept in its settings memory), straight to the title, cheats (infinite health, infinite time:
+  the stage's clock and its HURRY UP stand still, and infinite silver), score attack, attract mode (all of it, or only
+  the story or the demonstrations), the custom soundtrack, the ranking kept from one play to the next, and the board's
+  settings on the Board page (players and chutes, difficulty, continue, demo sound).
+- **Dungeons & Dragons: Tower of Doom** (early; `games/ddtod`, set `ddtod`, Europe 940412): Capcom's 1993 fantasy
+  beat-'em-up for up to four players at one machine or online, with the Fighter, the Cleric, the Elf and the Dwarf, who
+  level up, shop and choose their way across the map. Free play (the board's own, which its test menu hides), straight to
+  the title, cheats (infinite health, infinite time: the stage's hidden clock that ends a game with TIME OVER, and
+  infinite silver), score attack, attract mode (all of it, or only the story, the demonstrations or the characters'
+  files), the custom soundtrack, the ranking kept from one play to the next, and the board's settings on the Board page
+  (players and chutes, difficulty, continue, demo sound and its five languages).
+- **Four players with four buttons each** (`board = cps2 four_buttons` in a game.cfg): Capcom's four-player cabinet
+  (MAME's `cps2_4p4b`) has each player's fourth button on the top line of its byte, players 1 and 2 at 804000 and 3
+  and 4 at 804010; the machine read players 3 and 4 there with three buttons, and nobody's fourth.
+- **Muscle Bomber Duo in widescreen** (Display page, off unless switched on): the whole game in 16:9. In a match more of
+  the ring and the crowd on each side, in all eight of the ladder's rings, and the wrestlers go to the wide picture's
+  edges (the camera waits as long before it follows them); the front corner posts and their ropes are drawn wherever the
+  wide picture shows them, and so are the wrestlers and everyone else who comes in from the sides. The entrances show
+  the arena right to its ends, their lasers and spotlights across the whole picture. The title, the select, the versus
+  screen, the results and the ratings have their backgrounds carried on to the sides, and the ending's bars, text box
+  and credits pages reach the picture's edges.
+- Added **Korean** to the launcher and in-game menus. Expanded Brazilian Portuguese and Spanish coverage
+  for the library, filters, game setup, controller help, online play and replays. The original arcade text is unchanged.
+
+- **Show side art folder**: a row on Display > Bezels and side art that opens the folder your own left.png,
+  right.png and split.png go in; a picture put there shows at once, without starting the game again.
+- **The King of Dragons** (early; `games/kod`, set `kod`, World 910805, and `kodj`, Japan 910805): Capcom's 1991
+  fantasy beat-'em-up on the classic CPS-1, for up to three players at one machine or online, or four with the port's own
+  fourth player (the Board page's Players: its panel among four of 12 columns, the title's four chutes), with the Elf,
+  the Wizard, the Fighter, the Cleric and the Dwarf. Free play (the board's own), straight to the title, a start at any of the
+  sixteen stages, cheats (infinite health, lives and time), score attack, attract mode (all of it, or only the title,
+  the demonstrations, the story and the characters, or the ranking), a stage viewer for every stage, the custom
+  soundtrack, the ranking kept from one play to the next and the board's DIP switches on the Board page.
+- **Capcom Sports Club: soccer co-op's switching, simpler**: a pass by one player hands its receiver to the other
+  the moment it is kicked, and Switch (the fourth button) takes the teammate nearest the ball; the defending
+  auto-switch is gone. By Chanh Allaux.
+- **Online: "I see them come in and they drop"**: joining often failed just after the two found each other ("Lost the
+  connection to the host", or the host back to waiting), and worked after some tries or with the other player hosting.
+  With both a direct way and the relay open, the two could each settle on another way in the first moment, the relay
+  being the faster one for some pairs, and then not know each other's packets. Now each knows the other by any of its
+  addresses, answers the way it was heard, and stays on the way the other confirmed; a player who can be heard
+  straight but can't hear straight is reached through the relay. The log says which way each was heard, and how far a
+  player who went quiet had come. A joining player who gives up tells the host at once.
+- **Right stick click** (the launcher's Controllers page): a click of a gamepad's right stick pauses the game, or opens
+  the chat online, which a click by accident did too. Set to Nothing, it does neither. As it was unless changed.
+- **Split and merged ROM sets of four games**: Super Puzzle Fighter II Turbo USA (`spf2tu`), Street Fighter Zero 2 Alpha
+  Japan (`sfz2alj`), X-Men Vs. Street Fighter Japan 960910 (`xmvsfjr3`) and 1941 USA (`1941u`) did not look in their
+  parent's zip, so a split set was refused ("the set has no pzf.04") with the parent beside it, and a merged one was not
+  found by its name. They do now, and CI checks that every game names its set's parent.
+- **Arcade sticks: the lever on the Controls pages**: a stick in its PC or analog mode sends its lever as the left
+  stick, and in 2.7.0 neither the in-game menu's new Controls tab nor the launcher's Controllers page heard it pushed
+  for Up, Down, Left or Right, so the directions "wouldn't set". Pushed the way the direction goes, the lever now ends
+  the wait with a note: it moves that direction already (the left stick always does), and the launcher's Controllers,
+  Set up buttons makes it the d-pad everywhere, the launcher too. Pushed another way, it says to press a button.
+  (recomp-common #206)
+- **Final Fight: hit boxes** (Cheats page): where each player, enemy, boss and thing can be hit (blue) and every attack
+  (red), drawn from the boxes the game tests, as its own test-mode overlay places them, with each picture's objects. A
+  score made with them on is still kept. The beat-'em-up toolkit has them for the other beat-'em-ups to take up.
+- **Final Fight**: every instruction of cerroverb's MAME traces ([ffight-disasm](https://github.com/cerroverb/ffight-disasm))
+  now runs translated (1,186 more), and the game's addresses are named from that disassembly.
+- **Capcom Sports Club in widescreen**: the rays behind WINNING TEAM after the tournament reach the picture's edges,
+  and the results after a soccer match no longer show specks of the match at their sides.
+- **Online play on the same network, no internet needed** (#751): a host's game says what it hosts on its network while
+  it waits, and the launcher's Online page lists those matches under **On this network**, joined straight at the host's
+  address; nothing goes through the online service. The host's waiting screen shows its address on the network, and
+  the join box (**Have a code or an address for a match?**) takes that address as well as a code. Before, a match could
+  only be found through the online service, so without it ("Couldn't reach the online service") two machines side by
+  side couldn't play. (recomp-common #202)
+- **ROM sets: why one won't do, in plain words** (#773): a set the launcher can't use now says what is wrong with it
+  instead of a missing file's checksum: a split set without its parent's zip (and which zip to add), an old set
+  without its `.key` file, another revision or region of the game, a hack or bad dump, or another game's set
+  (`launcher/src/romcheck.cpp`, `romcheck::explain`).
+- **Another dump of a graphics or samples file plays, with a warning** (#773): when a set's program, sound program and key
+  are right, a graphics or QSound samples file with another checksum is taken by its name if its size is right, and the
+  launcher says which. Online, a set with other samples meets only one with the same (`RomSet::differing`,
+  `machine/romsizes.h`, made by `tools/romdat.py`).
+
+## 2.7.0
+
+**Capcom Sports Club and Warriors of Fate, online co-op for three and four players, and controls you can change while
+playing.** Two new games join the collection: Capcom's soccer, basketball and tennis, with soccer co-op and golden goal,
+and Warriors of Fate for up to four. Every beat-'em-up now plays online with all its players, you can pick your side
+online, and the in-game menu has a Controls tab. strygo's Street Fighter Alpha 3 Upper, Night Warriors EX and Ultra
+Street Fighter II play as versions of their games, and Super Street Fighter II EX moves to rc16. **Online, both players
+need this version.**
+
+- **Capcom Sports Club** (`games/csclub`, set `csclub`, Europe 971017; early): Capcom's 1997
+  soccer, basketball and tennis on the CPS-2. **Sports** (Game page): all three, or one alone as a game of its own,
+  Kick Stars, Smash Stars or Dunk Stars, each with its name on the boot screen, its own title and attract mode, and Start
+  straight to its mode select. **Soccer co-op** (2P VS CPU: both players on one team against the computer, the fourth
+  button switching teammates, passes aimed at the other player, the cursor reading CO-OP) and **soccer golden goal**
+  (injury time 10 seconds at least, then the next goal wins and ends the match; in 1P, 2P VS and co-op), on in
+  Enhanced, as is **Free play**; **Extra teams**: every sport's secret team from the start, and soccer's 16 teams (the other regions'
+  Korea, Taiwan, USA, Australia and Singapore, and the UK and China). Kick Stars' markers point the way each player
+  scores. Widescreen (16:9, menus and matches), and cheats: Infinite time, Idle CPU team, Big heads, Giant
+  ball, the developers' Debug radar and Debug menu. Widescreen covers the screens' wipes, soccer's far city, basketball's
+  courts, dunks, three-pointers and flashes, and the intro's spotlights; near a stage's end the picture moves over
+  rather than show past it, and the score, GOAL! and the other announcements stay where the game puts them.
+- **Controls in the in-game menu**: a Controls tab with a section for each player and a row for each of the game's
+  actions, its key and gamepad button. Choose a row, then press the new key or button (or trigger): Esc leaves it as it
+  was, Backspace takes its key away, and Usual layout puts the player's back. The launcher's Controllers page's rules
+  hold (a gamepad input another of the player's actions had is swapped with it; a key is one player's only), and each
+  change is written to settings.ini and played with at once (`port/controls.h`). By Chanh Allaux.
+- **Armored Warriors: Free play is on in Enhanced**, as in the other games; Pure still starts with none.
+- **Shader settings while playing**: Display > Shader settings lists the shader's own settings (scanline strength, mask,
+  curve, brightness and the rest, as its maker named them) and changes the picture as you step them. Each shader keeps
+  its own, and Default puts a row back to the shader's value.
+- **The Punisher in widescreen, played through**: the 16:9 picture holds together from the first street to the ending. The
+  view keeps to each room and fight (no more seeing past a door or into the next train car), moves
+  with the scroll the board draws, and keeps still when a fight locks the camera; enemies come in from past the wide
+  picture, while doors, the parked car and other set pieces stay where the board puts them; the red flash, the bonus
+  round, the bus scene, Kingpin's room, the elevator and the building's fall fill the whole width; bosses and the
+  objects past the board's 256 sprites are no longer cut off at the strips.
+- **Preferred side online**: the Online page's **Preferred side** (No preference, Player 1, Player 2) picks the side you
+  play in a match of two, hosting or joining. A player with a preference gets it; both wanting the same side, it is
+  picked at random and the chat says so; neither, the host is player 1 as before. The host can still Swap sides.
+- **Online co-op of three and four in the beat-'em-ups**: Warriors of Fate, Cadillacs and Dinosaurs, Alien vs. Predator, Armored Warriors, Captain Commando and Final Fight Anniversary Edition play online with all
+  their players. **Players in the match** on the host's Online page (2 unless chosen) makes a match of 3 or 4, as many as
+  the Board page seats; each person on their own machine or two at one (People at this machine), side by side, in the
+  host's widescreen. Cadillacs and Dinosaurs with four players chosen no longer comes apart online at the match's start.
+- **Warriors of Fate** (`games/wof`, set `wof`, World 921031): Capcom's 1992 beat-'em-up on the CPS-1 with QSound,
+  Cadillacs and Dinosaurs' board. Three players, or four: the Board page's Players has "Four, a chute each" and "Four,
+  one chute", with four panels along the top, a purple "4P" at the character select and over the fourth as it comes in,
+  its own coin chute and credits under the title, its place in the ranking, and the enemies three would meet; online
+  too, four people on two to four machines. The port adds free play (the board's own coin mode), straight to the title,
+  a round to start at, the Board page (players and chutes, difficulty, lives, extend, continue, demo sound), cheats, the
+  kept ranking, attract mode show selection, score attack, the stage viewer, the model viewer, widescreen (the rounds
+  shown and played in 16:9, or with Invisible walls only shown), side art and a named custom soundtrack.
+- **Cadillacs and Dinosaurs online with four players chosen**: a match no longer comes apart at its start (frame 60). The
+  fourth player was switched on only after each frame, so the joining machine's first frame ran without it.
+- **Training mode: the dummy is one choice, and hit boxes have a page of their own.** The Dummy page's "Dummy does" picks
+  what player 2 does (Own controls, Stands, Crouches, Jumps, Record, Replay, Replay any slot, and Played by the game where
+  a game has it), where there were six switches that turned one another off; your old choice carries over. The new Hit
+  boxes page, under Training mode, has Show hit boxes and, for each kind of box (hurt, attack, projectile, push, throw), its
+  colour or Hidden.
+- **Quit to launcher, one key or button**: the launcher's Controllers page has a new row for it, empty until you give it
+  one. Pressed, the game quits at once and the launcher is back, as the menu's Quit game does.
+- **The mouse pointer hides while it is still**: two seconds after it last moved, in the game; it comes back as soon as
+  the mouse moves, and stays while the menu, the button setup or the CRT picture adjustment is open.
+- **Street Fighter Alpha 3 Upper and Street Fighter Zero 3 Double Upper**, strygo's backports to the arcade board from
+  [arcadepatches.com](https://arcadepatches.com/sfa3-upper-cps2/): Upper for the USA and Japan (`sfa3up` and `sfz3up`, rc5),
+  with Guile, Fei Long, Dee Jay, T. Hawk, Evil Ryu and Shin Akuma, and Double Upper, Alpha 3 MAX as Japan has it (`sfz3dup`,
+  rc2). They are versions of *Street Fighter Alpha 3*, with this port's online play, training, widescreen and fighting modes.
+- **The HBMAME zips of those three play too**, as well as the kits' FBNeo ones: their graphics and samples come as one file
+  each, which is taken apart as it is read.
+- **Alpha 3 MAX: the panel hides whole** in the endless battle and the other modes that hide it: player 1's bar and the new
+  fighters' faces stayed.
+- **Captain Commando: Choose any character** (Game tab, off as the board is): a player select before the first stage, for
+  all four players. The board gives each player the character of their place when it is set for four; its select is only
+  for cabinets of two or three. Coming in later or continuing, you choose in your panel at the top.
+- **Night Warriors EX**, strygo's new version of Night Warriors from
+  [arcadepatches.com](https://arcadepatches.com/nwarr-ex/) (`nwarrex`, and `nwarrexj` in Japanese, rc1): a console mode (Arcade,
+  Versus, Training and Options) and the first Darkstalkers' music, colours and scenery, as a version of *Vampire Hunter*, with
+  this port's online play, training, widescreen and fighting modes. Its kit makes the sets from your own `vhuntj` and `vampj`.
+- **Covers as side art**: two more choices on the Side art picture row (Display > Bezels and side art)
+  (recomp-common #189). **Cover** shows the cover the launcher shows for the game on both sides of the picture, and **Two
+  covers** its next cover on the right. The covers are the ones the launcher downloads (Tools > Covers), or your own; a
+  game downloads nothing itself. Games with no pictures of their own (Armored Warriors, Mars Matrix and the
+  Slam Masters series) now have Side art's On and Split too.
+- **Launcher: messages from the developer**: news about the port (online play being down, say) in a strip like the new
+  version's, with Dismiss until the launcher is next opened, or for good with "Do not show again". Read from GitHub when
+  the launcher opens, with the update check, and switched off with it.
+- **Ultra Street Fighter II**, strygo's backport of the Switch game to the arcade board from
+  [arcadepatches.com](https://arcadepatches.com/usf2-backport/), USA and Japan (`usf2u` and `usf2j`, rc9): a version of
+  *Super Street Fighter II Turbo* with Evil Ryu, Violent Ken and Akuma to choose, a colour select and a stage select, the
+  Switch game's sounds and endings, and a console mode, with this port's online play, training, widescreen and fighting
+  modes. Its kit makes the sets from your own `ssf2xj` set and Switch game. Custom colours and Hidden characters are not in
+  its menu: it has its own colours and places for them.
+- **Armored Warriors' cover downloads**: the launcher asked for its flyer under a name the server doesn't have.
+- **strygo's 2026-12-11 releases: Street Fighter Alpha EX rc5, Street Fighter Alpha 2 EX rc6 and Street Fighter Alpha 2
+  Gold rc10** (`sfaexu`, `sfa2ex` and `sfa2g`) are the versions supported, in place of rc4, rc5 and rc9: make the sets
+  again with the new kits. Their news: a stage select after the character select in Alpha EX's and Alpha 2 EX's Versus and
+  Training; in Alpha 2 EX and Alpha 2 Gold, stage music that follows the stage (other fighters' stages no longer play
+  Cammy's theme) and the K.O. ring drawn again; and English win quotes, story and endings in variable-width lettering in
+  all three. The sets of the releases before are no longer played.
+- **Set up buttons during an online match**: the match's own menu (Esc) has it now, on its Match tab. It changes only
+  your own buttons, at once, and the match goes on meanwhile (a mode you play together waits).
+- **Super Street Fighter II EX rc16** (strygo's 2026-12-12 release; `ssf2tuc` and `ssf2xuc`) is the version supported,
+  in place of rc15: make the sets again with the new kit. Its news: the endings play in full again, EX CONFIGURATION has
+  SUPER SELECT (choose the Turbo or the Super version from a menu after the fighter), and Versus shows each player's
+  wins, losses and draws.
+
+### Fixed
+
+- **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
+  forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
+  which such a window refuses at any size but its own.
+- **Older patch releases still play**: a set made with an earlier kit of a strygo patch (arcadepatches.com) keeps working
+  when a new release comes out, beside the new one: Street Fighter Alpha 2 EX rc5 and rc6, Alpha EX rc4 and rc5, Alpha 2
+  Gold rc9 and rc10, Super Street Fighter II EX rc15 and rc16, Alpha 3 MAX rc1 and rc2, and the release before the
+  latest of each Vampire Savior, Vampire Hunter 2 and Vampire Savior 2 Arrange and English set. The kits' pages offer
+  only the newest, so a set made before an update could otherwise no longer be played.
+
 ## 2.6.0
 
 **Armored Warriors, Final Fight Anniversary Edition and Super Puzzle Fighter II X', four players in Alien vs. Predator

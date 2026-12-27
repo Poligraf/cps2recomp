@@ -10,6 +10,7 @@
 
 #include "guest_stages.h"
 #include "../../runtime/lift.h"
+#include "wide_stages.h"
 
 #include <array>
 
@@ -39,6 +40,9 @@ inline cps2recomp::guest_stages::Guest Description() {
     Guest d;
     d.id = "ssf2t";
     d.stageNames.assign(kStageNames.begin(), kStageNames.end());
+    d.planes.resize(kStageNames.size());
+    d.planes[ssf2t_wide::kCammys] = {{{ssf2t_wide::kCammysPlanes[0][0], ssf2t_wide::kCammysPlanes[0][1]}, {0, 0},
+                                      {ssf2t_wide::kCammysPlanes[1][0], ssf2t_wide::kCammysPlanes[1][1]}}};
     d.credits = 0xFF82E9;
     d.playersIn = 0xFF82F0;
     d.setStage = [](cps2recomp::M68K &c, int stage) { c.bus.Write16(0xFF8C4E, static_cast<uint16_t>(stage)); };

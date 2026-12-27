@@ -102,7 +102,7 @@ joining side's menu pausing both, and a start over, each on the same frame on bo
 ## Input
 
 - `--auto SEED[:FROM]`: made-up play (coins, start, sticks and buttons at random); the same seed
-  gives the same run.
+  gives the same run. With `--movie` too, the movie plays up to FROM and the made-up play goes on from there.
 - `--record FILE` / `--movie FILE`: what the players held, by frame.
 - `tools/explore.sh FIRST RUNS FRAMES`: made-up play in several runs side by side, adding what
   they find to the entries file.
@@ -121,6 +121,14 @@ against the board itself (jtcps2, simulated) is in [TIMING.md](TIMING.md).
 - `CPS2RECOMP_UNMAPPED=1`: reads and writes of addresses nothing answers at.
 - `work/<id>/program.lst`: the disassembly of everything the translator decoded (`>` marks a
   block's start).
+
+## The QSound chip (`tools/reference/qsound`)
+
+`sound/qsound.cpp` does what the program inside the chip does, and with that program's own tables (`dl-1425.bin`, read from
+the player's ROM set when it is there) its output is meant to be the same, sample for sample. `compare.sh` proves it for a
+game: it plays the game, keeps every write to the chip and when it came, and gives them to both `sound/qsound.cpp` and the
+chip's program run on a model of its DSP (jotego's jtdsp16, not in this repository; `build.sh`). It needs Verilator, the
+player's own set and `dl-1425.bin`.
 
 ## The sound driver (`--sound`, `make check-sound`)
 

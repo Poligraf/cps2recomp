@@ -73,7 +73,7 @@ namespace {
 bool LoadGuest(const GuestGame &game, const std::string &path, std::string &error) {
     One &one = Named(game.id);
     RomList list = ParseRomList(game.program, game.graphics, game.soundProgram, game.samples, game.key, game.set,
-                                *game.parent ? game.parent : game.set, game.board, game.cpsB);
+                                *game.parent ? game.parent : game.set, game.board, game.cpsB, game.others);
     // (its board's facts, read as the port reads the game's own: port/main.cpp, Port::Init)
     if (!ParseGfxMap(game.gfxMap, list.board)) {
         error = std::string(game.id) + "'s gfx_map cannot be read";

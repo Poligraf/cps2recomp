@@ -12,6 +12,9 @@
 // made, and again after a reset. It is done before every frame the board runs, shown or not (run-ahead), from what does
 // not change while the board runs, so a frame run twice is the same twice. Never in an online match, a match replay or
 // a movie: there the game has its own table, and nothing of it is kept (Port::ScoresOn).
+//
+// A game that makes its table in the very frame it puts a new score in it has a hook of its sources, on what comes after
+// the making, call ScoreTable::MadeNow(): the kept one is put in there and then.
 #pragma once
 
 #include "game.h"
@@ -52,6 +55,7 @@ public:
             m_ranges.clear();
             return table.empty();
         }
+        Declared() = this;
         m_default = Hex(crc);
         std::istringstream h(high);
         std::string at, first;
@@ -83,6 +87,7 @@ public:
     }
     // Before a frame: the kept table put in where the game has just made its own
     void BeforeFrame() {
+        m_on = true;
         const std::vector<uint8_t> now = Table();
         if (IsDefault(now)) {
             m_made = true;
@@ -93,10 +98,17 @@ public:
             m_made = false; // (the work RAM cleared: a reset, the game's table still to be made)
         }
     }
+    // In a frame, by the game's sources: the game has just made its table (nothing where no ranking is kept now)
+    static void MadeNow() {
+        if (Declared() && Declared()->m_on) {
+            Declared()->BeforeFrame();
+        }
+    }
     // After a frame the player saw (not run-ahead's): `fair` false where a score may not be kept (a cheat on, a mode of
     // the port's). A table that changes in such a frame is not the board's own game's, nor is any made on top of it, so
     // nothing is kept until the board starts again (or the kept table is put back)
     void AfterFrame(bool fair) {
+        m_on = false;
         if (!m_made || m_spoiled) {
             return;
         }
@@ -150,9 +162,14 @@ private:
     std::vector<uint8_t> m_kept; // (none: no score made yet)
     std::vector<uint8_t> m_seen; // (what the last look found)
     std::vector<uint8_t> m_fair; // (the table as the last fair frame left it)
+    bool m_on = false;           // (a frame of the player's own play runs)
     bool m_made = false;         // (the game has made its table since the board started)
     bool m_spoiled = false;      // (a score made with a cheat on or in a mode is in the table)
 
+    static ScoreTable *&Declared() {
+        static ScoreTable *declared = nullptr;
+        return declared;
+    }
     static bool Reachable(uint32_t address) {
         return address >= 0xFF0000 || (address >= kVideoRamLow && address < kVideoRamHigh);
     }

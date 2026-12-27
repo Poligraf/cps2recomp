@@ -8,7 +8,7 @@ QSound) for macOS, Linux (Steam Deck included) and Windows, made by static recom
 [*Saturday Night Slam Masters*](../slammast/README.md), all team matches, two wrestlers against two.
 
 > **Early.** Matches play, here and online, and the code is checked instruction by instruction. It doesn't have most of what
-> the collection's other games have yet (widescreen, modes, the Board page), and nobody has played it through by hand.
+> the collection's other games have yet (modes, the Board page), and nobody has played it through by hand.
 
 **No game files are included.** You need your own copy of the game: the arcade ROM set `mbombrd` (World 931206), from a
 board you own. This project cannot help you get one.
@@ -20,6 +20,8 @@ are trademarks of Capcom.
 
 ![A team match](../../docs/screenshots/mbombrd/play.png)
 
+![A four-player match in widescreen](../../docs/screenshots/mbombrd/widescreen-match.png)
+
 ## What it is
 
 The game's 68000 program and Z80 sound program are translated ahead of time into C++ and compiled into the port.
@@ -27,6 +29,9 @@ What the program expects of the board is code written for this project, not an e
 players' inputs, the settings memory and the QSound chip.
 
 - **Up to four players**, each with a keyboard layout or a gamepad of their own, and online.
+- **Widescreen**: the whole game in 16:9. In a match more of the ring and the crowd on each side, and the wrestlers can
+  go to the wide picture's edges; the entrances show the arena to its ends, and the screens between matches and the
+  ending have their backgrounds carried on to the sides.
 - **Free play**, and straight to the title.
 - **Cheats**: infinite health, infinite time, and worn out in one hit (for wrestlers the computer plays).
 - The board's own settings are in its test menu (the in-game menu's **Test menu**).

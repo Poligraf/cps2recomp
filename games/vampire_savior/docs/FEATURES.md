@@ -19,12 +19,10 @@ board does not have. Each mode has a page there with a Start row and its choices
   notices, the introduction, the title, two fights and the rankings. Start or a coin ends it.
 - **Stage viewer**: the stage chosen with nobody on it and no panel. The stage's own pieces move
   as in a fight. Left and right scroll it, or it scrolls by itself from end to end and back.
-- **Model viewer**: one character by itself, on a stage or on plain white or black, with no panel. It
-  stands as in a fight, and player 1's controls move it; or it goes through one of its animations over
-  and over (they are named by the game's three lists of them and a number: A34. Left and right go to the one
-  before and the one after, and the name is shown for two seconds when it changes). Drawn from a quarter of its size to 25 times, at full
-  speed or in slow motion, an animation starting again at once or after up to ten seconds. "Reset
-  options" puts the page's choices back.
+- **Model viewer**: one character by itself, on a stage or a plain colour, from a quarter of its size to 25 times, with a
+  panel beside it worked by player 1's controls: its animations (named by the game's three lists of them and a number:
+  A34), played, stepped a frame at a time or all in turn, and saved as pictures. Start hands you the character, and gives
+  the panel back.
 - **Colour editor**: the model viewer's character with a panel at the right, worked with player 1's
   controls (up and down choose a row, left and right change it): the character, background and size,
   what it does (its own Animation choice: standing in the game's idle unless changed, or any of its
@@ -69,13 +67,12 @@ board does not have. Each mode has a page there with a Start row and its choices
 | Stage viewer: Scrolling | `viewer_scroll` | How the viewer moves across the stage. Choices: With the stick, Slow (a pixel every four frames), Medium, Fast (a pixel a frame). |
 | Stage viewer: Music | `viewer_music` | The tune that plays in the viewer. Choices: The stage's own, any stage's, Character select. |
 | Model viewer: Character | `model_character` | Who is shown. Changing it while viewing goes to the new one. |
-| Model viewer: Background | `model_background` | Any of the twelve stages, White or Black. |
-| Model viewer: Stage in front | `model_foreground` | In front (what the stage has in front of the fighters stays in front of the character, as in a fight: only at the character's own size, and not in the colour editor) or Behind. |
+| Model viewer: Background | `model_background` | Any of the twelve stages, White, Black, Grey or Green. |
 | Model viewer: Size | `model_size` | Choices: 1x, 1.5x, 2x, 3x, 4x, 6x, 8x, 12x, 16x, 25x, 0.25x, 0.5x, 0.75x. |
-| Model viewer: Animation | `model_animation` | Standing (you control it), or one of the character's animations, named by the game's list and a number: A0 to A255, B0 to B255, C0 to C255 (a character has fewer; the ones it has not got are passed over). |
-| Model viewer: Speed | `model_speed` | Full, 1/2, 1/4 or 1/8: slow motion for the viewer (the menu's own speed slows it further). |
+| Model viewer: Animation | `model_animation` | Standing, or one of the character's animations, named by the game's list and a number: A0 to A255, B0 to B255, C0 to C255 (a character has fewer; the ones it has not got are passed over). |
+| Model viewer: Speed | `model_speed` | Full, 1/2, 1/4 or 1/8: the animations, and the game while you play as the character. |
 | Model viewer: Repeat after | `model_repeat` | How long an animation's last frame is held before it starts again: at once, or 1 to 10 seconds. |
-| Model viewer: Play all | `model_all` | Every animation the character has, one after another: each shown once (its last frame held for "Repeat after"), then the next, round from the last to the first. Left and right still step through them. |
+| Model viewer: Play all | `model_all` | Every animation the character has, one after another, from the one chosen. |
 
 ## Game
 
@@ -142,23 +139,27 @@ Its own page on the in-game menu's first page. Online, the match is on the host'
 | Start over at | `restart_at` | Where "Start over" puts the players: the middle or a corner, player 1 on the left or (swapped) on the right. Choices: Middle, Left corner, Right corner, Middle, swapped, Left corner, swapped, Right corner, swapped. |
 | Combo readout | `damage_readout` | Under the bar of the player hit: what the hit took off; for a combo (hits landing before the player is free again) the hits and the damage; how much of it is lost for good and how much comes back; the round's best. |
 | Input display | `input_display` | Shows what each player presses and for how many frames: the stick as a keypad number (5 is the middle, 6 right, 2 down), then the buttons. |
-| Hit boxes | `hit_boxes` | Draws the boxes the game tests: where a player can be hit (blue), attacks (red; orange for things thrown), and the boxes that keep the players apart (green). |
 | Frame data | `frame_data` | After a move: the step it can first hit on (startup), how many it can hit for (active) and how many follow before the player can act (recovery). After a hit or a guarded one: who can act first, by how many steps (+: the attacker). |
 | Frame meter | `frame_meter` | A row of cells for each player, one for every step of the game: green before a move can hit, red while it can, blue after; yellow reeling from a hit, light blue from a guarded one; grey in the air. |
 | Health refills | `health_refill` | A player's health comes back when they have not been hit for a moment. |
 | Clock runs | `training_clock` | The round's clock counts down in a training session, and starts again from full at its last second (nobody loses on time). Off: the clock stands still. |
 | Gauge refills | `gauge_refill` | Both players always have special gauges to spend (ES moves, EX moves, Dark Force). |
 
+## Hit boxes
+
+| Feature | Name in `settings.ini` | What it does |
+| --- | --- | --- |
+| Show hit boxes | `hit_boxes` | Draws the boxes the game tests over the picture: where a player can be hit (blue), attacks (red; orange for things thrown), and the boxes that keep the players apart (green). Each kind below can be given a colour of its own, or hidden. |
+| Hurt boxes | `hit_box_hurt` | Where each player can be hit. Choices: Blue, Red, Orange, Green, Yellow, Pink, Cyan, Purple, White, Hidden. |
+| Attack boxes | `hit_box_attack` | Each player's attacks, on the frames they can hit. Choices: Red, Blue, Orange, Green, Yellow, Pink, Cyan, Purple, White, Hidden. |
+| Projectile attacks | `hit_box_shot` | The attacks of what the players throw: fireballs and the like. Choices: Orange, Blue, Red, Green, Yellow, Pink, Cyan, Purple, White, Hidden. |
+| Push boxes | `hit_box_push` | The bodies that keep the players apart. Choices: Green, Blue, Red, Orange, Yellow, Pink, Cyan, Purple, White, Hidden. |
+
 ## Dummy
 
 | Feature | Name in `settings.ini` | What it does |
 | --- | --- | --- |
-| Stands | `dummy_stand` | Player 2 stands still, whatever its controls do. |
-| Crouches | `dummy_crouch` | Player 2 crouches. |
-| Jumps | `dummy_jump` | Player 2 jumps on the spot, again and again. |
-| Record | `dummy_record` | Player 1's controls work player 2, and what they do is recorded in the slot chosen (20 seconds at most). Switch to Replay when done. |
-| Replay | `dummy_replay` | Player 2 does what was recorded in the slot chosen, over and over. |
-| Replay any slot | `dummy_replay_any` | Player 2 does what was recorded, over and over, each time from a slot picked at random. |
+| Dummy does | `dummy_does` | What player 2 does in a training session. Own controls: whatever its controls do. Stands, Crouches, Jumps (again and again): that, whatever its controls do. Record: player 1's controls work player 2, and what they do is kept in the slot chosen (20 seconds at most); switch to Replay when done. Replay: player 2 does the recording over and over (any slot: each time from one picked at random). Choices: Own controls, Stands, Crouches, Jumps, Record, Replay, Replay any slot. |
 | Recording slot | `dummy_slot` | Which of three recordings Record makes and Replay plays. Choices: 1, 2, 3. |
 | Recording starts | `dummy_record_start` | When Record begins to keep what player 1 does: at once, or after counting down one or three seconds, in which player 1's controls already work player 2 (to put it where the recording should start from). Choices: At once, After 1 second, After 3 seconds. |
 | Replays start | `dummy_replay_start` | Where Replay and the answer with the recording start: at the first thing pressed, without the standing about before it (for an answer on the first frame it can act); or as recorded, with that wait kept (for an answer that waits, or a timing). The standing about after the last press is never kept. Choices: At the first press, As recorded. |

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "ddtod"
+title = "Dungeons & Dragons: Tower of Doom"
+series = ["Dungeons & Dragons"]
+released = "1993"
+developer = ["Capcom"]
+board = "cps2"
+genre = "beat-em-up"
+players = { max = 4, simultaneous = true, coop = true, versus = false }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 4 }
+status = "complete"
+features = ["online", "rollback", "soundtrack", "side-art", "modes", "crt", "save-states"]

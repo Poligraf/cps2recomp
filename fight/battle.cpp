@@ -131,14 +131,16 @@ namespace {
     bool OwnMaster(uint32_t player) {
         return d.ownMaster ? d.ownMaster(player) : Ram8(player + d.control) == d.controlOwn;
     }
+    // The record of a player's partner now, in a tag-team game (0: not one)
+    uint32_t Partner(int n) {
+        return d.partnerAt ? d.partnerAt(n) : d.partner ? Player(n) + d.partner : 0;
+    }
     // Who plays a player, told to the game (and to its partner's record, in a tag-team game)
     void SetComputer(int n, bool computer) {
         const uint8_t value = static_cast<uint8_t>(computer != d.computerIsZero ? 1 : 0);
         SetRam8(Player(n) + d.computer, value);
-        if (d.partnerAt) {
-            SetRam8(d.partnerAt(n) + d.computer, value);
-        } else if (d.partner) {
-            SetRam8(Player(n) + d.partner + d.computer, value);
+        if (const uint32_t partner = Partner(n)) {
+            SetRam8(partner + d.computer, value);
         }
     }
     MatchWanted &Wanted() {
@@ -238,6 +240,7 @@ namespace {
         std::array<uint8_t, battle::kMostRecord> flight = {}; // and its record as it was on the old stage
         // The team battle: each side's fighters in the order they come on, how many it has, which is on now (the
         // number knocked down), and the side whose fighter stays on with what health it had left (-1: neither)
+        // (survival in a tag-team game: team[0][1] is the player's partner, kept[0][1] and keptCeiling[0][1] its health)
         int32_t team[2][kTeamMost] = {{-1, -1, -1}, {-1, -1, -1}};
         int32_t teamColours[2][kTeamMost] = {}; // (each a set of its character's colours no other of it in the match has)
         int32_t teamSize = 2;
@@ -312,14 +315,23 @@ namespace {
     // the same number of samples)
     struct Stream {
         std::vector<int16_t> waiting;
+        std::vector<int16_t> music; // (its soundtrack pack's recording, at twice the board's rate or so: Machine::MixMusic)
         void Start() {
             waiting.assign(kSoundAhead * 2, 0);
+            music.assign(kSoundAhead * 4, 0);
         }
-        void Add(const std::vector<int16_t> &sound) {
-            waiting.insert(waiting.end(), sound.begin(), sound.end());
+        void Add(const Made &made) {
+            waiting.insert(waiting.end(), made.sound.begin(), made.sound.end());
+            music.insert(music.end(), made.music.begin(), made.music.end());
         }
-        // Mixed into `sound` (as many samples as it has), `gain` of 256
-        void Mix(std::vector<int16_t> &sound, int gain) {
+        void Unheard() { // (what has been made is not heard: only the little kept in hand stays)
+            waiting.resize(kSoundAhead * 2);
+            music.resize(kSoundAhead * 4);
+        }
+        // Mixed into `sound` (as many samples as it has), `gain` of 256, and the recording into the machine's, whose own is
+        // at `own` of 256
+        void Mix(Machine &machine, std::vector<int16_t> &sound, int gain, int own = 256) {
+            machine.MixMusic(music, gain, own);
             if (waiting.size() < sound.size()) {
                 waiting.resize(sound.size(), 0);
             }
@@ -640,6 +652,16 @@ namespace {
     FILE *Log() {
         static FILE *log = getenv("CPS2RECOMP_BATTLE_LOG") ? stderr : nullptr;
         return log;
+    }
+    // ... and survival's player as a match is decided and as the next begins: each character and its health
+    void LogSurvivor(const char *when) {
+        if (!Log()) {
+            return;
+        }
+        const uint32_t partner = Partner(0);
+        fprintf(Log(), "survivor %s score=%d on=%d health=%d partner=%d partner_health=%d\n", when, g.score, Ram8(Player(0) + d.character),
+                static_cast<int16_t>(Ram16(Player(0) + d.health)), partner ? Ram8(partner + d.character) : -1,
+                partner ? static_cast<int16_t>(Ram16(partner + d.health)) : 0);
     }
     // (for tests, CPS2RECOMP_COACH=MASK: the sides the game plays that are coached, 3 both; 0: the game's play alone)
     bool Coached(int side) {
@@ -1193,6 +1215,9 @@ namespace {
         Wanted().characters[0] = g.characters[0];
         Wanted().characters[1] = g.characters[1];
         Wanted().colours[0] = g.colours;
+        // (a tag-team game's second character, once the player has chosen it: without it the game chose another for the
+        // next match, issue #335)
+        Wanted().partners[0] = g.kind == Kind::Survival ? g.team[0][1] : -1;
         if (g.kind == Kind::Team) {
             for (int side = 0; side < 2; side++) {
                 Wanted().colours[side] = g.teamColours[side][std::min(g.on[side], g.teamSize - 1)];
@@ -1248,6 +1273,9 @@ namespace {
                 }
                 if (Chooses() && d.colours) {
                     g.colours = Ram8(Player(0) + d.colours);
+                }
+                if (g.kind == Kind::Survival && Partner(0)) {
+                    g.team[0][1] = Ram8(Partner(0) + d.character);
                 }
                 if (Layered()) {
                     d.playSound(d.tuneOff); // (the music is the stage's, from its own machine)
@@ -1460,7 +1488,7 @@ namespace {
             Give(machine, fighters);
             return;
         }
-        g_backSound.Add(back.sound);
+        g_backSound.Add(back);
         bool nextShown = false;
         if (g.backNext) {
             const bool wasReady = g_backNext.ready;
@@ -1479,12 +1507,12 @@ namespace {
                 }
             }
             if (wasReady) {
-                g_backNextSound.Add(next.sound);
+                g_backNextSound.Add(next);
                 nextShown = true;
             }
         }
         if (!fighting) {
-            g_backSound.waiting.resize(kSoundAhead * 2); // (not heard yet)
+            g_backSound.Unheard(); // (not heard yet)
             Give(machine, fighters);
             return;
         }
@@ -1527,9 +1555,9 @@ namespace {
         fighters.picture = back.picture;
         g_backShown = !nextShown || nextGain == 0; // (a stage alone: not two faded or side by side)
         // The sound: the fighters', and the stages' music, one fading into the other
-        g_backSound.Mix(fighters.sound, 256 - nextGain);
+        g_backSound.Mix(machine, fighters.sound, 256 - nextGain);
         if (nextShown) {
-            g_backNextSound.Mix(fighters.sound, nextGain);
+            g_backNextSound.Mix(machine, fighters.sound, nextGain);
         }
         // The next stage is all there is: it is the stage now
         if ((g.way == kStageShuffle && g.blend >= kBlend) || (g.way == kStageScroll && g.slide >= Across())) {
@@ -1707,8 +1735,8 @@ namespace {
             g.landed = g.dropped && !d.inAir(Player(0));
         });
         RunStage(machine, g_dropBack, g.dropStage, g.dropCameraX, g.dropCameraY, &stage);
-        g_dropSound.Add(fighters.sound);
-        g_dropBackSound.Add(stage.sound);
+        g_dropSound.Add(fighters);
+        g_dropBackSound.Add(stage);
 
         const int up = height - shown / 256;
         if (old.picture.size() == stage.picture.size()) {
@@ -1725,8 +1753,8 @@ namespace {
         for (int16_t &sample : old.sound) {
             sample = static_cast<int16_t>(sample * (256 - gain) / 256);
         }
-        g_dropSound.Mix(old.sound, gain);
-        g_dropBackSound.Mix(old.sound, gain);
+        g_dropSound.Mix(machine, old.sound, gain, 256 - gain);
+        g_dropBackSound.Mix(machine, old.sound, gain);
         for (uint32_t &pixel : old.picture) {
             pixel &= 0xFFFFFF; // (the stages' marks gone, when the fighters were not laid over them: Over)
         }
@@ -1899,6 +1927,7 @@ namespace {
                 } else if (g.kind == Kind::Team) {
                     TeamDecided(result);
                 } else if (g.kind == Kind::Survival) {
+                    LogSurvivor(result == 1 ? "won" : "lost");
                     if (result != 1) {
                         g.phase = Phase::Over;
                         if (g.score > FeatureValue("survival_best") && !RunningAhead()) { // (a best is the frame's own, not run-ahead's)
@@ -1906,12 +1935,20 @@ namespace {
                         }
                     } else {
                         g.score++;
-                        const auto left = [](uint32_t which) {
-                            const int now = static_cast<int16_t>(Ram16(Player(0) + which));
+                        const auto left = [](uint32_t record, uint32_t which) {
+                            const int now = static_cast<int16_t>(Ram16(record + which));
                             return std::min<int>(std::max(now, 0) + d.healthBack, d.healthFull);
                         };
-                        g.health = left(d.health);
-                        g.ceiling = d.ceilingShown ? g.health : std::max(left(d.healthCeiling), g.health);
+                        g.health = left(Player(0), d.health);
+                        g.ceiling = d.ceilingShown ? g.health : std::max(left(Player(0), d.healthCeiling), g.health);
+                        if (const uint32_t partner = Partner(0)) {
+                            // (a tag-team game: the side goes on as it stands, whoever is on first and the other
+                            // resting, each with what health it had left)
+                            g.characters[0] = Ram8(Player(0) + d.character);
+                            g.team[0][1] = Ram8(partner + d.character);
+                            g.kept[0][1] = left(partner, d.health);
+                            g.keptCeiling[0][1] = d.ceilingShown ? g.kept[0][1] : std::max(left(partner, d.healthCeiling), +g.kept[0][1]);
+                        }
                         g.characters[1] = AnyCharacter(g.characters[1]);
                     }
                 } else {
@@ -1944,6 +1981,11 @@ namespace {
                     SetRam16(Player(stays) + d.health, static_cast<uint16_t>(g.health));
                     SetRam16(Player(stays) + d.healthCeiling, static_cast<uint16_t>(g.ceiling));
                 }
+                if (g.kind == Kind::Survival && Partner(0)) {
+                    SetRam16(Partner(0) + d.health, static_cast<uint16_t>(g.kept[0][1]));
+                    SetRam16(Partner(0) + d.healthCeiling, static_cast<uint16_t>(g.keptCeiling[0][1]));
+                }
+                LogSurvivor("begins");
                 if (Layered()) {
                     d.playSound(d.tuneOff);
                 }

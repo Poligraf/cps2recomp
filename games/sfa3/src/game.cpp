@@ -30,6 +30,10 @@ void RegisterTraining(); // training.cpp
 void RegisterCourt();    // court.cpp (before the battle's: its page is among theirs)
 void RegisterBattle();   // battle.cpp
 void RegisterChoosing(); // choosing.cpp
+void RegisterDramatic(); // dramatic.cpp
+void RegisterTeams();    // teams.cpp
+void TeamsBeforeFrame(Machine &machine);
+void TeamsFrame(Machine &machine);
 void ChoosingBeforeFrame(Machine &machine);
 void RegisterWidescreen(); // widescreen.cpp
 void RegisterComputer();   // computer.cpp
@@ -56,6 +60,8 @@ void RegisterGame() {
     RegisterModel();
     RegisterColours();
     RegisterChoosing();
+    RegisterDramatic();
+    RegisterTeams();
     RegisterWidescreen();
     RegisterComputer();
     RegisterCoins();
@@ -66,6 +72,7 @@ void RegisterGame() {
     RegisterCheats();
     TheGame().beforeFrame = [](Machine &machine) {
         BoardBeforeFrame(machine);
+        TeamsBeforeFrame(machine);
         ChoosingBeforeFrame(machine);
         WidescreenBeforeFrame(machine);
         session::BeforeFrame(machine);
@@ -85,6 +92,7 @@ void RegisterGame() {
     TheGame().frame = [](Machine &machine) {
         session::Frame(machine);
         modes::Frame(machine);
+        TeamsFrame(machine);
         BattleFrame(machine);
         ModelFrame(machine);
         TitleFrame(machine);
@@ -113,7 +121,7 @@ void RegisterGame() {
     // Its own, never set for the other games by the collection's launcher: Damage level has Super Puzzle Fighter II
     // Turbo's choices (Low, Normal, High, Maximum), where it means the counter gems an attack sends
     // The training aids of this game's own work only in a training session (the toolkit's own are so already)
-    TrainingAids({"stun_readout", "custom_combo_readout", "throw_range", "fixed_damage", "dummy_stun_mash", "dummy_counter_hit", "dummy_computer"});
+    TrainingAids({"stun_readout", "custom_combo_readout", "throw_range", "fixed_damage", "dummy_stun_mash", "dummy_counter_hit"});
     OwnFeatures({"board_damage", "survival_best", "ringout_best", "model_animation", "colours_animation"});
     // Other games' stages: last, as it goes around the frame's callbacks and the state's (stages.cpp)
     RegisterStages();

@@ -11,6 +11,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "../recomp-common/shader_params.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -35,6 +37,14 @@ public:
     const std::string &Preset() const {
         return m_preset;
     }
+    // The preset's parameters (its passes' `#pragma parameter`s, each once, its own value as the preset sets it), as
+    // Load found them: the menu's Shader settings page (recomp-common/shader_params.h). None with a librashader that
+    // cannot list them
+    const std::vector<recomp::shaders::Parameter> &Parameters() const {
+        return m_parameters;
+    }
+    // A parameter's value in the preset drawing now, from the next picture on
+    void SetParameter(const std::string &name, float value);
     // The window's size in pixels
     void Size(int &width, int &height) const;
     // Shows a picture (`width` x `height` pixels, each red, green, blue and a spare byte in memory) in the
@@ -66,6 +76,7 @@ private:
     SDL_GLContext m_context = nullptr;
     void *m_chain = nullptr; // (librashader's libra_gl_filter_chain_t)
     std::string m_preset;
+    std::vector<recomp::shaders::Parameter> m_parameters;
     // (the picture's texture, and the one the preset draws into, of `where`'s size; zoomed, the picture with the
     // readout over it, for its panels; a framebuffer for each)
     uint32_t m_picture = 0, m_drawn = 0, m_readout = 0, m_pictureFrame = 0, m_drawnFrame = 0, m_readoutFrame = 0;
@@ -89,6 +100,9 @@ private:
     void Backdrop(const SDL_FRect &where, int windowWidth, int windowHeight);
     void BackdropPass(uint32_t from, int frameIndex, int w, int h, float stepX, float stepY, float bright, const float *map);
     uint32_t m_overlayProgram = 0, m_overlayArray = 0;
+    // (Copy's program: a blit to the window, drawn)
+    uint32_t m_copyProgram = 0, m_copyArray = 0;
+    void Copy(uint32_t texture, int w, int h, float sx0, float sy0, float sx1, float sy1, float dx0, float dy0, float dx1, float dy1, bool linear);
     void DrawLayer(Layer layer, int windowWidth, int windowHeight);
     // A texture whose colours are premultiplied by its alpha blended over the window's rectangle at (x, y), w x h of
     // its pixels, counted from its foot (the overlay over all of it; zoomed, the game's panel over the picture)

@@ -21,7 +21,7 @@ namespace {
 SoundBoard::SoundBoard(const RomSet &roms)
     : m_roms(roms)
     , m_cpu(*this)
-    , m_chip(roms.samples.data(), roms.samples.size()) {
+    , m_chip(roms.samples.data(), roms.samples.size(), roms.soundChip) {
     Reset();
 }
 

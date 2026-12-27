@@ -190,6 +190,9 @@ public:
     uint64_t waitCycles = 0;
     uint32_t waitResume = 0, waitStack = 0, waitClears = 0;
     bool waitArmed = false;
+    // An interrupt to come at a clock of its own (Machine::RunLine, a raster interrupt): a rewrite, whose time is charged
+    // all at once, is charged up to `dueAt` (0: none) and the rest is `owed`, paid once the interrupt is in
+    uint64_t dueAt = 0, owed = 0;
     void FinishWait() {
         if (waitClears) {
             ram[waitClears & 0xFFFF] = 0;
@@ -249,6 +252,8 @@ public:
     // ... of which code the game runs in RAM (Champion Edition calls small routines it writes into video RAM): never
     // the ROM's, so never translated
     uint64_t interpretedRam = 0;
+    // The rest of a block that a run by the instruction (Machine::RunLine) stopped inside: not counted in those either
+    bool finishing = false;
     // For finding out who writes somewhere (--watch): writes by the interpreter to addresses from watchLow to
     // watchHigh are reported with the instruction's address. Translated code is not watched (run with
     // --cpu blocks, which does the same things).
@@ -417,6 +422,7 @@ private:
     uint8_t m_interruptLevel = 0;
     uint32_t m_cycles = 0;  // of the instruction being run
     bool m_jumped = false;  // the instruction went somewhere the translator cannot follow
+    bool m_returned = false; // ... an RTE: as m_jumped, but no place to record (it goes back into the middle of a block)
 
     struct Operand {
         enum class Kind : uint8_t { Data, Address, Memory, Program, Immediate } kind; // Program: memory, read as program

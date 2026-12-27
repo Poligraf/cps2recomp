@@ -35,9 +35,13 @@ inline constexpr Place kPlaceList[] = {
     {0x008FFC, 0x000000}, // none: the Board page is the DIP switches (game.cfg) by hand
     {0x00D69C, 0x00796A}, // moved as the code before or after it, 9 on alike
     {0x00D714, 0x0079E2}, // the same entry of a jump table, 2 on alike
+    {0x00E2F0, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00E316, 0x0083BE}, // the select opens: who has just joined is asked (addq.b #2; tst.b of the byte below) by hand
+    {0x00E76E, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
+    {0x00E7A2, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00E93A, 0x000000}, // none: no hidden characters to choose (choosing.cpp) by hand
     {0x00EA5C, 0x000000}, // none: as above by hand
+    {0x00ED50, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00FCE2, 0x0092DE}, // an instruction, 6 on alike
     {0x00FCE6, 0x0092E2}, // an instruction, 5 on alike
     {0x00FD62, 0x009382}, // an instruction, 6 on alike
@@ -47,6 +51,7 @@ inline constexpr Place kPlaceList[] = {
     {0x00FE74, 0x0094A6}, // subq.b #1,0xABF(a5): the round clock's frames of the second by hand
     {0x0102F2, 0x009A2A}, // an instruction, 1 on alike
     {0x0104B2, 0x000000}, // none: the panel has no faces by hand
+    {0x030674, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x078030, 0x0379F0}, // a player's routine: tst.b 0x28E(a6), a person's step or the computer's (0379E0 calls) by hand
     {0x07804A, 0x037A1E}, // an instruction, 4 on alike
     {0x078052, 0x037A26}, // an instruction, 2 on alike
@@ -271,6 +276,9 @@ inline constexpr uint32_t kEarlyFrameService = 0x0005D4;
 inline constexpr uint32_t kEarlyFlipScreen = 0xFF8089;
 inline constexpr uint32_t kEarlySplitShift = 0;
 inline constexpr uint32_t kEarlyListBase = 0xFF8026;
+// ... and where a sprite pass has finished its list, before it names it (a watch too): run again before the vertical blank, it
+// writes over the list it has named
+inline constexpr uint32_t kEarlyListEnd = 0x097266;
 // ... and how many bytes above Super Turbo's the cameras (FF8032) and the kept scroll values (FF805C) sit in this program
 inline constexpr uint32_t kEarlyShift = 0;
 

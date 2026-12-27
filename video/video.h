@@ -34,19 +34,26 @@ public:
         const uint16_t *cpsB = nullptr;      // 32 registers
         const uint16_t *objectRegs = nullptr; // the six words at 0x400000
         Board board;                          // (a CPS-1's: the objects are in video RAM; its CPS-B's registers)
+        native_video::Stars stars;            // (a classic CPS-1's with stars)
     };
     explicit Video(const Sources &sources)
         : m_src(sources) {}
     // A CPS-1's object list (256 entries of four words) is where its CPS-A says, in video RAM: the board copies
     // it at the start of vertical blanking for the next picture, as the CPS-2 does its object memory
-    void LatchObjectsCps1(int base = -1); // (base: the object base register's value to take it from, -1: CPS-A's own)
+    // (base: the object base register's value to take it from, -1: CPS-A's own; kept: the list itself, Machine::kCps1List
+    // bytes, in place of what is there, or null)
+    void LatchObjectsCps1(int base = -1, const uint8_t *kept = nullptr);
 
     void Reset();
     // The palette is copied from video RAM when the game writes its address register
     void CopyPalette();
     // ... that upload, as the native interface has it (native.h: the board's side of --video check)
     native_video::PaletteUpload DecodePalette() const {
-        return native_video::DecodePalette(m_src.videoRam, m_src.cpsA, m_src.cpsB, m_src.board);
+        native_video::PaletteUpload upload = native_video::DecodePalette(m_src.videoRam, m_src.cpsA, m_src.cpsB, m_src.board);
+        if (paletteTaken) {
+            paletteTaken(upload);
+        }
+        return upload;
     }
     // At the start of vertical blanking the board keeps a copy of the object list for the next picture (and,
     // with a second set of graphics, which of its entries are drawn from that: a byte an entry, or none)
@@ -66,8 +73,9 @@ public:
     void RenderLine(int line, uint32_t *out);
     void Serialize(Archive &ar);
 
-    // (for tools: which layers are drawn; bit 0 objects, bits 1-3 scroll screens 1-3)
+    // (for tools: which layers are drawn; bit 0 objects, bits 1-3 scroll screens 1-3, the stars with any of those)
     unsigned layerMask = 0xF;
+    uint16_t starTime = 0; // (native_video::StarTime of the frame, for a board with stars: set before its lines are drawn)
     // (for tools: what each scroll screen (0-2) drew on each line of the picture, as it is drawn: the line of its map
     // (-1: not drawn), its column at the picture's left edge (not wrapped to the map), and the first and last of the
     // picture's columns where it is seen (-1: none): it is the front one painted there, or none is. None: not looked at.)
@@ -103,6 +111,14 @@ public:
     // list, with the copy the picture is made from, to change. `list` is 1024 entries of four words;
     // `last` is where the last entry in use starts in it (-4: none), and is to be kept right.
     void (*objectsTaken)(uint16_t *list, int &last) = nullptr;
+    // (the list as it was taken, objectsTaken's change and all)
+    const uint16_t *LatchedObjects() const {
+        return m_objects;
+    }
+    // For a game's own sources that draw with colours the game's buffer has not got (a fourth player's): called with
+    // each upload of the palette as the chip takes it, to change. The colours taken are kept in a save state, so what it
+    // puts there must follow from the game's state alone. NativeVideo has its own, to be set to the same.
+    void (*paletteTaken)(native_video::PaletteUpload &upload) = nullptr;
 
     // A wider picture, for a game's own sources (a widescreen feature). The board draws 384 of the 512
     // columns its raster counts; the scroll screens and the object list reach further, and `side` more
@@ -124,6 +140,11 @@ public:
     struct Wide {
         int side = 0;
         int scroll[3] = {0, 0, 0};
+        // (how far the whole view is moved, the fighters' and the stage's objects with it, near a stage's end: what
+        // `scroll` is but for far planes with places of their own. Nothing is moved by it here: it says how much of a hole
+        // is filled (native_video::MostFilled), and how far another game's stage behind this picture is to be moved,
+        // fight/guest_stages.cpp)
+        int view = 0;
         // (the scroll screen of 16-pixel tiles can have a place of its own on every line, from the row
         // scroll table: so can this. If given, 1,024 numbers, one for each row of that table, added to
         // scroll[1] on the line that shows the row; not looked at while the board's row scroll is off.)
@@ -132,7 +153,8 @@ public:
         bool (*tile)(int which, int column, int row, int at, uint16_t &code, uint16_t &attributes) = nullptr;
         // (a stage painted narrower than the wide picture in places leaves holes where nothing is drawn and
         // the backdrop shows, in the added columns or where a scroll screen is drawn moved: with this set, a
-        // run of such pixels no wider than `side` is the line's own picture mirrored at the nearest drawn pixel)
+        // run of such pixels no wider than `side` (native_video::MostFilled) is the line's own picture mirrored at the
+        // nearest drawn pixel)
         bool fillHoles = false;
         bool signedCps1X = false; // keep software sprite positions beyond the edges of the 512-column raster
     } wide;
@@ -146,6 +168,7 @@ public:
         for (int n = 0; n < 3; n++) {
             o.scroll[n] = wide.scroll[n];
         }
+        o.view = wide.view;
         o.rows = wide.rows;
         o.object = wide.object;
         o.tile = wide.tile;

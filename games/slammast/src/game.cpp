@@ -112,6 +112,7 @@ void RegisterGame() {
         ar.Mark(0x534C414D); // SLAM
         ar.Pod(g_title);
     };
+    family::RegisterOwnSources(); // (last: what a game's own sources add goes round what is set above)
 }
 
 } // namespace cps2recomp

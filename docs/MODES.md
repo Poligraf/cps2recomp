@@ -64,6 +64,21 @@ into a fighter knocks them down. First to 3, 5 or 10, against the CPU or player 
 
 ![The court in Vampire Savior, widescreen](screenshots/vampire_savior/court.png)
 
+### Dramatic battle
+
+Alpha, Zero 2 Alpha and Alpha 3 have a dramatic battle of the board's own: two fighters against one of the computer's,
+entered on the board with a code. The switch on the page does what the code does, so the next game begun is the
+dramatic battle. In Zero 2 Alpha and Alpha 3, two players fight side by side, and a player alone gets the computer as
+partner. In Alpha, player 1 must choose Ryu and player 2 Ken, against M. Bison. It is the game's own fight, so online
+it plays as any match does. The sources: `fight/dramatic.h` and each game's `dramatic.cpp`.
+
+Alpha 3 also has it 2 vs 2, all four fighters on screen at once: players 1 and 2 against two of the computer's; player
+1 and the computer against player 2 and the computer; or players 1 and 2 against players 3 and 4, a match of four
+online. Those on the right side choose their characters while the left side chooses on the game's screen: left and
+right on the stick the character, up and down the ism, a punch or a kick the colours. The left side winning goes on
+to the next opponents, as the dramatic battle does; the right side winning is the left side's continue. The source:
+`games/sfa3/src/teams.cpp`.
+
 ### Tag team battle
 
 In every fighting game but Alpha, Pocket Fighter and Marvel Super Heroes. Two teams of two or three. In the
@@ -90,8 +105,14 @@ the floor 1) and its place in `stage.png`. **Show stages folder** opens `exports
 
 ### Model viewer
 
-One character by itself at any size, on a stage or on plain white or black, moved with your controls or going through
-its animations.
+One character by itself at any size, on a stage or a plain colour (white, black, grey or green), going through its
+animations or moved with your controls.
+
+A panel beside the character has everything on it: the character, background, size and animation, the frame shown (step
+through them one at a time, each with how long the game shows it), Play all, the speed, and the two saves. Up and down
+choose a line, left and right change it. The bar under it shows where in the animation it is. The first attack pauses,
+the second held with the stick moves the view, the third puts it back, and a kick hides the panel. **Start** hands you the
+character, and Start again gives the panel back.
 
 **Save picture** saves the character as shown, by itself on a see-through background, as a PNG. **Save animation**
 saves every frame of the animation shown in a folder of its own: each frame as a PNG, a sheet of all of them, a looping
@@ -113,14 +134,15 @@ The game's own show on a loop: everything, the introduction only, or one demonst
 
 ### The beat-'em-ups
 
-Alien vs. Predator and Cadillacs and Dinosaurs have their own modes: three players at once, a stage to start at, a
-score attack, and the stage and model viewers.
+Alien vs. Predator, Cadillacs and Dinosaurs and Warriors of Fate have their own modes: three players at once, a stage to
+start at, a score attack, and the stage and model viewers. So has Mercs, a run-and-gun, whose stage viewer goes one way,
+up each mission to its boss, as the game only ever scrolls on.
 
 ![Cadillacs and Dinosaurs: three players](screenshots/dino/three-players.png)
 
 ### The shoot-'em-ups
 
-Giga Wing, Progear and Dimahoo have a shooter's modes instead:
+Giga Wing, Progear, Dimahoo and Eco Fighters have a shooter's modes instead:
 
 - **Training mode**: any stage, from its start or straight at its boss, with the fighter (in Progear the pilot and gunner, in Dimahoo the character),
   ships, bombs and power you choose. Backspace (a gamepad's left shoulder) puts it back as it began at once; Backslash (the left trigger with the

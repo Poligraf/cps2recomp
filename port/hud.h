@@ -5,6 +5,8 @@
 // text.
 #pragma once
 
+#include "overlay_text.h"
+
 #include <SDL3/SDL_rect.h>
 
 #include <cstdint>
@@ -20,17 +22,21 @@ struct HudPanel {
     bool pointMarker = false;
 };
 
-struct HudOpacity { uint8_t panel, ink; };
+struct HudOpacity {
+    uint8_t panel, ink;
+    bool boxed = false; // (a panel behind smooth letters too, smooth_text.h: High contrast)
+};
 
-// A player's name for the small letters, which have no accents: each accented letter as its plain one
+// A player's name for the line along the picture's top edge, with no room for accents: each accented letter as its plain one
 std::string SmallHudName(const std::string &name);
-// Fit one top strip, in the small letters. Returns its gap in pixels. A streak too wide to keep both owner labels moves to the next row.
-int FitHudNames(std::vector<std::pair<std::string, bool>> &labels, int streak, int pixels);
+// Fit one top strip, in letters `cell` pixels across. Returns its gap in pixels. A streak too wide to keep both owner labels moves to the next row.
+int FitHudNames(std::vector<std::pair<std::string, bool>> &labels, int streak, int pixels, int cell);
 
-// A set's score along the top, in the small letters (online play's, and a replay's of an online set): "NAME  2 FT5 1  NAME",
-// centred. `target` 0 is Casual ("-"); an empty name is left out. Gives the strip's left and right edges
+// A set's score along the top (online play's, and a replay's of an online set): "NAME  2 FT5 1  NAME",
+// centred. `target` 0 is Casual ("-"); an empty name is left out. In letters of `size`, or the largest
+// under it the names fit in, which it is then set to. Gives the strip's left and right edges
 std::pair<int, int> DrawSetStrip(uint32_t *pixels, int width, int height, const HudOpacity &opacity, int left, int target,
-                                 int right, const std::string names[2], std::vector<SDL_Rect> *panels = nullptr);
+                                 int right, const std::string names[2], overlay::Size &size, std::vector<SDL_Rect> *panels = nullptr);
 
 // The panels for a picture of this size
 std::vector<HudPanel> HudPanels(int width, int height);

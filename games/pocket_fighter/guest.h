@@ -12,6 +12,7 @@
 
 #include "guest_stages.h"
 #include "../../runtime/lift.h"
+#include "wide_stages.h"
 
 #include <array>
 
@@ -29,6 +30,9 @@ inline cps2recomp::guest_stages::Guest Description() {
     Guest d;
     d.id = "pocket_fighter";
     d.stageNames.assign(kStageNames.begin(), kStageNames.end());
+    for (const auto &stage : pocket_fighter_wide::kFarPlanes) {
+        d.planes.push_back({{{stage[0][0], stage[0][1]}, {stage[1][0], stage[1][1]}, {stage[2][0], stage[2][1]}}});
+    }
     d.credits = 0xFF80F6;
     d.playersIn = 0xFF810D;
     d.setStage = [](cps2recomp::M68K &c, int stage) { c.bus.Write16(0xFF8180, static_cast<uint16_t>(stage * 2)); };

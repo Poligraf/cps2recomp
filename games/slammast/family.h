@@ -15,4 +15,7 @@ struct Place {
 };
 inline constexpr std::array<Place, 0> kPlaces = {};
 
+// What the game's own sources add to the shared ones (games/<id>/src; none for this game but this)
+inline void RegisterOwnSources() {}
+
 } // namespace cps2recomp::slammast::family

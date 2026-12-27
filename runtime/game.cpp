@@ -179,6 +179,39 @@ namespace {
     }
 } // namespace
 
+namespace {
+    // The dummy's old switches (fight/training.cpp: one of them on at a time), now "Dummy does"'s ids: the way's number
+    // in this game's "Dummy does", or -1 (not an old switch, or a way this game has not)
+    int OldDummyWay(const std::string &key) {
+        static const char *const kOld[][2] = {{"dummy_stand", "stand"},   {"dummy_crouch", "crouch"}, {"dummy_jump", "jump"},
+                                              {"dummy_record", "record"}, {"dummy_replay", "replay"}, {"dummy_replay_any", "replay_any"},
+                                              {"dummy_computer", "computer"}};
+        for (const auto &old : kOld) {
+            if (key != old[0]) {
+                continue;
+            }
+            for (const Feature &feature : TheGame().features) {
+                if (!strcmp(feature.name, "dummy_does")) {
+                    for (size_t n = 0; n < feature.ids.size(); n++) {
+                        if (!strcmp(feature.ids[n], old[1])) {
+                            return static_cast<int>(n);
+                        }
+                    }
+                }
+            }
+        }
+        return -1;
+    }
+    bool IsOldDummySwitch(const std::string &key) {
+        for (const char *old : {"dummy_stand", "dummy_crouch", "dummy_jump", "dummy_record", "dummy_replay", "dummy_replay_any", "dummy_computer"}) {
+            if (key == old) {
+                return true;
+            }
+        }
+        return false;
+    }
+} // namespace
+
 std::vector<recomp::FeatureInfo> FeatureList() {
     std::vector<recomp::FeatureInfo> list;
     for (const Feature &feature : TheGame().features) {
@@ -214,6 +247,33 @@ void LoadFeatures(const std::string &settingsPath, const std::string &list) {
         settings.set("features", "online_hud_opacity", "");
         settings.save();
     }
+    // (the dummy's six switches, and a game's "Played by the game", were made one choice, "Dummy does": the one that was
+    // on is the choice, carried over once, and the old keys emptied)
+    const bool hasDummy = std::any_of(TheGame().features.begin(), TheGame().features.end(),
+                                      [](const Feature &feature) { return !strcmp(feature.name, "dummy_does"); });
+    if (!settingsPath.empty() && hasDummy) {
+        bool had = false;
+        int chosen = -1;
+        for (const char *old : {"dummy_stand", "dummy_crouch", "dummy_jump", "dummy_record", "dummy_replay", "dummy_replay_any", "dummy_computer"}) {
+            if (const std::string value = settings.get("features", old); !value.empty()) {
+                had = true;
+                if (chosen < 0 && !recomp::SettingOff(value)) {
+                    chosen = OldDummyWay(old);
+                }
+                settings.set("features", old, "");
+            }
+        }
+        if (had) {
+            const std::vector<recomp::FeatureInfo> list = FeatureList();
+            for (size_t i = 0; i < list.size(); i++) {
+                if (list[i].name == "dummy_does" && chosen > 0 && settings.get("features", "dummy_does").empty() &&
+                    settings.get("features", "dummy_does_id").empty()) {
+                    recomp::SetFeature(settings, list, i, chosen);
+                }
+            }
+            settings.save();
+        }
+    }
     const std::vector<int> values = recomp::FeatureValues(settings, FeatureList());
     for (size_t i = 0; i < values.size(); i++) {
         g_on[TheGame().features[i].name] = values[i];
@@ -228,6 +288,15 @@ void LoadFeatures(const std::string &settingsPath, const std::string &list) {
             const size_t eq = name.find('=');
             std::string key = eq == std::string::npos ? name.substr(off ? 1 : 0) : name.substr(0, eq);
             int value = eq == std::string::npos ? !off : FeatureChoiceNamed(key, name.substr(eq + 1));
+            if (IsOldDummySwitch(key)) {
+                // (an old dummy switch, NAME: "Dummy does" that way; -NAME: its own controls)
+                const int way = OldDummyWay(key);
+                if (way < 0) {
+                    continue;
+                }
+                key = "dummy_does";
+                value = value ? way : 0;
+            }
             if (TheGame().migrateOption) TheGame().migrateOption(key, value);
             g_on[key] = value;
         }
@@ -321,6 +390,16 @@ void SetFastForward(bool on) {
 }
 bool FastForward() {
     return g_fastForward;
+}
+
+namespace {
+    std::string g_buttonNames;
+}
+void SetButtonNames(const std::string &names) {
+    g_buttonNames = names;
+}
+const std::string &ButtonNames() {
+    return g_buttonNames;
 }
 
 bool RunningAhead() {

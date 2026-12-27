@@ -125,6 +125,11 @@ the next vertical blank be worked out now. It needs, per game:
 2. **`Machine::objectBankShown`.** The game's function returns, at the vertical blank, the bank (CPS-2) or the object
    base register's value (CPS-1) to take the list from, or -1 for the board's own. The board model and the native
    video both take it from there (`machine/machine.cpp`, the CPS-2 and the CPS-1 latch).
+   Can the game write that list again before the vertical blank? A CPS-2's can't (it only reaches the bank the board
+   isn't showing, so the list taken is the one the board shows next). A CPS-1's list is in video RAM: at Turbo speed
+   Hyper Fighting's second sprite pass of a frame writes over the list the first one finished, and a fighter was drawn
+   cut in two. There, keep each finished list as its pass ends and give it through `Machine::objectListShown`
+   (`games/ssf2t/src/early_picture.cpp`). Check a fast two-player fight, not only the training movie.
 3. **The kept values.** Find what the vertical blank's interrupt writes to the scroll (and layer base, palette base)
    registers from values it kept the vertical blank before, and where it works them out from the cameras. Add a watch
    (`AddWatch`, and the address in game.cfg's `watches`) before the writes, which works them out from the cameras now,

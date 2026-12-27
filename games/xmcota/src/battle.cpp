@@ -24,6 +24,21 @@ namespace {
         const uint8_t winner = Ram8(kRoundOver);
         return winner == 0 ? 1 : winner == 1 ? 2 : 3;
     }
+
+    // 00E684, a computer's player's step: the game makes one ready before a round (0112E2: its first script, how it
+    // plays), and never takes over a player in the middle of one. The modes do, and one never made ready has no script:
+    // the step then takes its commands from address 0 on, whatever the ROM has there, and one that is no command at all
+    // sends the program astray (the frame's drawing and clock left out). It is made ready first, as the game does it.
+    bool ComputerStep(M68K &c) {
+        const uint32_t player = c.a[6] & 0xFFFFFF;
+        if (Ram8(kFight) == kFighting && Ram32(player + kScript) == 0) {
+            // (the game goes there itself, and comes back here with a script; both routines are free with the registers)
+            c.Push32(At(0x00E684));
+            c.pc = At(0x0112E2);
+            return true;
+        }
+        return false;
+    }
 } // namespace
 
 void RegisterBattle() {
@@ -80,6 +95,7 @@ void RegisterBattle() {
     d.inAir = marvel::InAir;
     d.atJumpTop = [](uint32_t player) { return marvel::InAir(player) && static_cast<int32_t>(Ram32(player + kSpeedY)) >= 0; };
     battle::Register(d);
+    AddHook(HookAt(At(0x00E684)), "ComputerStep", ComputerStep);
 }
 
 } // namespace cps2recomp

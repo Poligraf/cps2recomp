@@ -575,6 +575,11 @@ multiplier at 800140, which the game also writes): every `move` or `clr` to one 
 the smoke movie saw. Over each game's smoke movie (40,000 frames), every upload, list, line and picture line was the
 same from both sides, and the GPU's first 6,000 frames the same as the board's.
 
+The first boards have two fields of stars behind it all (`stars=` on game.cfg's `board` line: Forgotten Worlds). Where each is
+scrolled to and how far their colours have gone round are in a line's layers, and `Stars::Draw` (video/records.h) puts them down for
+the board's side and for the picture from the records alike. The GPU's does not draw them: a frame that has them is drawn by
+the CPU.
+
 ## Check (b): the picture from the records
 
 `video/native_render.h` draws the picture from the records alone: the palette as the game side's uploads made it,

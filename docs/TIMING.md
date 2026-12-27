@@ -63,7 +63,7 @@ sooner). The shoot-'em-ups have their own Slowdown row, the same choice with Non
   mean (loops that read data lose about a clock less a line than loops that only fetch: 0.1% of a frame). That they are half a microsecond on a 10 MHz
   board too (5 clocks) is an assumption: nobody has published a 10 MHz board's numbers.
 
-- **The QSound board** of a CPS-1 (Cadillacs and Dinosaurs, The Punisher; `M68K::SoundBusWait`). Two things answer the
+- **The QSound board** of a CPS-1 (Cadillacs and Dinosaurs, Warriors of Fate, The Punisher; `M68K::SoundBusWait`). Two things answer the
   68000 there, at F00000-FEFFFF:
   - **The memory its Z80 shares** (F18000, F1E000, and the sound ROM at F00000). The 68000 asks the Z80 for its bus, gets
     it when the Z80's machine cycle ends, and gives it back after the access. So the wait depends on where the Z80 is in
@@ -100,6 +100,12 @@ sooner). The shoot-'em-ups have their own Slowdown row, the same choice with Non
   here reads them; a test ROM does. From simulating Coin-Op Collection's netlist of the chip
   ([DL-0921](https://github.com/Coin-OpCollection/Development-Modules/tree/develop/asic/capcom_dl0921), CC BY-NC 4.0), made from its
   die; no code of it is here.
+- **When a raster interrupt is let in** (`Machine::RunLine`). A 68000 takes an interrupt after the instruction it is on.
+  Translated code takes one only between blocks, and a rewrite's time is charged all at once, so one could wait up to about
+  800 clocks. Cammy's stage in Super Turbo has under 250 to spare: its handler (002208) leaves the picture's split out if
+  the line counter has moved on, and the lower background jumped sideways for a frame. So from the line before a raster
+  interrupt until it comes, the 68000 is run an instruction at a time, and what a rewrite takes past that clock is charged
+  after it. Over the same five made-up fights (18,168 frames) the split was left out 34 times before and never since.
 
 What the port's own code does in place of the game's (the readable rewrites, `runtime/lift.h`) takes the time its
 original takes without the board's waits; and a rewrite that calls into the game's code runs it to the end at once.
@@ -147,10 +153,10 @@ Puzzle Fighter II Turbo jumped into what the translator had taken for data): the
   milliseconds after a write, by an amount that differs from chip to chip, so a board's own timing differs a little
   there (the game writes it at a coin, at the end of a game and in the test menu).
 - **The sound side**: the Z80 and the QSound are the port's as always. jtcps2 cannot run its QSound without the
-  chip's own program (not part of a ROM set), so for the comparison its QSound said it was always ready; the port's
+  chip's own program (not in every ROM set), so for the comparison its QSound said it was always ready; the port's
   kept its own timing (the game sees the sound side only in how soon the Z80 takes its requests).
 - Street Fighter Alpha 2 was compared with jtcps2 and Hyper Fighting with jtcps1 and a board; the other games have the same
-  boards and chips, and the same rules. The CPS-1 with QSound (Cadillacs and Dinosaurs, The Punisher) was
+  boards and chips, and the same rules. The CPS-1 with QSound (Cadillacs and Dinosaurs, Warriors of Fate, The Punisher) was
   compared with a board's numbers, and not with jtcps15.
 - **One chip, one set of rules.** A CPS-2 has the same CPS-A, and since 2026-12-07 its DMA follows the chip's rules
   above, as a CPS-2 board's numbers show; the comparison with jtcps2 described here was of the rules before.

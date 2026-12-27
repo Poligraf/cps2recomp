@@ -324,6 +324,13 @@ namespace {
         if (side < 0) {
             return false;
         }
+        const int choice = FeatureValue("cross_fever_taunt");
+        // Once the match is decided, Start also ends the winner's pose and gives the character back (012AE0). The board
+        // passes over that one press (FF401E, 01A186) for one step only, enough for its own test of a new press, not for
+        // Start as it is held: the taunt would come at once and cost the player the time to act. So here the board's test.
+        if (choice == 0 && Ram8(kFight) >= kDecided) {
+            return false;
+        }
         const int owner = tag::Person(side, TagPick(record));
         if (owner < 0) return false;
         const uint16_t held = tag::Held(owner);
@@ -333,7 +340,6 @@ namespace {
         // USA Dreamcast 8C0326E6..8C03270C compares the entire fighter input word with one attack.
         // Directions and extra attacks disqualify it. Start, coin and unused bits are outside that word.
         constexpr uint16_t chordButton[] = {0, 0x10, 0x20, 0x40, 0x100, 0x200, 0x400};
-        const int choice = FeatureValue("cross_fever_taunt");
         const bool chord = choice > 0 && choice <= 6;
         c.flagZ = !start || (chord && PanelWord(held) != chordButton[choice]);
         Spend(c, 50);

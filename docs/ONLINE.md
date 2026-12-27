@@ -1,7 +1,7 @@
 # Online play
 
-Two players, each on their own machine, play a match with **rollback** netcode; in the tag-team games, four players on
-up to four machines. Any mix of macOS, Linux, the Steam Deck and Windows can play each other.
+Two players, each on their own machine, play a match with **rollback** netcode; in the tag-team games and Warriors of
+Fate, four players on up to four machines. Any mix of macOS, Linux, the Steam Deck and Windows can play each other.
 
 ![The launcher's Online page: the Discord link, open matches, and hosting with the set format](screenshots/launcher-online.png)
 
@@ -52,7 +52,9 @@ effort: if the game reads a part of its program where the two sets still differ,
 
 Each game's own page has the same under Play, in its **Online** card. Codes try a direct connection without router
 setup; networks that block it need one of the alternatives below. The
-host is player 1. The game's window says it is waiting until the other player comes, or how many more a match of four
+host is player 1, unless **Preferred side** (each player's own, on the Online page) says otherwise: in a match of two a
+player who picks Player 1 or Player 2 gets it, and if both pick the same one it is chosen at random (the chat says so);
+the host playing while it waits (`--net-arcade`) stays player 1. The game's window says it is waiting until the other player comes, or how many more a match of four
 waits for (Esc gives up). From a terminal:
 
 ```sh
@@ -155,9 +157,15 @@ a moment behind the players, from the host's game as all players' controls have 
 comes along too.
 
 A viewer's controls never reach the match, and the players never wait for a viewer. Up to eight can watch; one
-who falls too far behind is let go and can choose Watch again. Esc asks **Stop watching?**; leaving changes nothing for
+who falls too far behind is let go and can choose Watch again. Leaving changes nothing for
 the players. A match that isn't in the lobby can't be watched by code. From a terminal: `--net-spectators` when hosting,
 `--watch CODE` to watch (or `--watch ADDRESS:PORT`, with `--net-service off`, on the same network).
+
+Esc (or the gamepad's menu button), pressed once, opens a spectator's own menu over the match, which goes on: **Overlay**
+(Network stats, with the match's ping, Overlay text; Chat text; Overlay opacity; Hide names; Hide online win
+streak; Mute spectators), the **Display** and **Sound** options that are each player's own, Mute, and **Stop watching**.
+All of it changes the spectator's screen and speakers only: nothing is sent to the players. The choices are kept, as the
+launcher's are.
 
 ## The match's menu
 
@@ -167,9 +175,10 @@ page. The modes have a page each there, as on the Alternative modes page offline
 battle** and **Training mode**, each with its **Start** and its options. The host has them all the time; the other
 player has the page of the mode being played, while it is played. On the Online match page too: the host's **Back to
 Versus** (while a mode is played) and **Swap sides**, either player's **Pick characters again**, a **Network stats**
-page (the network readout, Ping, Show direct link RTT, the input delay readout, Input during network waits), and
+page (Network stats, Show direct link RTT, Input during network waits), and
 Hide names and Hide online win streak. Back goes to the menu's first page: the Online match page,
-Mute, Resume and **Leave the match**. Watching, or waiting for a player, Esc only asks whether to leave.
+Mute, Resume and **Leave the match**. Waiting for a player, Esc only asks whether to leave;
+watching, it opens [the spectator's menu](#watching-a-match).
 
 The host's menu open pauses the game for both players (in a game with Ball battle or the tag team battle; otherwise
 while a mode is played); the other player's pauses it for both while a mode is played (not in Versus, where it opens
@@ -241,11 +250,21 @@ build/mvsc/mvsc --rom rom/mvsc --host 7845 --net-service off --features online_f
 build/mvsc/mvsc --rom rom/mvsc --join 127.0.0.1:7845 --net-service off   # (the other player)
 ```
 
-**Online > Network stats** puts the match's numbers at the top right, under the strip: the ping and its jitter (how far
-each packet's time there and back is from the usual, on average), each machine's players with its input delay,
-run-ahead and Early frame (said in the hello; ? until known), with **1F LESS** on or off in the games with One frame
-less (each player's own), and the rollbacks of the last whole second: the most frames one went back, and how many.
-When anyone is watching, **N SPECTATORS** shows at the top right for the players, Network stats or not.
+**Online > Network stats** is on the top line, with the names and the score, above the health bars. **Simple** is the ping, at the
+right. **Detailed** adds the jitter (how far each packet's time there and back is from the usual, on average, to a tenth of a ms) and
+the most frames a rollback went back in the last whole second and, at the left, each machine's players with their input delay,
+run-ahead and Early frame (said in the hello; ? until known), and One frame less in the games that have it (each player's own).
+**Corner** stacks all of it in three lines at the top right, with the frame rate (the FPS counter is then not drawn as well).
+Beside long or large names the readings are shortened; what still finds no room goes under the names. Each number has a place of its own (`overlay::Number`), so that the words
+around it stay where they are, and a win streak is under the player's name while any of it shows.
+**N SPECTATORS** shows at the bottom for the players for five seconds as someone starts or stops watching, Network stats or not.
+
+**Overlay text** (Display) is the size of all the port writes over the game: Normal, Large or Extra large. In the window it is at
+the screen's own size (`port/smooth_text.h`), in square dots, each a whole number of the screen's pixels, or with
+**Overlay font** at Smooth in the launcher's font. On an arcade monitor, in a small window,
+and in screenshots and videos it is in the game's own pixels (`port/overlay_text.h`), every dot a whole one, so that it reads at 15 kHz.
+The letters are outlined, with a panel behind them only in **High contrast**. A line too wide for the picture is drawn in a smaller
+size, then on more lines. A match's code is Extra large, or Large where that does not fit.
 
 ## How it connects
 
@@ -280,7 +299,7 @@ When anyone is watching, **N SPECTATORS** shows at the top right for the players
   (difficulty, timer, rounds, the Marvel games' game speed and turbo...) and the host's features that change play (free
   play, the slowdown, hidden characters, the stage chosen on the menu's Stage page...), for the match
   only (widescreen only when every player has it on: otherwise the match is 4:3, and the chat says so at the start; a
-  match of more than two machines is 4:3): the other player's own are left as they are. The host chooses them before hosting (the launcher's pages, or the in-game menu before choosing Host); during
+  match for more than two people is 4:3, but a beat-'em-up's, which is as the host has it): the other player's own are left as they are. The host chooses them before hosting (the launcher's pages, or the in-game menu before choosing Host); during
   the match the in-game menu shows them as the match has them and doesn't change them.
 - **Four players** (the tag-team games: X-Men vs. Street Fighter, Marvel Super Heroes vs. Street Fighter, Marvel vs.
   Capcom): with **Tag team** at **2 vs 2** on the host (Alternative modes), a match is four people, on two, three or
@@ -293,6 +312,12 @@ When anyone is watching, **N SPECTATORS** shows at the top right for the players
   the match's, and so are the modes made for it (Marvel vs. Capcom's Cross Fever). With **Co-op vs. computer** the two
   players are one team against the computer, one at each machine. The rest is as for two: rollback, the checks, the
   names (each of a side's people along the top, on its side).
+- **Three or four players in the beat-'em-ups** (Warriors of Fate, Cadillacs and Dinosaurs, Alien vs. Predator, Armored Warriors, Captain Commando, The King of
+  Dragons, Knights of the Round, Dungeons & Dragons: Tower of Doom, Shadow over Mystara, Battle Circuit and Final Fight
+  Anniversary Edition, and the run-and-gun Mercs): the same, with **Players in the match** on
+  the host's Online page, 2 unless chosen: 3 or 4, as many as the host's Board page seats (Players, or Captain
+  Commando's Cabinet). All play together, each on their own machine or two at one, side by side: 1+1+1+1, 2+1+1, 2+2,
+  1+1+1 and 2+1. Widescreen is the host's for all in it.
 - **Rollback**: each machine runs the game with every player's controls, its own players' held back by its own delay
   (0 frames unless chosen; `--net-delay N`, 0 to 8), and the others' guessed until they come. When a guess
   was wrong, the game goes back to that frame and runs on again with the real ones, unseen and unheard, in the time of
@@ -301,10 +326,11 @@ When anyone is watching, **N SPECTATORS** shows at the top right for the players
 - **The games are checked against each other**: every second each machine sends a fingerprint of the game (the
   joining machines to the host, the host to each); if they ever differ, the match stops and says so (a desync, which
   should not happen).
-- **Ping** at the bottom of the screen estimates the longest route to another player. A guest's estimate includes
+- The **ping** at the top right of the screen estimates the longest route to another player: the network's time there and back
+  alone, each packet timed as it comes, not when the next frame reads it. A guest's estimate includes
   its link to the host and the host's longest link to another guest. **Show direct link RTT** adds the measured
   packet round trip for each connected machine, labelled by its players. Hosts see one reading per guest. Guests
-  see their host connection. The input delay can appear beside the ping ("DELAY 2"; "DELAY 0 (2)" when the other player's is not yours). Use **Online → Ping** and **Input delay**,
+  see their host connection. Use **Online → Network stats**,
   or open the online match menu with Esc (its **Network stats** page) to change those readouts while playing. **Hide names** hides the names and streaks together. **Hide online win streak** leaves the names visible. In MVC the names sit below the helper count and the
   connection readouts sit above the TIME and Hyper gauges.
   **Overlay opacity** is on the Display tab (and the launcher's Display settings). **Soft** is the default, **Faint** shows
@@ -326,11 +352,11 @@ When anyone is watching, **N SPECTATORS** shows at the top right for the players
   names and streak on one line, clear of the life bars and a game's second bars (Hide names, on the Online page, hides
   them and the streaks).
 - **Chat**: press T on the keyboard, a gamepad's right stick click, or the touch screen's Chat button, type a line and
-  press Enter (Esc, or the click again, puts it away). The Steam Deck and phones show their own on-screen keyboard.
+  press Enter (Esc, or the click again, puts it away; the launcher's Controllers page can turn the click off). The Steam Deck and phones show their own on-screen keyboard.
   The last few lines show at the bottom left for a few seconds, and under them how to chat (as a match begins) and
   how to send or put away the line you're typing. Chat goes straight from one game to the other, as the
   controls do (through the host's to the others, with more machines): nothing of it passes through our service. While you type, the keyboard is the chat's, so a keyboard
-  player's fighter stands still; a gamepad still plays. **Chat text** (Small unless chosen) is on the launcher's Online page.
+  player's fighter stands still; a gamepad still plays. **Chat text** (the size of Overlay text unless chosen) is on the launcher's Online page.
 - **Spectators and the chat**: spectators see the chat and can write in it. **Hide chat from spectators** keeps it
   to the players in matches you host; **Mute spectators** takes theirs off your screen, and in matches you host
   nobody gets it (one who writes is told so). Both are off unless chosen, on the launcher's Online page and the match's menu.
@@ -345,7 +371,7 @@ When anyone is watching, **N SPECTATORS** shows at the top right for the players
   (docs/FEATURES.md), so nothing changes for the other player. It helps with an input delay of 0; with one, a press shows
   when it would without it.
 - **Leaving a match**: Esc, or the gamepad's menu button, pressed twice, opens the in-game menu over the game (which goes on): its
-  first page's **Leave the match** leaves. Watching, Esc asks **Stop watching?**: Confirm leaves, Back stays.
+  first page's **Leave the match** leaves. Watching, one press opens the menu, and **Stop watching** leaves.
 - **Off during a match**: the cheats (on both sides, for a fair match), the in-game menu's other pages, save states, pause, the speed, the training mode and the
   other modes (endless battle, ring out, the viewers); in two-person matches, Ball battle and the tag team battle
   can be started from their pages on the menu's Online match page (above). A match ends when any player closes their game.

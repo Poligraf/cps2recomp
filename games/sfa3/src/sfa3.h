@@ -87,10 +87,25 @@ struct MaxFighter {
 inline constexpr MaxFighter kMaxFighters[] = {{0x17, "Evil Ryu"}, {0x20, "Guile"},      {0x21, "Fei Long"}, {0x22, "Dee Jay"},
                                               {0x23, "T. Hawk"},  {0x24, "Shin Akuma"}, {0x26, "Eagle"},    {0x27, "Maki"},
                                               {0x28, "Yun"},      {0x29, "Ingrid"}};
-inline bool MaxSet() {
-    return cps2recomp::PatchedSet() == "sfa3max";
+inline bool MaxSet() { // (and Japan's Zero 3 Double Upper, the same program but for its text and some tables)
+    const std::string &set = cps2recomp::PatchedSet();
+    return set == "sfa3max" || set == "sfz3dup";
 }
-// Is `address` in the program (an animation's frame, a box table)? The game's own 4 MB, and on MAX its CPS+ windows
+// Alpha 3 Upper's two sets (patched/sfa3up.cfg, sfz3up.cfg), which MAX is built on: the first six of its fighters, by the
+// same numbers (kUpperLast the last of them)
+constexpr uint8_t kUpperLast = 0x24;
+inline bool UpperSet() {
+    const std::string &set = cps2recomp::PatchedSet();
+    return set == "sfa3up" || set == "sfz3up";
+}
+inline bool PlusSet() { // (any of the four: a CPS+, with more fighters and its tables in its second ROM)
+    return MaxSet() || UpperSet();
+}
+// Whether the set played has that fighter of kMaxFighters
+inline bool SetHas(const MaxFighter &one) {
+    return MaxSet() || (UpperSet() && one.number <= kUpperLast);
+}
+// Is `address` in the program (an animation's frame, a box table)? The game's own 4 MB, and on those its CPS+ windows
 // too (machine/romset.h, PlusWindowAt: the second ROM at A00000, window E at E00000-FEFFFF, F at 500000-5FFFFF), where
 // its new fighters' frames and boxes are: tested against 0x400000 alone, their moves had no attack (the frame meter
 // all startup, no hit boxes)
@@ -98,18 +113,16 @@ inline bool InProgram(uint32_t address) {
     if (address < 0x400000) {
         return true;
     }
-    return MaxSet() && ((address >= 0xA00000 && address < 0xFF0000) || (address >= 0x500000 && address < 0x600000));
+    return PlusSet() && ((address >= 0xA00000 && address < 0xFF0000) || (address >= 0x500000 && address < 0x600000));
 }
 // A character's name by its number (nullptr: none of the set played), and how many numbers there are
 inline const char *CharacterName(int number) {
     if (number >= 0 && number < kCharacters && kCharacterNames[number]) {
         return kCharacterNames[number];
     }
-    if (MaxSet()) {
-        for (const MaxFighter &one : kMaxFighters) {
-            if (one.number == number) {
-                return one.name;
-            }
+    for (const MaxFighter &one : kMaxFighters) {
+        if (one.number == number && SetHas(one)) {
+            return one.name;
         }
     }
     return nullptr;
@@ -126,14 +139,14 @@ inline void MaxHook(uint32_t address, const char *name, cps2recomp::HookFn fn) {
     }
 }
 inline int CharacterSpan() {
-    return MaxSet() ? kAllCharacters : kCharacters;
+    return MaxSet() ? kAllCharacters : UpperSet() ? kUpperLast + 1 : kCharacters;
 }
 // The fighters in the order the menus offer them: the game's, then the set's own
 inline const std::vector<uint8_t> &FighterNumbers() {
     static const std::vector<uint8_t> all = [] {
         std::vector<uint8_t> list(std::begin(kFighterNumbers), std::end(kFighterNumbers));
-        if (MaxSet()) {
-            for (const MaxFighter &one : kMaxFighters) {
+        for (const MaxFighter &one : kMaxFighters) {
+            if (SetHas(one)) {
                 list.push_back(one.number);
             }
         }

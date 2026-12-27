@@ -24,6 +24,8 @@
 # 4 the other's). MACHINES=4: four machines, one at each (players 1 to 4 in the order they came, each joining machine
 # started once the host has the one before; their lines of the chat go through the host). MACHINES=3: three, the host's
 # two (players 1 and 3) and one at each of the others (2, then 4).
+# A game of four with no tag team (games/wof) has its own setting for four, which HOST_FEATURES turns on
+# (board_player_mode=5), and two at a machine are side by side: players 1 and 2, or 3 and 4.
 # PEOPLE lists the people at each machine in arrival order, host first (1,2,1 or 1,1,2 also test a joining pair).
 # With three people use PEOPLE=1,1,1, 2,1 or 1,2 and TAG_TEAM=3 (2 vs 1) or 4 (1 vs 2).
 # NET_PROFILES lists one outgoing MS:JITTER:LOSS profile per machine, host first. NET_DELAY chooses the host's delay;
@@ -71,6 +73,7 @@
 # SEATS=FRAME:LAYOUT (a match of four, or of two): the host changes the seats at FRAME (issue #448: --net-command
 # FRAME:seats=LAYOUT, e.g. 1200:1.0.3.2 swaps the sides at four machines, 1200:1.0 at two); every machine must make it, the same frame, and the logs and the
 # replay of the host's record still be the same.
+# LIMIT=SECONDS: how long the match may take before it is stopped and has failed (FRAMES / 6 + 120 unless said).
 #
 #   [ARCADE=1] [FOUR=1 | MACHINES=3|4 | PEOPLE=1,2,1] [FIRST_TO=0|3|5|10] [WATCH=1] [SEATS=FRAME:LAYOUT] [BALL=FRAME[:SEED]]
 #     [WIDESCREEN=H:J] [WIDE_SET=FRAME:0|1] [PICK_FIRST=1] [JOIN_ROM=<set>]
@@ -93,6 +96,7 @@ if [ -z "$layout" ]; then
     esac
 fi
 tag_mode=
+side_by_side=
 case "$layout" in
     1,1,1|1,2|2,1)
         case "${TAG_TEAM:-3}" in 3|4) tag_mode=${TAG_TEAM:-3} ;; *) echo "Three humans require TAG_TEAM=3 or 4"; exit 1 ;; esac
@@ -154,7 +158,8 @@ done
 # (the features that change play, as tools/check_rollback.sh has them, but for the custom colours: each player's own)
 play=$("build/$GAME/$GAME" --list-features 2>&1 | awk -F'\t' '($2=="Game"||$2=="Cheats"||$2=="Display") && NF==5 &&
     $1 !~ /^(display_|window_size|run_ahead|custom_soundtrack|widescreen_walls|custom_colours)/ {print $1}' | paste -sd, -)
-# (WIDESCREEN=H:J, each 0 or 1: the host's and the joining side's own widescreen; the match takes the host's)
+# (WIDESCREEN=H:J, each 0 or 1: the host's and the joining side's own widescreen; the match has it when
+# both do, and the host's alone in a match of more than two of a game that says so: Game::hostsWidescreen)
 wide=${WIDESCREEN:-$([ -n "${BALL:-}" ] && echo 1:0 || echo 1:1)}
 case "$wide" in [01]:[01]) ;; *) echo "WIDESCREEN: HOST:JOIN, each 0 or 1"; exit 1 ;; esac
 [ "${wide%%:*}" = 1 ] && play="${play:+$play,}widescreen"
@@ -221,7 +226,11 @@ fi
 if [ -n "$tag_mode" ]; then
     # (the on-or-off features marked for matches: kFeatureMatch, 512 in --list-features's flags)
     modes=$("build/$GAME/$GAME" --list-features 2>&1 | awk -F'\t' 'NF==5 && int($3 / 512) % 2 == 1 {print $1}' | paste -sd, -)
-    play="$play,tag_team=$tag_mode${modes:+,$modes}"
+    if "build/$GAME/$GAME" --list-features 2>&1 | grep -q '^tag_team'; then
+        play="$play,tag_team=$tag_mode${modes:+,$modes}"
+    else
+        side_by_side=1
+    fi
 fi
 if [ "${MVC_CUSTOM:-0}" = 1 ]; then
     if [ "$GAME" != mvsc ] || [ -z "$tag_mode" ]; then
@@ -252,10 +261,20 @@ fi
 # on all sides: the replay is given the same)
 cheats=$("build/$GAME/$GAME" --list-features 2>&1 | awk -F'\t' '$2=="Cheats" || int($3 / 2048) % 2 == 1 {print $1}')
 match=$(printf '%s\n' "$play" | tr ',' '\n' | grep -vxF "$cheats" | paste -sd, -)
-# (a match is widescreen only when it is of two players and both have it on: port/netplay.cpp)
-if [ "$wide" != 1:1 ] || [ $(( $(printf '%s+' "${counts[@]}") 0 )) -gt 2 ]; then
+# (a match is widescreen only when it is of two players and both have it on, and one of four with no tag team when the
+# host has it: port/netplay.cpp, Game::hostsWidescreen)
+if [ "$wide" != 1:1 ] || [ $(( $(printf '%s+' "${counts[@]}") 0 )) -gt 2 ] && ! [ "$side_by_side${wide%%:*}" = 11 ]; then
     match=$(printf '%s\n' "$match" | tr ',' '\n' | grep -vx 'widescreen' | paste -sd, -)
 fi
+# (the settings memory the host starts with, which it sends the joining side and the replay is given too: with the match's
+# features on, a new one has the board's free play put in it before the game's first frame, game.cfg's board_free_play, and a
+# game may show it as it reads it, before it puts its defaults in: Dimahoo's first frame)
+start=$work/online-start
+: > "$start.ini"
+rm -f "$start.eeprom"
+"build/$GAME/$GAME" --rom "$ROM" --headless --frames 1 --settings "$start.ini" --eeprom "$start.eeprom" --net-service off \
+    --features "$play" > /dev/null 2>&1 || { echo "FAILED: the game did not start"; exit 1; }
+[ -f "$start.eeprom" ] && cp "$start.eeprom" "$work/online-host.eeprom"
 port=$((7900 + RANDOM % 1000))
 side() { # host | join..., then the program's arguments
     name=$1; shift
@@ -312,9 +331,37 @@ if [ "$watch" = 1 ]; then
 fi
 set -- host $joiners
 [ "$watch" = 1 ] && set -- "$@" watch
-for pid in $pids; do
-    wait "$pid" || { echo "FAILED: the $1 stopped"; tail -3 "$work/online-$1.err"; status=1; }
-    shift
+names=("$@")
+# (a machine that failed leaves the host waiting for another player, for ever: the others have 20 seconds more, and all
+# of them LIMIT seconds, ten times what the frames take at the board's pace and two minutes)
+limit=${LIMIT:-$((frames / 6 + 120))}
+deadline=$((SECONDS + limit))
+why="not done after $limit seconds"
+running=($pids)
+while [ "${#running[@]}" -gt 0 ]; do
+    for i in "${!running[@]}"; do
+        pid=${running[$i]}
+        name=${names[$i]}
+        if kill -0 "$pid" 2> /dev/null; then
+            [ "$SECONDS" -lt "$deadline" ] && continue
+            echo "FAILED: the $name stopped by this check: $why"
+            kill -9 "$pid" 2> /dev/null || true
+            wait "$pid" 2> /dev/null || true
+        elif wait "$pid"; then
+            unset "running[$i]"
+            continue
+        else
+            echo "FAILED: the $name stopped"
+            if [ "$deadline" -gt $((SECONDS + 20)) ]; then
+                deadline=$((SECONDS + 20))
+                why="still going 20 seconds after the $name failed"
+            fi
+        fi
+        tail -3 "$work/online-$name.err"
+        status=1
+        unset "running[$i]"
+    done
+    [ "${#running[@]}" -gt 0 ] && sleep 0.2
 done
 pids=
 if [ -n "$first_to" ]; then
@@ -381,16 +428,22 @@ fi
 # through the host, through the lost packets)
 case "$layout" in
     1,1,1) players="player 1 Host P1, player 2 Joiner 1, player 3 Joiner 2" ;;
-    1,2|2,1)
+    2,1|1,2)
+        # (a co-operative game's three, side by side: the pair's players next to each other, the host's first)
+        if [ -n "$side_by_side" ]; then
+            [ "$layout" = 2,1 ] && players="player 1 Host P1, player 2 Host P1, player 3 Joiner" \
+                                || players="player 1 Host P1, player 2 Joiner, player 3 Joiner"
+        else
         case "$layout/$tag_mode" in
             2,1/3|1,2/4) players="player 1 Host P1, player 2 Joiner" ;;
             *) players="player 1 Joiner, player 2 Host P1" ;;
         esac
-        [ "$layout" = 2,1 ] && players="$players, player 3 Host P1" || players="$players, player 3 Joiner" ;;
+        [ "$layout" = 2,1 ] && players="$players, player 3 Host P1" || players="$players, player 3 Joiner"
+        fi ;;
     1,1) players="player 1 Host P1, player 2 Joiner" ;;
     *)
         # Controller numbers for each machine, in join order. Check names and local assignments from the same fixture.
-        case "$layout/${team_order:-0}" in
+        case "$layout/${team_order:-${side_by_side:-0}}" in
             2,2/0) seats=(13 24) ;;       2,2/1) seats=(12 34) ;;
             2,1,1/0) seats=(13 2 4) ;;    2,1,1/1) seats=(12 3 4) ;;
             1,2,1/0) seats=(1 24 3) ;;    1,2,1/1) seats=(1 34 2) ;;
@@ -617,7 +670,10 @@ if [ -n "$training" ]; then
 fi
 # And the match is what the game does with those controls: every player's (--record), replayed without the network
 : > "$work/online-replay.ini"
+rm -f "$work/online-replay.eeprom"
+[ -f "$start.eeprom" ] && cp "$start.eeprom" "$work/online-replay.eeprom"
 "build/$GAME/$GAME" --rom "$ROM" --headless --frames "$lines" --settings "$work/online-replay.ini" --features "$match" \
+    --eeprom "$work/online-replay.eeprom" \
     --movie "$work/online-host.mov" --hash-log "$work/online-replay.txt" --hash-no-picture --hash-no-sound 2> /dev/null
 if cmp -s <(head -n "$lines" "$work/online-host.txt") <(head -n "$lines" "$work/online-replay.txt"); then
     echo "ok: the match the same as every player's controls replayed without the network"

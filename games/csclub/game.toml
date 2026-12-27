@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "csclub"
+title = "Capcom Sports Club"
+released = "1997-10"
+developer = ["Capcom"]
+board = "cps2"
+genre = "sports"
+subgenre = ["football"]
+players = { max = 2, simultaneous = true, coop = false, versus = true }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 4 }
+status = "complete"
+features = ["online", "rollback", "widescreen", "side-art", "modes", "crt", "save-states"]

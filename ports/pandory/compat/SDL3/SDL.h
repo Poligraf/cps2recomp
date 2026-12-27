@@ -156,7 +156,7 @@ bool SDL_RenderPresent(SDL_Renderer *renderer);
 
 // ---- keyboard, mouse, text -----------------------------------------------------------------------------------------------
 typedef Uint32 SDL_Keycode;
-constexpr Uint16 SDL_KMOD_SHIFT = 0x0003, SDL_KMOD_CTRL = 0x00C0, SDL_KMOD_ALT = 0x0300, SDL_KMOD_LALT = 0x0100, SDL_KMOD_RALT = 0x0200;
+constexpr Uint16 SDL_KMOD_SHIFT = 0x0003, SDL_KMOD_CTRL = 0x00C0, SDL_KMOD_ALT = 0x0300, SDL_KMOD_LALT = 0x0100, SDL_KMOD_RALT = 0x0200, SDL_KMOD_GUI = 0x0C00;
 #define SDL_SCANCODE_COUNT sdl2::SDL_NUM_SCANCODES
 // the scancodes' names are the same in SDL2's namespace
 using sdl2::SDL_SCANCODE_UNKNOWN; using sdl2::SDL_SCANCODE_A; using sdl2::SDL_SCANCODE_C; using sdl2::SDL_SCANCODE_D; using sdl2::SDL_SCANCODE_E;
@@ -175,6 +175,14 @@ using sdl2::SDL_SCANCODE_B; using sdl2::SDL_SCANCODE_I; using sdl2::SDL_SCANCODE
 using sdl2::SDL_SCANCODE_M; using sdl2::SDL_SCANCODE_2;
 using sdl2::SDL_SCANCODE_DELETE; using sdl2::SDL_SCANCODE_H; using sdl2::SDL_SCANCODE_F3;
 using sdl2::SDL_SCANCODE_F4; using sdl2::SDL_SCANCODE_4;
+using sdl2::SDL_SCANCODE_0; using sdl2::SDL_SCANCODE_KP_1; using sdl2::SDL_SCANCODE_KP_0;
+// the keys by what they give (SDL3's letters have SDL2's small letters' values)
+constexpr SDL_Keycode SDLK_A = sdl2::SDLK_a, SDLK_F = sdl2::SDLK_f, SDLK_V = sdl2::SDLK_v;
+using sdl2::SDLK_3; using sdl2::SDLK_HASH; using sdl2::SDLK_COMMA; using sdl2::SDLK_TAB; using sdl2::SDLK_BACKSPACE;
+using sdl2::SDL_strcasecmp; using sdl2::SDL_snprintf;
+inline char *SDL_GetClipboardText() { return sdl2::SDL_GetClipboardText(); }
+inline bool SDL_ShowCursor() { return sdl2::SDL_ShowCursor(1) >= 0; }
+inline bool SDL_HideCursor() { return sdl2::SDL_ShowCursor(0) >= 0; }
 const bool *SDL_GetKeyboardState(int *numkeys);
 inline Uint16 SDL_GetModState() { return (Uint16) sdl2::SDL_GetModState(); }
 bool SDL_StartTextInput(SDL_Window *window);
@@ -191,7 +199,8 @@ enum SDL_EventType : Uint32 {
     SDL_EVENT_MOUSE_BUTTON_UP = 0x402, SDL_EVENT_MOUSE_WHEEL = 0x403, SDL_EVENT_JOYSTICK_ADDED = 0x605, SDL_EVENT_JOYSTICK_REMOVED = 0x606, SDL_EVENT_GAMEPAD_AXIS_MOTION = 0x650, SDL_EVENT_GAMEPAD_BUTTON_DOWN = 0x651,
     SDL_EVENT_GAMEPAD_BUTTON_UP = 0x652, SDL_EVENT_GAMEPAD_ADDED = 0x653, SDL_EVENT_GAMEPAD_REMOVED = 0x654, SDL_EVENT_FINGER_DOWN = 0x700,
     SDL_EVENT_FINGER_UP = 0x701, SDL_EVENT_FINGER_MOTION = 0x702, SDL_EVENT_FINGER_CANCELED = 0x703, SDL_EVENT_KEY_UP = 0x301,
-    SDL_EVENT_WINDOW_RESIZED = 0x206, SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED = 0x207, SDL_EVENT_WINDOW_CLOSE_REQUESTED = 0x210
+    SDL_EVENT_WINDOW_RESIZED = 0x206, SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED = 0x207, SDL_EVENT_WINDOW_CLOSE_REQUESTED = 0x210,
+    SDL_EVENT_DROP_FILE = 0x1000 // (never made here: nothing is dropped on a cabinet)
 };
 struct SDL_CommonEvent { Uint32 type; Uint32 reserved; Uint64 timestamp; };
 struct SDL_WindowEvent { SDL_EventType type; Uint32 reserved; Uint64 timestamp; SDL_WindowID windowID; Sint32 data1, data2; };
@@ -205,16 +214,18 @@ struct SDL_GamepadDeviceEvent { SDL_EventType type; Uint32 reserved; Uint64 time
 struct SDL_GamepadAxisEvent { SDL_EventType type; Uint32 reserved; Uint64 timestamp; SDL_JoystickID which; Uint8 axis; Uint8 padding1, padding2, padding3; Sint16 value; Uint16 padding4; };
 struct SDL_GamepadButtonEvent { SDL_EventType type; Uint32 reserved; Uint64 timestamp; SDL_JoystickID which; Uint8 button; bool down; Uint8 padding1, padding2; };
 struct SDL_TouchFingerEvent { SDL_EventType type; Uint32 reserved; Uint64 timestamp; Uint64 touchID; SDL_FingerID fingerID; float x, y, dx, dy, pressure; SDL_WindowID windowID; };
+struct SDL_DropEvent { SDL_EventType type; Uint32 reserved; Uint64 timestamp; SDL_WindowID windowID; float x, y; const char *source; const char *data; };
 struct SDL_QuitEvent { SDL_EventType type; Uint32 reserved; Uint64 timestamp; };
 union SDL_Event {
     Uint32 type; SDL_CommonEvent common; SDL_WindowEvent window; SDL_KeyboardEvent key; SDL_TextInputEvent text; SDL_MouseMotionEvent motion;
     SDL_MouseButtonEvent button; SDL_MouseWheelEvent wheel; SDL_GamepadDeviceEvent gdevice; SDL_JoyDeviceEvent jdevice; SDL_GamepadAxisEvent gaxis; SDL_GamepadButtonEvent gbutton;
-    SDL_TouchFingerEvent tfinger; SDL_QuitEvent quit; Uint8 padding[128];
+    SDL_TouchFingerEvent tfinger; SDL_DropEvent drop; SDL_QuitEvent quit; Uint8 padding[128];
 };
 bool SDL_PollEvent(SDL_Event *event);
 bool SDL_WaitEventTimeout(SDL_Event *event, Sint32 timeoutMS);
 #define SDL_BUTTON_LEFT 1
 #define SDL_BUTTON_RIGHT 3
+#define SDL_BUTTON_LMASK 1u
 
 // ---- gamepads --------------------------------------------------------------------------------------------------------------
 struct SDL_Gamepad;

@@ -1,0 +1,21 @@
+# Places the game's code was seen to reach in ways the translator cannot follow
+017B90
+017B92
+017B94
+017B96
+017BA0
+017BA6
+017BA8
+017BAE
+017BB8
+017BBE
+017BC0
+017BC6
+017BD0
+017BD2
+017BD4
+017BD8
+017BEA
+017BF6
+017C36
+017C62

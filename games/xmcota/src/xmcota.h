@@ -10,6 +10,7 @@
 #include "game.h"
 #include "lift.h"
 #include "machine.h"
+#include "places.h"
 
 #include <cstdint>
 
@@ -60,7 +61,7 @@ constexpr uint32_t kSettings = 0xFFEB8C;
 // title (074712, called at 07409A; frame 2076 from switching on, pictures every 20 frames), a fight and the rankings.
 // Each introduction scene marks the record at FF2600 as it starts (st -0x5A00(a5)) and clears it as it ends.
 constexpr uint32_t kShowScene = 0xFF2600;
-constexpr uint32_t kShowTitle = 0x074712;
+constexpr uint32_t kShowTitle = At(0x074712);
 
 // --- the players ---
 
@@ -87,6 +88,8 @@ constexpr uint16_t kHealthFull = 0x8F;
 constexpr uint32_t kActive = 0x01;
 // A byte: 1 a person plays the character, 0 the computer (one- and two-player fights' records compared)
 constexpr uint32_t kHuman = 0x03;
+// The script a computer's player follows, a long: 0 until the game has made it ready (0112E2, before a round)
+constexpr uint32_t kScript = 0x260;
 // Where a player stands: a long, the word at +0C across (16 bits of fraction after it), and the word at +10 down (the
 // floor's line 472 on most stages; smaller is higher: Ground). Longs, 16 bits of fraction: the speed across and
 // down, and what is added to the speed down each step (traced through walking and a jump: Marvel Super Heroes' places)
@@ -120,7 +123,7 @@ constexpr uint32_t kHitStop = 0x82; // byte: steps both players stay frozen as a
 // 0, and it is hit only while kCanBeHit is not 0.
 constexpr uint32_t kBoxTable = 0x88, kAttackBoxes = 0x70, kHurtBoxes = 0x74, kThrowableBox = 0x7C, kPushBox = 0xA2;
 constexpr uint32_t kCanHit = 0x83, kCanBeHit = 0x84;
-constexpr uint32_t kPushTable = 0x0C1618;
+constexpr uint32_t kPushTable = At(0x0C1618);
 // What they throw: for each player a list of the records ending at kThrownList (player 2's 0x1C8 on) (the hitbox script)
 constexpr uint32_t kThrownList = 0xFFD6C4, kThrownListSpace = 0x1C8;
 // A byte: 0 a character's own colours, 1 the other set (player 2 in a match of the same two characters; 00315A reads it)
@@ -155,10 +158,10 @@ struct KeptAt {
     uint32_t at, after;
 };
 inline constexpr KeptAt kCameraKept[] = {
-    {cps2recomp::HookAt(0x06F804), 0x06F834}, {cps2recomp::HookAt(0x06FEAA), 0}, {cps2recomp::HookAt(0x0708D8), 0},
-    {cps2recomp::HookAt(0x070FBC), 0},        {cps2recomp::HookAt(0x07136E), 0}, {cps2recomp::HookAt(0x07160C), 0},
-    {cps2recomp::HookAt(0x071BCA), 0},        {cps2recomp::HookAt(0x07237A), 0}, {cps2recomp::HookAt(0x072BF0), 0},
-    {cps2recomp::HookAt(0x0734E4), 0},        {cps2recomp::HookAt(0x07388C), 0}, {cps2recomp::HookAt(0x073A2E), 0x073A5E}};
+    {cps2recomp::HookAt(At(0x06F804)), At(0x06F834)}, {cps2recomp::HookAt(At(0x06FEAA)), 0}, {cps2recomp::HookAt(At(0x0708D8)), 0},
+    {cps2recomp::HookAt(At(0x070FBC)), 0},        {cps2recomp::HookAt(At(0x07136E)), 0}, {cps2recomp::HookAt(At(0x07160C)), 0},
+    {cps2recomp::HookAt(At(0x071BCA)), 0},        {cps2recomp::HookAt(At(0x07237A)), 0}, {cps2recomp::HookAt(At(0x072BF0)), 0},
+    {cps2recomp::HookAt(At(0x0734E4)), 0},        {cps2recomp::HookAt(At(0x07388C)), 0}, {cps2recomp::HookAt(At(0x073A2E)), At(0x073A5E)}};
 // How the camera moves, two bytes (06EB74 goes by the first across, 06EC7A by the second down): 0 after both players,
 // 4 after player 1 alone (06EBF8, 06ED54); the game sets them as a fight goes
 constexpr uint32_t kCameraWay = 0xFF4B9A, kCameraWayDown = 0xFF4B9B;
@@ -179,7 +182,7 @@ constexpr uint16_t kMagneto = 0x16;
 constexpr uint32_t kMagnetoCame = 0xFF4854;
 constexpr int kPictureLeft = 0x40;
 constexpr int kWall = 0x15;            // how near the picture's edge a player can go (00A302: 0x55 to 0x1AB on from the camera word)
-constexpr uint32_t kPlanes = 0x0143A4; // longs by a character's byte +30: the camera's word of the plane it stands in
+constexpr uint32_t kPlanes = At(0x0143A4); // longs by a character's byte +30: the camera's word of the plane it stands in
 
 // Choosing: a byte for each player, the place of its cursor on the choosing screen (FF4900 player 1's, FF4902 player
 // 2's: 0 to 9, which the table at 050AF0 turns into a character), and a byte with a bit for each player still to choose
@@ -204,7 +207,7 @@ constexpr uint32_t kRoundOver = 0xFF4804;
 // then the other kColourSetSize on, each kPalettesInSet palettes of 16 colours. The round's start copies the player's
 // set to its colour sets in the buffer the board shows from (003148: 914000, 0x20 bytes a colour set): player 1's at set
 // 0C, player 2's at 10.
-constexpr uint32_t kColourTable = 0x003362;
+constexpr uint32_t kColourTable = At(0x003362);
 constexpr int kColourSetsEach = 2, kPalettesInSet = 4, kColoursInPalette = 16;
 constexpr uint32_t kColourSetSize = 0x80;
 constexpr uint32_t kPaletteBuffer = 0x914000;

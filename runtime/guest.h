@@ -28,6 +28,8 @@ struct GuestGame {
     // Its board, as its game.cfg says (board, cps_b, gfx_map, dip, cpu_clock; "" each: a CPS-2's): a classic CPS-1's
     // (Street Fighter II's) is another machine, with its own video registers, graphics mapper and sound chips
     const char *board, *cpsB, *gfxMap, *dip, *cpuClock;
+    // Its game's other sets that will do as well (the host's guest_sets), as ParseRomList has them
+    const char *others = "";
 };
 
 // The port loads a guest's set (from --guest ID=PATH, or beside --rom); false, and `error` why, when it is not there

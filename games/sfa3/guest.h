@@ -5,11 +5,12 @@
 // alone (fight/guest_stages.h). Its facts, found for its port (src/sfa3.h, src/modes.cpp, src/widescreen.cpp) and with
 // the call log on its own code: A5 = FF8000; credits FF8076; who is in FF80A8; the round's clock FF8109; the stage a word
 // at FF8100, the stage's number doubled (from FF8174 as a round is set up); the camera asks where the players are at
-// 018654 (their outer edges, D0 and D1) and 01877C (their heights); objects in colour sets 10-13 are the stage's.
+// 018654 (their outer edges, D0 and D1) and 01877C (their heights); objects in colour sets 0F-14 are the stage's.
 #pragma once
 
 #include "guest_stages.h"
 #include "../../runtime/lift.h"
+#include "wide_stages.h"
 
 #include <array>
 
@@ -52,6 +53,9 @@ inline cps2recomp::guest_stages::Guest Description() {
     Guest d;
     d.id = "sfa3";
     d.stageNames.assign(kStageNames.begin(), kStageNames.end());
+    for (const auto &stage : sfa3_wide::kPlaneEnds) {
+        d.planes.push_back({{{stage.back[0], stage.back[1]}, {0, 0}, {stage.far[0], stage.far[1]}}});
+    }
     d.credits = 0xFF8076;
     d.playersIn = 0xFF80A8;
     d.setStage = [](cps2recomp::M68K &c, int stage) {
@@ -63,7 +67,7 @@ inline cps2recomp::guest_stages::Guest Description() {
     d.clockFull = 99;
     d.notTheStage = [](uint32_t, uint16_t attributes) {
         const unsigned set = attributes & 0x1F;
-        return set < 0x10 || set > 0x13;
+        return set < 0x0F || set > 0x14; // (0F: pieces of 22 of the 26, Sodom's skyline among them, one of it in 14)
     };
     d.cameraLeft = 256;
     d.cameraRight = 640;

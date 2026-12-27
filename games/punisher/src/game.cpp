@@ -10,6 +10,7 @@ namespace cps2recomp {
 
 void PunisherWideFrame(Machine &);
 void RegisterPunisherWide();
+void PunisherWideState(Archive &ar);
 void RegisterPunisherWideBone();
 void RegisterBoard(); // board.cpp
 void BoardFrame(Machine &machine);
@@ -126,6 +127,7 @@ namespace {
         ar.Mark(0x50554E49); // PUNI
         ar.Pod(g_title);
         ViewerState(ar);
+        PunisherWideState(ar);
     }
 } // namespace
 

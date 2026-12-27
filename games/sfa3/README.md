@@ -65,18 +65,18 @@ checked against an interpreter of the same program ([how it was made](PROGRESS.m
   [character colours](#custom-colours). Every other feature is a switch of its own.
 - **Free play** is the game's own: the coin mode of its test menu, which the feature sets as the board's start would.
   The title says FREE PLAY, and Start goes straight to the character choice.
-- **Straight to the title** (Game page): at a start or a reset, everything before the title (the board's start, the
+- **Straight to the title** (launcher, Game section): at a start or a reset, everything before the title (the board's start, the
   warning, the notices and the introduction) runs unseen; the picture comes back with the title.
 - The board's operator settings (difficulty, damage level, timer speed, game speed, the rounds of a match, event,
   join-in, continue, demo sound) on the Board page (launcher's Features, in-game menu), each as the board is set unless
   you choose; or the game's own test menu from the in-game menu.
 - Cheats: no damage, full gauge and no stun (each player), one-hit knockouts, infinite time.
-- **Hidden characters** (Game page): Balrog, Juni and Juli, whom the board gives only by its time release, with no
+- **Hidden characters** (launcher, Game section): Balrog, Juni and Juli, whom the board gives only by its time release, with no
   code: hold Start as you choose M. Bison for Balrog, Cammy for Juni, or Rose for Juli.
 - A search box on the launcher's Features page (Ctrl+F or Cmd+F) finds any feature by a word in its name, description
   or choices.
 - **The board's speed**: the processor runs as on the arcade board, so the game plays at the board's speed and
-  slows down where and as much as the board does; **Slowdown → None** (Game page) gives it every clock instead.
+  slows down where and as much as the board does; **Slowdown → None** (launcher, Game section) gives it every clock instead.
   [More →](../../docs/TIMING.md)
 - **Run-ahead** (Game page): what you press seen a frame or two sooner than on the board, with the game running
   exactly as without it.
@@ -128,9 +128,10 @@ have. Each has a page with a Start row and its own choices, and runs until anoth
 | Training mode | A fight with no clock that nobody loses, and the aids above |
 | Attract mode | The game's own show on a loop: everything, the introduction only, or one demonstration fight after another |
 | Stage viewer | Any of the 26 stages with nobody on it and no panel, scrolled with the stick or by itself, with any tune; "Infinite" scrolls through every stage in turn |
-| Model viewer | One character by itself, on a stage or on plain white or black, from a quarter of its size to 25 times. It stands and moves with your controls, or goes through any of its animations (named A0, B12, C3... as the game's own four lists number them; left and right step through them), over and over or all of them one after another (Play all), at full speed or in slow motion |
+| Model viewer | One character by itself, on a stage or a plain colour, from a quarter of its size to 25 times. It stands and moves with your controls, or goes through any of its animations, played or a frame at a time, from a panel beside it, and is saved as pictures or an animated GIF |
 | Colour editor | Change a character's colours while you watch: [custom colours](#custom-colours) |
 | Survival | One computer opponent after another on the health you have left. How many can you beat? |
+| Dramatic battle | The board's own hidden fight, with no code: the next game begun is two fighters against one of the computer's. Two players fight side by side; alone, the computer plays your partner. Or 2 vs 2, all four on screen at once: players 1 and 2 against two of the computer's, player 1 and the computer against player 2 and the computer, or players 1 and 2 against players 3 and 4 (online, four people) |
 | Endless battle | Two fighters the game plays, for as long as you like, with no clock, on one stage, on stages that fade one into another, or on a floor that scrolls through them all. Touch the controls to take a fighter over |
 | Ring out | No knock-outs. Knock your opponent over the end of the stage (it is flung into the air, as by a knock-down, and falls through the floor), then jump down after it and land on the next stage. The CPU plays it as a ring out, not for damage, and guards as it always does: it throws or sweeps you when your back is to an end, and keeps off its own end, getting out of a corner with a throw, a jump over you or a walk out, more or less often by its difficulty |
 | Ball battle | A ball game. A line splits the stage and each fighter keeps to a half; hit the big ball with your attacks (harder attacks send it faster, and where you strike it decides the angle: under it for a lob, over it for a spike) past the other fighter and off their end for a point. Three hits in a row make a power shot; the ball makes whoever it hits reel or fall unless they block, and the fighters can hit each other too (nobody loses health). First to 3, 5 or 10, against the CPU (easy, medium or hard) or player 2; the whole court in a 16:9 frame, or a camera that follows the play ([more](../../docs/COURT.md)) |
@@ -249,7 +250,7 @@ changed, and the test menu shows the board's own values.
 [Street Fighter Alpha 3's English Restoration](https://arcadepatches.com/sfa3-restoration/) by Steve Gordon (strygo) is the Japanese
 release with all its win quotes, rival dialogue and endings in English. Its kit makes two sets from your own `sfz3j.zip`:
 `sfa3ru.zip` (USA) and `sfz3rj.zip` (the Japanese text, with the picture fixes). Show the launcher the one you want; it is then
-in the Version list. Version rc7 is the one supported.
+in the Version list. Version rc8 is the one supported; sets made with the rc7 kit still play.
 
 ![Rival dialogue in the English Restoration](../../docs/screenshots/sfa3/restoration.png)
 
@@ -259,10 +260,25 @@ in the Version list. Version rc7 is the one supported.
 3 MAX as an arcade set: Guile, Fei Long, Dee Jay, T. Hawk, Evil Ryu, Shin Akuma, Eagle, Maki, Yun and Ingrid join the
 fighters, with Balrog, Juli and Juni on the character screen, and their stages, story scenes and endings. It plays on its
 own board, strygo's CPS+, which the port has. Its kit makes `sfa3max.zip` from your own Alpha 3 sets and discs, as its
-page says. Show the launcher that zip; it is then in the Version list. Version rc2 is the one supported. The training
+page says. Show the launcher that zip; it is then in the Version list. Version rc4 is the one supported, and a zip made
+with the rc1 or rc2 kit still plays. The training
 mode, the Alternative modes and the menus' character lists have the new fighters; the colour editor has Alpha 3's own.
 
 ![Alpha 3 MAX's character screen](../../docs/screenshots/sfa3/max-select.png)
+
+![Ingrid against Ryu in Alpha 3 MAX rc4](../../docs/screenshots/sfa3/max-fight.png)
+
+## Street Fighter Alpha 3 Upper and Zero 3 Double Upper
+
+[Street Fighter Alpha 3 Upper](https://arcadepatches.com/sfa3-upper-cps2/) by Steve Gordon (strygo) is the NAOMI's Upper as an
+arcade set: Guile, Fei Long, Dee Jay, T. Hawk, Evil Ryu and Shin Akuma join the fighters, with stages and endings of their
+own. Its kit makes `sfa3up.zip` (USA, in English) and `sfz3up.zip` (Japan); version rc7 is the one supported, and rc5's
+zips still play. *Street Fighter Zero 3 Double Upper* (`sfz3dup.zip`, rc4, and rc2's) is Alpha 3 MAX as Japan has it, from
+[MAX's kit](https://arcadepatches.com/sfa3-double-upper-cps2/).
+Show the launcher the zip, HBMAME's or FBNeo's; it is then in the Version list. The new fighters are in the training mode,
+the Alternative modes and the menus' character lists, as MAX's are.
+
+![Alpha 3 Upper's character screen](../../docs/screenshots/sfa3/upper-select.png)
 
 ## What you need
 

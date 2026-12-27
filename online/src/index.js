@@ -34,7 +34,8 @@
 //                                                                     below; with `lobby: true`, also every game's open matches,
 //                                                                     as GET /v1/lobby says them: one request for the Online page)
 //   POST /v1/room/leave          {secret}                          -> {}
-//   POST /v1/room/decline        {secret, code}                    -> {}
+//   POST /v1/room/decline        {secret, code}                    -> {}   (code "ask:ID": a challenge declined)
+//   POST /v1/room/accept         {secret, from}                    -> {accepted, state?}   (a challenge from that player)
 //   GET  /v1/stats?key=K                                           -> a page of numbers, for the service's keeper (STATS_KEY)
 //   GET  /v1/relay                                                 -> {server, username, credential, ttl} | 404 (the relay: below)
 //   POST /v1/report              {game, version, role, os, strict, forward, relay, links: [{way, peer, told, directHeard, ms}]}
@@ -42,7 +43,8 @@
 //
 // A host that asks for it (`listed`, with a `name` and its `protocol`) is in the lobby, a Durable Object (Lobby) that
 // keeps every game's: there while it has room and the host is asking (seen in the last 25 seconds), or while the
-// host reports it active with spectators allowed. A match refreshes its listing at most every 3 seconds, and at once
+// host reports it active with spectators allowed. A match not listed (an invitation's, or one given by its code) is in
+// the lobby only then: running, with spectators allowed, to watch. A match refreshes its listing at most every 3 seconds, and at once
 // when it starts or stops running.
 //
 // The waiting room (Room, a Durable Object) is the players whose launcher has its Online page open, each checking in
@@ -56,6 +58,13 @@
 // same game at about the same moment: the second invitation is not given, and its host is told to join the first's
 // match instead (`invite: "crossed", join: CODE`), so that neither waits for the other. A player
 // who blocks another (`blocked`, ids their launcher keeps) sees nothing of them, nor they of the player.
+//
+// A launcher that says `asks: true` invites by challenge, as Fightcade does: no game starts until the player asked
+// accepts. The asker's check-ins say the challenge (`ask: {to, game, title, set}`, one at a time) and are answered
+// what became of it (`ask: {to, game, state}`: Room.asks); the player asked sees it among their invitations (code
+// "ask:" and the asker's id, `ask: true`) and accepts with /accept. Then the asker's game starts and invites them as
+// above, and their launcher joins it; every other challenge to or from either player ends ("busy"). Such a launcher
+// also says when its player is `away` (no input for a while): shown so, and not to be challenged.
 //
 // Stats (a Durable Object) counts, by day and game, the matches hosted and joined, and which hosts are waiting now:
 // counts only, nothing about who. The page also says how many players have their Online page open (the Room).
@@ -171,6 +180,10 @@ const kHere = 15 * 1000; // (an invitation, or a match's viewer, not seen for th
 // A player in the waiting room not seen for this long is gone. A launcher behind another window checks in every 10 seconds
 // and waits up to 8 for an answer: one lost check-in is 28 seconds without one, and mustn't hide the player.
 const kStays = 30 * 1000;
+// A challenge not answered for this long is told "unanswered" (the player asked may have walked away), and one accepted
+// keeps both players busy for this long, while the asker's game starts and invites the other
+const kAskWait = 30 * 1000;
+const kAskBusy = 60 * 1000;
 
 // A waiting room id, "3f9a0c1e2b4d": a player's secret's SHA-256, its first 12 hex digits
 async function playerId(secret) {
@@ -342,7 +355,9 @@ export class Match {
 
   // (the game's lobby told: added, still there, or gone)
   async lobby(match, what, code) {
-    if (!match || !match.listed) {
+    // (a match not listed, an invitation's or one given by its code, is shown only while it runs and takes spectators:
+    // to watch, never to join. Most matches start from an invitation, and players looked for them in vain)
+    if (!match || (!match.listed && !(match.spectators && (match.active || what === "gone")))) {
       return;
     }
     const lobby = this.env.LOBBIES.get(this.env.LOBBIES.idFromName("all"));
@@ -647,13 +662,27 @@ export class Room {
     this.env = env;
     this.players = new Map(); // id -> {name, country, games, protocol, version, invitable, blocked, where, seen}
     this.invitations = new Map(); // the invited player's id -> Map(code -> {from, name, game, title, version, seen})
+    // A challenge (an "ask"): an invitation made in the launcher, no game started, until the player asked accepts. By the
+    // asker's id (one at a time) -> {to, game, title, set, since, seen, state, accepted}. The asker's launcher says it in
+    // every check-in while it waits (`ask`), and is told what became of it: "waiting", "accepted" (start the game and
+    // host: the player asked joins as its invitation comes), "crossed" (they had asked this player to the same game:
+    // theirs is accepted instead, to join), "declined", "unanswered" (kAskWait), "busy" (they accepted another, or
+    // were accepted) or "away" (not in the room, away, or not taking invitations).
+    this.asks = new Map();
   }
 
-  // (the players not seen for kStays and the invitations not seen for kHere let go)
+  // (the players not seen for kStays, the invitations not seen for kHere and the asks no longer said let go)
   sweep(now) {
     for (const [id, player] of this.players) {
       if (now - player.seen > kStays) {
         this.players.delete(id);
+      }
+    }
+    for (const [id, ask] of this.asks) {
+      if (now - ask.seen > kStays) {
+        this.asks.delete(id);
+      } else if (ask.state === "waiting" && (now - ask.since > kAskWait || !this.players.has(ask.to))) {
+        ask.state = this.players.has(ask.to) ? "unanswered" : "away";
       }
     }
     for (const [id, waiting] of this.invitations) {
@@ -672,6 +701,59 @@ export class Room {
   apart(a, b) {
     const one = this.players.get(a), other = this.players.get(b);
     return (one && one.blocked.includes(b)) || (other && other.blocked.includes(a));
+  }
+
+  // (the player is in a challenge just accepted, theirs or another's: their match about to start)
+  busy(id, now) {
+    for (const [asker, ask] of this.asks) {
+      if (ask.state === "accepted" && (asker === id || ask.to === id) && now - ask.accepted < kAskBusy) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // (the asker's challenge accepted: every other challenge waiting to or from either of the two is over, "busy")
+  accept(asker, now) {
+    const ask = this.asks.get(asker);
+    ask.state = "accepted";
+    ask.accepted = now;
+    for (const [other, theirs] of this.asks) {
+      if (other !== asker && theirs.state === "waiting" && (other === ask.to || theirs.to === ask.to || theirs.to === asker)) {
+        theirs.state = "busy";
+      }
+    }
+  }
+
+  // (what a check-in says of the player's own challenge: a new one made, one taken back, or the same still waiting)
+  ask(id, me, said, now) {
+    const to = said && typeof said === "object" ? cleanIds([said.to])[0] : null;
+    const game = to ? cleanText(said.game) : "";
+    const mine = this.asks.get(id);
+    if (!to || !game) {
+      this.asks.delete(id);
+      return;
+    }
+    if (mine && mine.to === to && mine.game === game) {
+      mine.seen = now;
+      return;
+    }
+    const ask = { to, game, title: cleanText(said.title), set: cleanText(said.set).slice(0, 16), since: now, seen: now, state: "waiting" };
+    this.asks.set(id, ask);
+    const them = this.players.get(to);
+    if (!them || !them.asks || !them.invitable || them.away || them.protocol !== me.protocol || them.version !== me.version ||
+        !them.games.includes(game) || this.apart(id, to)) {
+      ask.state = "away";
+    } else if (this.busy(to, now)) {
+      ask.state = "busy";
+    } else {
+      // (they had asked this player to the same game, not answered: theirs is accepted, and this player joins it)
+      const theirs = this.asks.get(to);
+      if (theirs && theirs.to === id && theirs.game === game && theirs.state === "waiting") {
+        this.accept(to, now);
+        ask.state = "crossed";
+      }
+    }
   }
 
   async fetch(request) {
@@ -737,6 +819,28 @@ export class Room {
       this.players.delete(id);
       return json({});
     }
+    if (url.pathname === "/accept") {
+      // (a challenge accepted: its asker's launcher, told at its next check-in, starts the game and invites this player)
+      const asker = cleanIds([body.from])[0];
+      const ask = asker ? this.asks.get(asker) : null;
+      if (!ask || ask.to !== id || ask.state !== "waiting" || this.apart(id, asker)) {
+        return json({ accepted: false, ...(ask && ask.to === id ? { state: ask.state } : {}) });
+      }
+      this.accept(asker, now);
+      // (this player's own challenge, if any, is over: they're playing this one)
+      const mine = this.asks.get(id);
+      if (mine && mine.state === "waiting") {
+        mine.state = "busy";
+      }
+      return json({ accepted: true });
+    }
+    if (typeof body.code === "string" && body.code.startsWith("ask:") && url.pathname === "/decline") {
+      const ask = this.asks.get(cleanIds([body.code.slice(4)])[0]);
+      if (ask && ask.to === id && ask.state === "waiting") {
+        ask.state = "declined";
+      }
+      return json({});
+    }
     if (url.pathname === "/decline") {
       const code = typeof body.code === "string" ? cleanCode(body.code) : null;
       const waiting = this.invitations.get(id);
@@ -760,20 +864,29 @@ export class Room {
       protocol: Number(body.protocol) || 0,
       version: cleanText(body.version),
       invitable: body.invitable !== false && name !== "",
+      // (a launcher that takes challenges, and whether its player is away: no input for a while)
+      asks: body.asks === true,
+      away: body.away === true,
       blocked: cleanIds(body.blocked),
       // (where the service placed this check-in, for the others' ping guess; never in any answer)
       where: cleanWhere(body.where),
       seen: now,
     };
     this.players.set(id, me);
+    if (me.asks) {
+      this.ask(id, me, body.ask, now);
+    }
     // (those on another version apart, in `others`: a launcher from before it would offer to invite them, which can't be)
     const players = [], others = [];
     for (const [other, player] of this.players) {
-      if (other !== id && player.invitable && !this.apart(id, other)) {
+      // (an away player is shown, as away, only to a launcher that knows it: an older one would offer to invite them)
+      if (other !== id && player.invitable && !this.apart(id, other) && (!player.away || me.asks)) {
         const same = player.protocol === me.protocol && player.version === me.version;
         const ping = pingGuess(me.where, player.where);
         (same ? players : others).push({ id: other, name: player.name, games: same ? player.games : [], version: player.version,
-                                         ...(player.country ? { country: player.country } : {}), ...(ping === null ? {} : { ping }) });
+                                         ...(player.country ? { country: player.country } : {}), ...(ping === null ? {} : { ping }),
+                                         ...(player.asks ? { asks: true } : {}), ...(player.away ? { away: true } : {}),
+                                         ...(this.busy(other, now) ? { busy: true } : {}) });
       }
     }
     players.sort((a, b) => a.name.localeCompare(b.name));
@@ -785,7 +898,20 @@ export class Room {
                            ...(invitation.set ? { set: invitation.set } : {}) });
       }
     }
-    return json({ id, players: players.slice(0, 200), invitations, others: others.slice(0, 100) });
+    // (the challenges waiting for this player, as invitations whose code is "ask:" and the asker's id: Accept is
+    // /accept, Decline /decline with that code. Only to a launcher that takes them)
+    if (me.asks) {
+      for (const [asker, ask] of this.asks) {
+        const them = this.players.get(asker);
+        if (ask.to === id && ask.state === "waiting" && them && !this.apart(id, asker)) {
+          invitations.push({ code: `ask:${asker}`, from: asker, name: them.name, game: ask.game, title: ask.title || ask.game, version: them.version,
+                             ask: true, ...(ask.set ? { set: ask.set } : {}) });
+        }
+      }
+    }
+    const mine = me.asks ? this.asks.get(id) : null;
+    return json({ id, players: players.slice(0, 200), invitations, others: others.slice(0, 100),
+                  ...(mine ? { ask: { to: mine.to, game: mine.game, state: mine.state } } : {}) });
   }
 }
 

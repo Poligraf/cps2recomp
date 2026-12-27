@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "1944"
+title = "1944: The Loop Master"
+series = ["194X"]
+released = "2000"
+developer = ["Eighting", "Raizing"]
+publisher = ["Capcom"]
+board = "cps2"
+genre = "shmup"
+subgenre = ["vertical"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 3 }
+status = "complete"
+features = ["online", "rollback", "training", "soundtrack", "side-art", "modes", "hit-boxes", "stages", "crt", "save-states"]

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace cps2recomp::fight {
 
@@ -158,23 +159,62 @@ void Combos::Hud(int player, std::vector<HudLine> &lines, float y, bool detail, 
 
 namespace {
     DummyOptions g_options;
+
+    // "Dummy does"'s description: the toolkit's ways', then each of a game's own ways' (AddDummyWay)
+    std::string g_doesWords = "What player 2 does in a training session. Own controls: whatever its controls do. Stands, "
+                              "Crouches, Jumps (again and again): that, whatever its controls do. Record: player 1's controls "
+                              "work player 2, and what they do is kept in the slot chosen (20 seconds at most); switch to "
+                              "Replay when done. Replay: player 2 does the recording over and over (any slot: each time from "
+                              "one picked at random).";
+    const char *DummyDoesWords() {
+        return g_doesWords.c_str();
+    }
+    Feature *DoesFeature() {
+        for (Feature &feature : TheGame().features) {
+            if (!strcmp(feature.name, "dummy_does")) {
+                return &feature;
+            }
+        }
+        return nullptr;
+    }
+}
+
+int AddDummyWay(const char *id, const char *title, const char *words) {
+    Feature *does = DoesFeature();
+    if (!does) {
+        return -1;
+    }
+    does->choices.push_back(title);
+    does->ids.push_back(id);
+    g_doesWords += std::string(" ") + title + ": " + words;
+    does->description = g_doesWords.c_str();
+    return static_cast<int>(does->choices.size()) - 1;
+}
+
+bool DummyDoes(int way) {
+    return way >= 0 && FeatureValue("dummy_does") == way;
+}
+
+int DummyWayOf(const char *id) {
+    if (const Feature *does = DoesFeature()) {
+        for (size_t n = 0; n < does->ids.size(); n++) {
+            if (!strcmp(does->ids[n], id)) {
+                return static_cast<int>(n);
+            }
+        }
+    }
+    return -1;
 }
 
 void RegisterDummy(const DummyOptions &options) {
     const size_t first = TheGame().features.size();
     g_options = options;
     Game &game = TheGame();
-    game.features.push_back({"dummy_stand", "Dummy", "Stands", "Player 2 stands still, whatever its controls do.", kFeatureExclusive});
-    game.features.push_back({"dummy_crouch", "Dummy", "Crouches", "Player 2 crouches.", kFeatureExclusive});
-    game.features.push_back({"dummy_jump", "Dummy", "Jumps", "Player 2 jumps on the spot, again and again.", kFeatureExclusive});
-    game.features.push_back({"dummy_record", "Dummy", "Record",
-                             "Player 1's controls work player 2, and what they do is recorded in the slot chosen (20 seconds at "
-                             "most). Switch to Replay when done.",
-                             kFeatureExclusive});
-    game.features.push_back({"dummy_replay", "Dummy", "Replay", "Player 2 does what was recorded in the slot chosen, over and over.",
-                             kFeatureExclusive});
-    game.features.push_back({"dummy_replay_any", "Dummy", "Replay any slot",
-                             "Player 2 does what was recorded, over and over, each time from a slot picked at random.", kFeatureExclusive});
+    // (one choice, as neogecomp has it: they were six switches, one on at a time. A settings file of the switches, and the
+    // command line's, are read into it, runtime/game.cpp)
+    game.features.push_back({"dummy_does", "Dummy", "Dummy does", DummyDoesWords(),
+                             0, {"Own controls", "Stands", "Crouches", "Jumps", "Record", "Replay", "Replay any slot"},
+                             {"own", "stand", "crouch", "jump", "record", "replay", "replay_any"}});
     game.features.push_back({"dummy_coin_keys", "Dummy", "Coin records and replays",
                              "While fighting, player 1's Coin: tapped twice, Record starts (tapped twice again: it stops); tapped "
                              "once, Replay (while recording: the recording stops and plays at once; while replaying: it stops). "
@@ -299,26 +339,9 @@ void Dummy::Afresh() {
 }
 
 namespace {
-    // The dummy's ways that are one of a kind (stands, crouches, jumps, records, replays, the game's computer...): the
-    // one on, or nullptr
-    const char *DummyWay() {
-        for (const Feature &feature : TheGame().features) {
-            if ((feature.flags & kFeatureExclusive) && !strcmp(feature.category, "Dummy") && FeatureOn(feature.name)) {
-                return feature.name;
-            }
-        }
-        return nullptr;
-    }
-    bool RecordOrReplay(const char *way) {
-        return way && (!strcmp(way, "dummy_record") || !strcmp(way, "dummy_replay") || !strcmp(way, "dummy_replay_any"));
-    }
-    // For now only (settings.ini keeps the player's own choice): this way on, the others of its kind off
-    void SetDummyWay(const char *name) {
-        for (const Feature &feature : TheGame().features) {
-            if ((feature.flags & kFeatureExclusive) && !strcmp(feature.category, "Dummy")) {
-                SetFeatureForNow(feature.name, name && !strcmp(feature.name, name) ? 1 : 0);
-            }
-        }
+    // For now only (settings.ini keeps the player's own choice)
+    void SetDummyWay(int way) {
+        SetFeatureForNow("dummy_does", way);
     }
 }
 
@@ -346,26 +369,26 @@ void Dummy::CoinKeys(uint16_t &one, bool fighting) {
     } else if (t.count) {
         t.since++;
     }
-    const bool recording = FeatureOn("dummy_record");
-    const bool replaying = FeatureOn("dummy_replay") || FeatureOn("dummy_replay_any");
+    const bool recording = DummyDoes(kDummyRecord);
+    const bool replaying = DummyDoes(kDummyReplay) || DummyDoes(kDummyReplayAny);
     if (!recording && !replaying) {
-        t.before = DummyWay(); // (what to go back to)
+        t.before = FeatureValue("dummy_does"); // (what to go back to)
     }
     if (t.count >= 2) {
         // Twice: record (or, recording, stop: back to what it was doing)
         t.count = 0;
-        SetDummyWay(recording ? t.before : "dummy_record");
+        SetDummyWay(recording ? t.before : kDummyRecord);
     } else if (t.count == 1 && t.since > kTapWindow) {
         // Once: replay (while recording: what was just recorded); replaying, stop
         t.count = 0;
-        SetDummyWay(replaying ? t.before : "dummy_replay");
+        SetDummyWay(replaying ? t.before : kDummyReplay);
     }
 }
 
 void Dummy::BeforeFrame(uint16_t &one, uint16_t &two, const DummyView &view) {
     CoinKeys(one, view.fighting);
-    const bool record = FeatureOn("dummy_record");
-    const bool replayAny = FeatureOn("dummy_replay_any"), replay = FeatureOn("dummy_replay") || replayAny;
+    const bool record = DummyDoes(kDummyRecord);
+    const bool replayAny = DummyDoes(kDummyReplayAny), replay = DummyDoes(kDummyReplay) || replayAny;
     if (record && !m_g.recording) {
         Slot().clear(); // (switched on: a new recording, after the count down chosen)
         static constexpr int32_t kCounts[] = {0, 60, 180};
@@ -450,11 +473,11 @@ void Dummy::BeforeFrame(uint16_t &one, uint16_t &two, const DummyView &view) {
                 m_g.replayPause = kReplayPause;
             }
         }
-    } else if (FeatureOn("dummy_crouch")) {
+    } else if (DummyDoes(kDummyCrouches)) {
         held = kStickDown;
-    } else if (FeatureOn("dummy_jump")) {
+    } else if (DummyDoes(kDummyJumps)) {
         held = kStickUp;
-    } else if (FeatureOn("dummy_stand")) {
+    } else if (DummyDoes(kDummyStands)) {
         held = 0;
     }
 

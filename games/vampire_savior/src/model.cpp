@@ -90,14 +90,26 @@ namespace {
         const uint32_t own = InExtra(address) ? address - ExtraBase() : address;
         return own >= At(0x100000) && own < 0x400000 && !(address & 1);
     }
-    // Is this an animation's frame? (Its picture is somewhere in the ROM, and it is shown for a while.) A frame of
+    // Is this an animation's frame? (Its picture is one, somewhere in the ROM, and it is shown for a while.) A frame of
     // another set's names its picture as that set does (where it is there)
     bool IsFrame(Machine &machine, uint32_t frame) {
         if (!InRom(frame) || machine.Read8(frame) == 0) {
             return false;
         }
         const uint32_t picture = Read32(machine, frame + kFramePicture);
-        return InExtra(frame) ? InRom(ExtraBase() + picture) : InRom(picture);
+        const uint32_t at = InExtra(frame) ? ExtraBase() + picture : picture;
+        if (!InRom(at)) {
+            return false;
+        }
+        // (every picture's first word, how it is made up, is 0002, or 000A and a low number: what a few places in the lists lead
+        // to has none, and playing one lost the round)
+        const uint16_t kind = machine.Read16(at);
+        return kind == 0x0002 || (kind == 0x000A && machine.Read16(at + 2) < 0x40);
+    }
+    // The frame after a frame, by what follows it: the next, a jump to the frame a long names, or the end (0)
+    uint32_t NextFrame(Machine &machine, uint32_t frame) {
+        const uint8_t follows = machine.Read8(frame + kFrameEnd);
+        return follows & 0x80 ? ReadAddress(machine, frame + kFrameJump) : follows & 0x40 ? 0 : frame + kFrameBytes;
     }
     // Where an animation of the character's starts (0: there is none of that number)
     uint32_t AnimationAt(Machine &machine, int character, int table, int number) {
@@ -105,13 +117,33 @@ namespace {
         if (!InRom(list)) {
             return 0;
         }
-        const uint32_t frame = list + machine.Read16(list + static_cast<uint32_t>(number) * 2);
-        return IsFrame(machine, frame) ? frame : 0;
-    }
-    // The frame after a frame, by what follows it: the next, a jump to the frame a long names, or the end (0)
-    uint32_t NextFrame(Machine &machine, uint32_t frame) {
-        const uint8_t follows = machine.Read8(frame + kFrameEnd);
-        return follows & 0x80 ? ReadAddress(machine, frame + kFrameJump) : follows & 0x40 ? 0 : frame + kFrameBytes;
+        // (a list ends where the first of its animations is, or another of the character's lists: what is read past its end
+        // leads to no animation, and one such lost Vampire Hunter 2's round)
+        const uint32_t here = list + static_cast<uint32_t>(number) * 2;
+        for (const uint32_t other : kAnimationTables) {
+            const uint32_t begins = ReadAddress(machine, other + static_cast<uint32_t>(character) * 4);
+            if (begins > list && begins <= here) {
+                return 0;
+            }
+        }
+        for (uint32_t at = list; at <= here; at += 2) {
+            const uint32_t frame = list + machine.Read16(at);
+            if (frame > list && frame <= here) {
+                return 0;
+            }
+        }
+        const uint32_t frame = list + machine.Read16(here);
+        if (frame == list || !IsFrame(machine, frame)) {
+            return model::kEmptyPlace;
+        }
+        if (family::kThrowResets) { // (family.h)
+            for (uint32_t at = frame, n = 0; at && n < 64 && IsFrame(machine, at); at = NextFrame(machine, at), n++) {
+                if (machine.Read8(at + 0x0C) == 0xFF) {
+                    return model::kEmptyPlace;
+                }
+            }
+        }
+        return frame;
     }
     void ShowFrame(Machine &machine, uint32_t frame) {
         if (!frame) {
@@ -126,8 +158,7 @@ namespace {
     }
 
     // Objects by what they are: for the frame's own picture, the stage's alone (modes.h, NotTheStage); for the
-    // character's, player 1's own and what it throws, and its shadow; and for the picture as the board would show
-    // it, everything but the panel and the second player
+    // character's, player 1's own and what it throws, and its shadow
     bool IsModel(uint32_t tile, uint16_t attributes) {
         if (IsShadow(tile, attributes)) {
             return true;
@@ -135,9 +166,9 @@ namespace {
         const unsigned set = attributes & 0x1F;
         return !(set < 5 || set > 15 || ThePanel(tile, attributes));
     }
-    bool InAFight(uint32_t tile, uint16_t attributes) {
-        const unsigned set = attributes & 0x1F;
-        return !(ThePanel(tile, attributes) || ((kPlayerSets[1] >> set) & 1));
+
+    void Centre() {
+        SetRam32(Player(0) + kX, static_cast<uint32_t>((kStageLeft + kStageRight) / 2) << 16);
     }
 
     void StartModel(Machine &machine) {
@@ -208,7 +239,7 @@ void ModelBeforeFrame(Machine &machine) {
             g.starting = false;
             Fast(false);
             // (the character in the middle of the stage)
-            SetRam32(Player(0) + kX, static_cast<uint32_t>((kStageLeft + kStageRight) / 2) << 16);
+            Centre();
         } else if (g.frames > kStartMost) {
             End();
         }
@@ -257,17 +288,13 @@ void ModelState(Archive &ar) {
 void RegisterModel() {
     model::Description d;
     d.page = kModel;
-    d.pageWords = "One character by itself, on a stage or on white or black, at any size, standing or going through any of its "
+    d.pageWords = "One character by itself, on a stage or a plain colour, at any size, standing or going through any of its "
                   "animations.";
     d.resetWords = "Puts every choice of this page back: the first character and stage, its own size, standing, full speed, "
                    "repeating at once, one animation only. (While viewing, the viewer goes to that character and stage.)";
-    d.animationWords = "What the character does: stands as in a fight, moved with player 1's controls, or goes through one of its "
-                       "animations over and over. They are named by the game's three lists of them and a number (A34); the ones a "
-                       "character has not got are passed over. While one is showing, left and right go to the one before and the "
-                       "one after, and its name is shown.";
-    d.foregroundWords = "What the stage has in front of the fighters (a table, a fence, a fire): in front of the character too, as in "
-                        "a fight, or behind it so that all of it is seen. In front only at the character's own size, and not in the "
-                        "colour editor.";
+    d.animationWords = "What the character does: stands as in a fight or goes through one of its animations over and "
+                       "over. They are named by the game's three lists of them and a number (A34); the ones a "
+                       "character has not got are passed over.";
     d.characters = RosterChoices();
     d.numbers = CharacterNumbers();
     d.stages = StageChoices({});
@@ -284,7 +311,7 @@ void RegisterModel() {
     d.showFrame = ShowFrame;
     d.animationChoice = colours::EditorAnimation;
     d.isModel = IsModel;
-    d.inAFight = InAFight;
+    d.centre = [](Machine &) { Centre(); };
     d.anchor = [](Machine &, int &x, int &y) {
         x = static_cast<int16_t>(Ram16(Player(0) + kX)) - static_cast<int16_t>(Ram16(kCameraX)) + WideStage();
         y = 239 - (static_cast<int16_t>(Ram16(Player(0) + kY)) - static_cast<int16_t>(Ram16(kCameraY)));

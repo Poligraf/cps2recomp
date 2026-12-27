@@ -267,6 +267,7 @@ void WidescreenBeforeFrame(Machine &machine) {
     }
     Video::Wide &wide = machine.video.wide;
     wide.side = g_side;
+    wide.view = g_shift;
     wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = g_shift;
     wide.object = g_side ? MoveObject : nullptr;
     // (a stage whose 8-pixel scroll screen is a whole picture in the map needs no help: it goes round)
@@ -283,6 +284,7 @@ void WideForSpare(Machine &machine) {
     g_shift = g_side && OnStage(camera) ? wide::ViewShift(camera, CameraLeftEnd(), CameraRightEnd(), Side(), StageEnds()) : 0;
     Video::Wide &wide = machine.video.wide;
     wide.side = g_side;
+    wide.view = g_shift;
     wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = g_shift;
     wide.object = g_side ? MoveObject : nullptr;
     wide.tile = g_side && Ram8(kBackLayer + kLayerDrawnAsItGoes) ? SideTile : nullptr;

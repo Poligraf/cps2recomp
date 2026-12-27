@@ -89,11 +89,13 @@ namespace native {
         CheckWrite(c, address, 2, value);
     }
 #else
-    // Memory as data: work RAM and the ROM directly, everything else through the machine
+    // Memory as data: work RAM and the ROM directly, everything else through the machine; but for work RAM's first
+    // word, which is the CPS+ 2.0 Audio 1.x device's detector too (machine.cpp, Machine::Read16)
+    constexpr uint32_t kDirectRam = 0xFF0002;
     inline uint32_t R8(M68K &c, uint32_t address) {
         c.BusWait(address);
         address &= 0xFFFFFF;
-        if (address >= 0xFF0000) {
+        if (address >= kDirectRam) {
             return c.ram[address & 0xFFFF];
         }
         if (address < c.romSize) {
@@ -104,7 +106,7 @@ namespace native {
     inline uint32_t R16(M68K &c, uint32_t address) {
         c.BusWait(address);
         address &= 0xFFFFFE;
-        if (address >= 0xFF0000) {
+        if (address >= kDirectRam) {
             const uint8_t *p = &c.ram[address & 0xFFFF];
             return static_cast<uint32_t>((p[0] << 8) | p[1]);
         }
@@ -121,7 +123,7 @@ namespace native {
     inline void W8(M68K &c, uint32_t address, uint32_t value) {
         c.BusWait(address);
         address &= 0xFFFFFF;
-        if (address >= 0xFF0000) {
+        if (address >= kDirectRam) {
             c.ram[address & 0xFFFF] = static_cast<uint8_t>(value);
         } else {
             c.bus.Write8(address, static_cast<uint8_t>(value));
@@ -130,7 +132,7 @@ namespace native {
     inline void W16(M68K &c, uint32_t address, uint32_t value) {
         c.BusWait(address);
         address &= 0xFFFFFE;
-        if (address >= 0xFF0000) {
+        if (address >= kDirectRam) {
             uint8_t *p = &c.ram[address & 0xFFFF];
             p[0] = static_cast<uint8_t>(value >> 8);
             p[1] = static_cast<uint8_t>(value);

@@ -36,9 +36,13 @@ inline constexpr Place kPlaceList[] = {
     {0x008FFC, 0x000000}, // none: the Board page is the DIP switches (game.cfg) by hand
     {0x00D69C, 0x007E60}, // addq.w #2,0x0(a5): a game begins (--watch FF8000 with Start pressed) by hand
     {0x00D714, 0x007F34}, // addq.w #2,0x8(a5): the match's first step (--watch FF8008) by hand
+    {0x00E2F0, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00E316, 0x0077D2}, // the select opens: who has just joined is asked (addq.b #2; tst.b of the byte below) by hand
+    {0x00E76E, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
+    {0x00E7A2, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00E93A, 0x000000}, // none: no hidden characters to choose (choosing.cpp) by hand
     {0x00EA5C, 0x000000}, // none: as above by hand
+    {0x00ED50, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00FCE2, 0x008F5A}, // Champion Edition's 0092DE, placed by portmap (an instruction) by hand
     {0x00FCE6, 0x008F5E}, // Champion Edition's 0092E2, placed by portmap (an instruction) by hand
     {0x00FD62, 0x008FFE}, // Champion Edition's 009382, placed by portmap (an instruction) by hand
@@ -48,6 +52,7 @@ inline constexpr Place kPlaceList[] = {
     {0x00FE74, 0x009122}, // Champion Edition's 0094A6, placed by portmap (an instruction) by hand
     {0x0102F2, 0x0096BE}, // Champion Edition's 009A2A, placed by portmap (an instruction) by hand
     {0x0104B2, 0x000000}, // none: the panel has no faces by hand
+    {0x030674, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x078030, 0x0284E4}, // Champion Edition's 0379F0, placed by portmap (an instruction) by hand
     {0x07804A, 0x028512}, // Champion Edition's 037A1E, placed by portmap (an instruction) by hand
     {0x078052, 0x02851E}, // Champion Edition's 037A26, placed by portmap (an instruction) by hand
@@ -260,6 +265,8 @@ inline constexpr uint32_t kEarlyFrameService = 0x001736;
 inline constexpr uint32_t kEarlyFlipScreen = 0xFF808D;
 inline constexpr uint32_t kEarlySplitShift = 0;
 inline constexpr uint32_t kEarlyListBase = 0xFF802A;
+// ... and where a sprite pass has finished its list: none needed (it never writes over the list it has named)
+inline constexpr uint32_t kEarlyListEnd = 0;
 // ... and how many bytes above Super Turbo's the cameras (FF8032) and the kept scroll values (FF805C) sit in this program
 inline constexpr uint32_t kEarlyShift = 4;
 

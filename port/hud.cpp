@@ -16,51 +16,54 @@ namespace port {
 static constexpr uint32_t kPanelColour = 0xFF1E1614u;
 
 std::pair<int, int> DrawSetStrip(uint32_t *px, int W, int H, const HudOpacity &opacity, int leftScore, int target,
-                                 int rightScore, const std::string names[2], std::vector<SDL_Rect> *panels) {
-    constexpr int kHeight = 7; // (the names' line: the small letters, clear of the life bars under it)
+                                 int rightScore, const std::string names[2], overlay::Size &size, std::vector<SDL_Rect> *panels) {
     const recomp::text::Canvas canvas{px, W, H};
-    // Keep the score centred even when the players' names have different lengths.
-    constexpr float size = 1;
-    // Whole font dots stay sharp; the small letters keep the strip clear of the life bars.
-    auto smallText = [&](float x, const std::string &text, recomp::text::Color colour) {
-        colour.a = opacity.ink;
-        canvas.SmallText(std::floor(x), 1, size, colour, text.c_str());
-    };
     const std::string left = std::to_string(leftScore);
     const std::string format = target ? "FT" + std::to_string(target) : "-";
     const std::string right = std::to_string(rightScore);
-    const float leftWidth = recomp::text::SmallTextWidth(left.c_str(), size);
-    const float formatWidth = recomp::text::SmallTextWidth(format.c_str(), size);
-    const float rightWidth = recomp::text::SmallTextWidth(right.c_str(), size);
-    const float centre = (W - formatWidth) / 2.0f;
-    const float leftAt = centre - 6 - leftWidth;
-    const float rightAt = centre + formatWidth + 6;
-    float stripLeft = leftAt, stripRight = rightAt + rightWidth;
+    // Keep the score centred even when the players' names have different lengths.
+    constexpr int kScoreGap = 6, kNameGap = 9, kEdge = 3;
+    int centre = 0, leftAt = 0, rightAt = 0, rightEnd = 0;
+    for (;; size = static_cast<overlay::Size>(static_cast<int>(size) - 1)) {
+        centre = (W - overlay::Width(format, size)) / 2;
+        leftAt = centre - kScoreGap - overlay::Width(left, size);
+        rightAt = centre + overlay::Width(format, size) + kScoreGap;
+        rightEnd = rightAt + overlay::Width(right, size);
+        if (size == overlay::Size::Small || (overlay::Width(names[0], size) <= leftAt - kNameGap - kEdge &&
+                                             overlay::Width(names[1], size) <= W - rightEnd - kNameGap - kEdge)) {
+            break;
+        }
+    }
+    int stripLeft = leftAt, stripRight = rightEnd;
     std::string shown[2];
-    float nameX[2] = {};
+    int nameX[2] = {};
     for (int side = 0; side < 2; ++side) {
         if (names[side].empty()) {
             continue;
         }
-        shown[side] = names[side];
-        const float space = side == 0 ? leftAt - 12 : W - rightAt - rightWidth - 12;
-        shown[side].resize(recomp::text::Bytes(shown[side].data(), shown[side].size(),
-                                               static_cast<size_t>(std::max(0.0f, space) / recomp::text::kSmallCharWidth)));
-        const float width = recomp::text::SmallTextWidth(shown[side].c_str(), size);
-        nameX[side] = side == 0 ? leftAt - 9 - width : rightAt + rightWidth + 9;
+        const int space = std::max(0, (side == 0 ? leftAt : W - rightEnd) - kNameGap - kEdge);
+        shown[side] = overlay::Width(names[side], size) <= space
+                          ? names[side]
+                          : names[side].substr(0, recomp::text::Bytes(names[side].data(), names[side].size(),
+                                                                      static_cast<size_t>(space / overlay::CharWidth(size))));
+        const int width = overlay::Width(shown[side], size);
+        nameX[side] = side == 0 ? leftAt - kNameGap - width : rightEnd + kNameGap;
         stripLeft = std::min(stripLeft, nameX[side]);
         stripRight = std::max(stripRight, nameX[side] + width);
     }
-    const int x0 = std::max(0, static_cast<int>(std::floor(stripLeft)) - 3);
-    const int x1 = std::min(W, static_cast<int>(std::ceil(stripRight)) + 3);
-    canvas.Fill(x0, 0, x1 - x0, kHeight, {20, 22, 30, opacity.panel});
-    smallText(leftAt, left, {0, 220, 220, 255});
-    smallText(centre, format, {255, 210, 80, 255});
-    smallText(rightAt, right, {0, 220, 220, 255});
+    const int x0 = std::max(0, stripLeft - kEdge), x1 = std::min(W, stripRight + kEdge), tall = overlay::LineHeight(size);
+    canvas.Fill(static_cast<float>(x0), 0, static_cast<float>(x1 - x0), static_cast<float>(tall), {20, 22, 30, opacity.panel});
+    const auto text = [&](int x, const std::string &what, recomp::text::Color colour) {
+        colour.a = opacity.ink;
+        overlay::Draw(canvas, static_cast<float>(x), 0, size, colour, what);
+    };
+    text(leftAt, left, {0, 220, 220, 255});
+    text(centre, format, {255, 210, 80, 255});
+    text(rightAt, right, {0, 220, 220, 255});
     for (int side = 0; side < 2; ++side) {
-        if (!shown[side].empty()) smallText(nameX[side], shown[side], {255, 255, 255, 255});
+        if (!shown[side].empty()) text(nameX[side], shown[side], {255, 255, 255, 255});
     }
-    if (panels) panels->push_back({x0, 0, x1 - x0, kHeight});
+    if (panels) panels->push_back({x0, 0, x1 - x0, tall});
     return {x0, x1};
 }
 
@@ -80,18 +83,18 @@ std::string SmallHudName(const std::string &name) {
     return plain;
 }
 
-int FitHudNames(std::vector<std::pair<std::string, bool>> &labels, int streak, int pixels) {
+int FitHudNames(std::vector<std::pair<std::string, bool>> &labels, int streak, int pixels, int cell) {
     using namespace recomp::text;
     const int count = static_cast<int>(labels.size());
     if (!count) return 0;
-    const int cells = std::max(0, pixels / kSmallCharWidth);
+    const int cells = std::max(0, pixels / cell);
     const auto length = [&](int i) {
         const auto &s = labels[i].first;
         return static_cast<int>(Count(s.data(), s.size()));
     };
     int used = 2 * (count - 1);
     for (int i = 0; i < count; ++i) used += length(i);
-    if (used <= cells) return 2 * kSmallCharWidth;
+    if (used <= cells) return 2 * cell;
 
     const int names = count - (streak > 0);
     int left = cells - (count - 1); // one font cell between labels
@@ -112,7 +115,7 @@ int FitHudNames(std::vector<std::pair<std::string, bool>> &labels, int streak, i
         s.resize(Bytes(s.data(), s.size(), static_cast<size_t>(cap)));
         if (!s.empty() && s.back() == ' ') s.pop_back();
     }
-    return kSmallCharWidth;
+    return cell;
 }
 
 std::vector<HudPanel> HudPanels(int width, int height) {
@@ -186,6 +189,29 @@ void DrawHud(uint32_t *pixels, int width, int height, std::vector<SDL_Rect> *pan
         canvas.Fill(x, y + h - 1, w, 1, line);
         canvas.Fill(x, y, 1, h, line);
         canvas.Fill(x + w - 1, y, 1, h, line);
+    }
+    if ((parts & kHudText) && overlay::g_layer) {
+        // (in the screen's letters: where the panels would be, a panel only in High contrast)
+        constexpr int kPad = 3, kTall = 14;
+        for (const cps2recomp::HudLine &line : cps2recomp::Hud()) {
+            if (line.text.empty()) {
+                continue;
+            }
+            const char *text = recomp::Tr(line.text.c_str());
+            const int wide = static_cast<int>(overlay::WordsWidth(text)) + 2 * kPad;
+            const int at = static_cast<int>(line.x * static_cast<float>(width));
+            const int x = std::clamp(line.align < 0 ? at : line.align > 0 ? at - wide : at - wide / 2, 0, std::max(width - wide, 0));
+            const int y = std::clamp(static_cast<int>(line.y * static_cast<float>(height)), 0, std::max(height - kTall, 0));
+            if (opacity && opacity->boxed) {
+                canvas.Fill(static_cast<float>(x), static_cast<float>(y), static_cast<float>(wide), kTall, {20, 22, 30, opacity->panel});
+            }
+            overlay::Words(canvas, static_cast<float>(x + kPad), static_cast<float>(y + kPad), 1,
+                           {line.r, line.g, line.b, opacity ? opacity->ink : static_cast<uint8_t>(255)}, text);
+            if (panels) {
+                panels->push_back({x, y, wide, kTall});
+            }
+        }
+        return;
     }
     for (const HudPanel &panel : parts & kHudText ? HudPanels(width, height) : std::vector<HudPanel>{}) {
         if (panels) {

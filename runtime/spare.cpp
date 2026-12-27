@@ -5,6 +5,7 @@
 #include "spare.h"
 
 #include "state.h"
+#include "../third_party/cpsplus2_audio.h"
 
 #include <algorithm>
 #include <cstring>
@@ -52,6 +53,17 @@ bool PictureMade() {
     return g_spareRan || g_pictureMade;
 }
 
+void RestoreSpare(Machine &machine, std::vector<uint8_t> &state) {
+    // The stage keeps its own song and position. Only the choice of recording follows the main machine.
+    auto *player = machine.cpsplus;
+    const int choice = machine.HasPackMusic() && !player->automatic() ? player->shown_key() : -1;
+    Archive ar(state, false);
+    machine.Serialize(ar);
+    if (choice >= 0 && player->shown_key() != choice) {
+        player->select(choice);
+    }
+}
+
 void RunSpare(Machine &machine, Spare &spare, const std::function<void(Machine &)> &before, Made *made,
               const std::function<void(Machine &)> &after) {
     g_spareRan = true;
@@ -79,13 +91,17 @@ void RunSpare(Machine &machine, Spare &spare, const std::function<void(Machine &
         Archive ar(g_mine, true);
         machine.Serialize(ar);
     }
+    // (a soundtrack pack's recording: apart from the port's machine's, for `made`)
+    static std::vector<int16_t> unheard;
+    std::vector<int16_t> &music = made ? made->music : unheard;
+    music.clear();
+    machine.musicTo = &music;
     if (spare.state.empty()) {
         machine.Reset();
         spare.ready = false;
         spare.frames = 0;
     } else {
-        Archive ar(spare.state, false);
-        machine.Serialize(ar);
+        RestoreSpare(machine, spare.state);
     }
     memset(machine.players, 0, sizeof(machine.players));
     machine.video.hideObject = nullptr;
@@ -117,6 +133,7 @@ void RunSpare(Machine &machine, Spare &spare, const std::function<void(Machine &
         Archive ar(g_mine, false);
         machine.Serialize(ar);
     }
+    machine.musicTo = nullptr;
     memcpy(machine.Picture(), picture.data(), pixels * sizeof(uint32_t));
     memcpy(machine.players, held, sizeof(held));
     machine.video.hideObject = hide;
@@ -134,8 +151,7 @@ void RunSpare(Machine &machine, Spare &spare, const std::function<void(Machine &
 
 void Promote(Machine &machine, Spare &spare) {
     if (!spare.state.empty()) {
-        Archive ar(spare.state, false);
-        machine.Serialize(ar);
+        RestoreSpare(machine, spare.state);
     }
     spare.Clear();
 }

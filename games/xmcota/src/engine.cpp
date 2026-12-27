@@ -6,31 +6,14 @@
 // the model viewer are done there, from where this game keeps what they need (xmcota.h). It is the engine's first game,
 // and some of it is its own: a frame is eight bytes, not Marvel Super Heroes' 0x20, and each stage's routine keeps its
 // camera between its ends itself.
+#include "../wide_stages.h"
 #include "marvel.h"
 #include "xmcota.h"
 
 #include <iterator>
 
 
-// Widescreen at each stage's ends (by the stage byte; fight/wide_ends.h, wide::Stage): how much further in than 64
-// the camera stops for the plane the players stand in (the scroll screen going fastest with the camera) and its floor,
-// at most 36; and the other scroll screens' places across with the camera at the board's ends, each a far plane drawn
-// moved ({0, 0}: it goes with the view, as one going as fast as the players' plane does). Measured by
-// tools/stage_ends.sh.
-static constexpr cps2recomp::wide::Stage kWideStages[] = {
-    {{0, 0}, {{0, 0}, {0, 0}, {0, 0}}}, // 1
-    {{12, 12}, {{0, 0}, {0, 0}, {96, 288}}}, // 2
-    {{0, 0}, {{16, 112}, {0, 0}, {0, 0}}}, // 3
-    {{0, 0}, {{487, 664}, {0, 0}, {0, 0}}}, // 4
-    {{0, 0}, {{0, 0}, {0, 0}, {144, 240}}}, // 5
-    {{0, 0}, {{144, 240}, {0, 0}, {96, 288}}}, // 6
-    {{28, 28}, {{0, 0}, {339, 556}, {352, 544}}}, // 7
-    {{20, 20}, {{51, 332}, {0, 0}, {352, 544}}}, // 8
-    {{36, 36}, {{0, 0}, {0, 0}, {32, 128}}}, // 9
-    {{36, 36}, {{0, 0}, {0, 0}, {16, 112}}}, // 10
-    {{28, 28}, {{16, 112}, {0, 0}, {40, 88}}}, // 11
-    {{0, 0}, {{0, 0}, {448, 640}, {1248, 1344}}}, // 12
-};
+using xmcota_wide::kWideStages; // (each stage's facts for the wide picture: wide_stages.h)
 namespace cps2recomp {
 
 namespace {
@@ -118,7 +101,7 @@ void DescribeEngine() {
     e.palettes = kPalettesInSet;
     // (the animations: 0C14EA, a long a character, read where 009ED8 starts one; frames of 8 bytes, 001806: the picture,
     // a word, the time, its top bit saying the frame after is the long that follows)
-    e.animationLists = 0x0C14EA;
+    e.animationLists = At(0x0C14EA);
     e.frameBytes = 0x08;
     e.frameTimeAt = 0x06;
     e.framePictureAt = 0x00;

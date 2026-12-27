@@ -151,6 +151,36 @@ namespace {
         std::vector<uint32_t> drawn(static_cast<size_t>(width) * Video::kHeight);
         const std::vector<Place> places = Order(frame);
         const int objectPlaces = static_cast<int>(std::count_if(places.begin(), places.end(), [](const Place &p) { return p.which == 0; }));
+        // (a classic CPS-1's stars, behind everything: a layer of their own, which moves in no map)
+        const cps2recomp::native_video::Stars &stars = frame.raster->StarField();
+        const auto starry = [&] {
+            for (int line = 0; line < Video::kHeight; line++) {
+                if (stars.On(frame.layers[line].layerControl)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        if ((frame.options.layerMask & 0xE) && starry()) {
+            NativeVideo::FrameData alone = frame;
+            alone.options.layerMask = alone.options.markLayers = cps2recomp::native_video::kStarsLayer;
+            alone.options.markObjects = true;
+            alone.options.markFront = false;
+            alone.options.panelObject = nullptr;
+            NativeVideo::DrawFrame(alone, drawn.data(), width);
+            SceneExport::Layer one;
+            one.levels = 0xFF;
+            one.name = prefix + "stars";
+            one.board = board;
+            one.pixels.assign(drawn.size(), 0);
+            for (size_t n = 0; n < drawn.size(); n++) {
+                if (drawn[n] & 0x80000000u) {
+                    one.pixels[n] = (drawn[n] & 0xFFFFFFu) | 0xFF000000u;
+                    one.empty = false;
+                }
+            }
+            out.push_back(std::move(one));
+        }
         int screensBehind = 0; // (an objects layer's name, when there is more than one: how many scroll screens are behind it)
         for (const Place &place : places) {
             const int layer = place.which;

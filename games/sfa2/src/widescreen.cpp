@@ -20,6 +20,7 @@
 // The rules the wide picture changes are written again here as readable C++ (rewrites: lift.h), each with the
 // margin as a line in it: the camera's place across (its ends 64 nearer the middle), and keeping the players
 // inside the picture (64 further out on each side).
+#include "../wide_stages.h"
 #include "alternative.h"
 #include "court.h"
 #include "modes.h"
@@ -366,14 +367,7 @@ namespace {
     // little slower than on the board, and comes to its painting's ends as the camera comes to its own (a picture-only
     // change: nothing the game works out is touched). Planes that move by themselves (clouds, a picture going round:
     // {0, 0}) are left as they are; one painted narrower than the wide picture stays in the middle of its painting.
-    struct PlaneEnds {
-        int16_t back[2], far[2]; // the 8-pixel and the 32-pixel scroll screens
-    };
-    constexpr PlaneEnds kPlaneEnds[kStages] = {
-        {{304, 592}, {272, 368}}, {{0, 0}, {280, 616}},   {{27, 357}, {0, 0}},     {{206, 592}, {352, 544}}, {{280, 616}, {0, 0}},
-        {{0, 0}, {304, 592}},     {{273, 622}, {352, 544}}, {{8, 376}, {336, 496}},  {{308, 587}, {308, 587}}, {{0, 0}, {362, 533}},
-        {{16, 112}, {352, 544}},  {{337, 558}, {305, 334}}, {{313, 583}, {332, 564}}, {{358, 538}, {403, 493}}, {{30, 97}, {381, 514}},
-        {{373, 522}, {282, 357}}, {{268, 628}, {280, 616}}, {{256, 640}, {256, 640}}};
+    using sfa2_wide::kPlaneEnds; // (wide_stages.h)
     constexpr uint32_t kPlanes[2] = {At(0xFF8200), At(0xFF8300)};
     int g_planeBefore[2] = {0, 0};
 
@@ -470,6 +464,7 @@ namespace {
         }
         Video::Wide &wide = machine.video.wide;
         wide.side = g_side;
+        wide.view = g_shift;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = g_shift;
         // (the planes behind, kept inside their painting over the camera's range: its ends in the picture played in, or
         // with invisible walls the board's)
@@ -538,6 +533,7 @@ void WideForSpare(Machine &machine) {
         Video::Wide &wide = machine.video.wide;
         g_side = wide.side = g_kept.side;
         g_shift = 0;
+        wide.view = 0;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = 0;
         wide.object = g_side ? MoveObject : nullptr;
         wide.tile = nullptr;

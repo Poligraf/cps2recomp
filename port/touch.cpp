@@ -140,6 +140,9 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
     static const char *kSix[] = {"LP", "MP", "HP", "LK", "MK", "HK"};
     const int count = m_names.empty() ? kButtons : static_cast<int>(m_names.size());
     for (int i = 0; i < count; i++) {
+        if (!m_names.empty() && m_names[static_cast<size_t>(i)].empty()) {
+            continue; // (a place on the panel the game leaves empty)
+        }
         float x, y;
         if (count > 3) {
             // (two rows of three: the punches above the kicks, as on the cabinet's panel)

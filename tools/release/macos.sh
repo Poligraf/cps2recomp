@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 #
-# Release build for macOS (Apple silicon and Intel in one program, macOS 13 and later):
+# Release build for macOS (Apple silicon and Intel in one program, macOS 10.15 Catalina and later):
 # build/release/CPS2Recomp-macOS.zip holding "CPS-2 Recomp.app" (the launcher, with every game's program beside
 # it). Needs the translated code of a build of each game with its ROM set (lib.sh), and Rust for librashader
 # (tools/librashader.sh: the Display page's shaders). SDL 3 is built in. The app is
@@ -11,9 +11,12 @@ set -eu
 . "$(dirname "$0")/lib.sh"
 BUILD="$ROOT/build/release-macos"
 # (MAC_ARCHS=arm64: Apple silicon alone, for CI's pull requests, which are not releases)
-ARCH="-DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_OSX_ARCHITECTURES=${MAC_ARCHS:-arm64;x86_64}"
-sdl_static macos $ARCH
-build_programs "$BUILD" $ARCH -DCMAKE_PREFIX_PATH="$DEPS/sdl-macos"
+# (10.15 Catalina: the oldest the code allows, std::filesystem's; tools/librashader.sh and Info.plist say the same. SDL
+# is built for it in its own folder, so one built for another setting is never taken)
+MACOS_MIN=10.15
+ARCH="-DCMAKE_OSX_DEPLOYMENT_TARGET=$MACOS_MIN -DCMAKE_OSX_ARCHITECTURES=${MAC_ARCHS:-arm64;x86_64}"
+sdl_static "macos-$MACOS_MIN" $ARCH
+build_programs "$BUILD" $ARCH -DCMAKE_PREFIX_PATH="$DEPS/sdl-macos-$MACOS_MIN"
 
 APP="$OUT/$NAME.app"
 rm -rf "$APP" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

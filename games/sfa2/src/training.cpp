@@ -21,6 +21,9 @@
 
 namespace cps2recomp {
 
+// "Dummy does"'s "Played by the game" (fight::AddDummyWay)
+static int g_dummyComputer = -1;
+
 bool AttackInRange(M68K &c, uint32_t player); // guard.cpp
 int WideSide();                               // widescreen.cpp
 int WideStage();
@@ -276,7 +279,7 @@ namespace {
     bool g_computerWas = false;
     void DummyView(Machine &, fight::DummyView &view) {
         view.knowsDown = true;
-        const bool computer = FeatureOn("dummy_computer") && view.fighting;
+        const bool computer = fight::DummyDoes(g_dummyComputer) && view.fighting;
         if (computer || g_computerWas) {
             SetRam8(Player(1) + kComputer, computer ? 1 : 0);
         }
@@ -286,7 +289,7 @@ namespace {
     // Stunned, the dummy mashes: a new direction and a new button every frame (the stun's count goes down a step more
     // for each, player.cpp's Stunned)
     void AfterDummy(Machine &machine, const fight::DummyView &view) {
-        const bool computer = FeatureOn("dummy_computer") && view.fighting;
+        const bool computer = fight::DummyDoes(g_dummyComputer) && view.fighting;
         if (FeatureOn("dummy_stun_mash") && view.fighting && !computer && Ram8(Player(1) + kControl) == kControlOwn &&
             Ram8(Player(1) + kAction) == kActionStunned) {
             static bool other = false;
@@ -372,6 +375,7 @@ void RegisterTraining() {
     d.facingLeft = [](int n) { return Ram8(Player(n) + kFacesRight) == 0; };
     d.moveStart = MoveStart;
     d.boxes = Boxes;
+    d.boxKinds |= fight::kShowThrow;
     d.guardView = [](Machine &machine, bool &inRange, bool &standing) {
         inRange = AttackInRange(machine.cpu, Player(1));
         standing = inRange && GuardStanding(machine.cpu, Player(1));
@@ -437,10 +441,9 @@ void RegisterTraining() {
     TrainingAids({"gauge_refill"});
     game.features.push_back({"dummy_stun_mash", "Dummy", "Mashes out of stun",
                              "Stunned, the dummy works the stick and the buttons as fast as it can, as a player does to get out sooner."});
-    game.features.push_back({"dummy_computer", "Dummy", "Played by the game",
-                             "Player 2 is the game's own computer player, as in a one-player game (at the board's difficulty "
-                             "setting).",
-                             kFeatureExclusive});
+    g_dummyComputer = fight::AddDummyWay("computer", "Played by the game",
+                                         "Player 2 is the game's own computer player, as in a one-player game (at the board's difficulty "
+                             "setting).");
 }
 
 } // namespace cps2recomp

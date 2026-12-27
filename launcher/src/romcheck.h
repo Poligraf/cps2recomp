@@ -15,10 +15,15 @@
 
 namespace romcheck {
 
+// What a file of a set is for: the program (what the game is translated from), the board's key, or the rest
+// (graphics, sound program, samples), which say why a set is not usable (explain)
+enum class Part { Program, Key, Other };
+
 // One file a set needs: its name in ROM collections (for a message) and the CRC32 it must have
 struct Need {
     std::string name;
     uint32_t crc = 0;
+    Part part = Part::Other;
 };
 
 // One way a game can be read: its own set, or another region of it (game.cfg's other_set: the same code, with its
@@ -64,6 +69,12 @@ struct Report {
 
 // Every game's set looked for in the folder (its zips read once)
 Report scan(const std::filesystem::path& folder, const std::vector<Game>& games);
+
+// Why the set the player chose (a zip, 7z, rar or folder) is not `game`'s, in plain words, for the launcher to show
+// with the set it needs: a split set without its parent, an old set without its key file, another version of the
+// game, a hack, another game's set. The zips beside it named for the set, its parent or its regions are read too, as
+// the game reads them. "" when none of those is the reason (a file that does not unpack: the game's own message says)
+std::string explain(const std::filesystem::path& set, const Game& game, const std::vector<Game>& all);
 
 // The games this launcher knows, from their game.cfg (launcher/src/description.cpp)
 const std::vector<Game>& games();

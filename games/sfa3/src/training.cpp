@@ -20,6 +20,9 @@
 
 namespace cps2recomp {
 
+// "Dummy does"'s "Played by the game" (fight::AddDummyWay)
+static int g_dummyComputer = -1;
+
 void CourtStep(uint32_t player); // court.cpp
 bool CourtNoThrow(M68K &c);       // court.cpp
 
@@ -270,7 +273,7 @@ namespace {
     bool g_computerWas = false;
     void DummyView(Machine &, fight::DummyView &view) {
         view.knowsDown = true;
-        const bool computer = FeatureOn("dummy_computer") && view.fighting;
+        const bool computer = fight::DummyDoes(g_dummyComputer) && view.fighting;
         if (computer || g_computerWas) {
             SetRam8(Player(1) + kComputer, computer ? 1 : 0);
         }
@@ -290,7 +293,7 @@ namespace {
     // Stunned, the dummy mashes: a new direction and a new button every frame (the stun, reel kind 0C, counts its time
     // down at +3A by what 02B56A counts of the stick and buttons as well as by one a step: 0299FE)
     void AfterDummy(Machine &machine, const fight::DummyView &view) {
-        const bool computer = FeatureOn("dummy_computer") && view.fighting;
+        const bool computer = fight::DummyDoes(g_dummyComputer) && view.fighting;
         if (FeatureOn("dummy_stun_mash") && view.fighting && !computer && Ram8(Player(1) + kControl) == kControlReeling &&
             Ram8(Player(1) + kReelKind) == kReelStunned) {
             static bool other = false;
@@ -422,6 +425,7 @@ void RegisterTraining() {
     d.facingLeft = [](int n) { return Ram8(Player(n) + kFacesRight) == 0; };
     d.moveStart = MoveStart;
     d.boxes = Boxes;
+    d.boxKinds |= fight::kShowThrow;
     d.guardView = [](Machine &machine, bool &inRange, bool &standing) {
         inRange = AttackInRange(machine.cpu, Player(1));
         standing = inRange && GuardStanding(machine.cpu, Player(1));
@@ -499,10 +503,9 @@ void RegisterTraining() {
                              "hit's damage, stun, spark and reeling. Always: every hit. At random: one hit in two, the "
                              "others as the game has them, to practise seeing the counter hit and confirming into its combo.",
                              0, {"Off", "Always", "At random"}});
-    game.features.push_back({"dummy_computer", "Dummy", "Played by the game",
-                             "Player 2 is the game's own computer player, as in a one-player game (at the board's difficulty "
-                             "setting).",
-                             kFeatureExclusive});
+    g_dummyComputer = fight::AddDummyWay("computer", "Played by the game",
+                                         "Player 2 is the game's own computer player, as in a one-player game (at the board's difficulty "
+                             "setting).");
 }
 
 } // namespace cps2recomp

@@ -22,6 +22,9 @@
 
 namespace cps2recomp {
 
+// "Dummy does"'s "Played by the game" (fight::AddDummyWay)
+static int g_dummyComputer = -1;
+
 bool AttackInRange(M68K &c, uint32_t player); // guard.cpp
 bool GuardStanding(M68K &c, uint32_t player);
 
@@ -128,7 +131,7 @@ namespace {
     // record says the computer plays it is one a person may join, and its panel counts down a continue (02439A on).
     // Played by the game in training, player 2's side is still a person's: its place is left as it was.
     bool SideOnPanel(M68K &c) {
-        if ((c.a[6] & 0xFFFFFF) == kPlayer1 + kPlayerSize && session::InSession() && FeatureOn("dummy_computer")) {
+        if ((c.a[6] & 0xFFFFFF) == kPlayer1 + kPlayerSize && session::InSession() && fight::DummyDoes(g_dummyComputer)) {
             Return(c);
             return true;
         }
@@ -140,7 +143,7 @@ namespace {
             return; // (the session's dummy is asked every frame, in every game: only a training session's is player 2)
         }
         if (view.fighting) {
-            DummyPlays(FeatureOn("dummy_computer"));
+            DummyPlays(fight::DummyDoes(g_dummyComputer));
         }
         // (held in a throw: the session's view of the step has only its own and reeling)
         if (Ram16(Player(1) + kControl) == kControlHeld) {
@@ -176,6 +179,7 @@ void RegisterTraining() {
     d.facingLeft = marvel::FacingLeft;
     d.moveStart = marvel::MoveStart;
     d.boxes = marvel::Boxes;
+    d.boxKinds |= fight::kShowThrow;
     d.wideStage = marvel::WideStage;
     d.wideSide = marvel::WideSide;
     d.wideMargin = marvel::WideMargin;
@@ -203,13 +207,12 @@ void RegisterTraining() {
     Game &game = TheGame();
     game.features.push_back({"gauge_refill", modes::kTraining, "Gauge refills", "Both players' hyper combo gauge kept full."});
     session::Register(d);
-    game.features.push_back({"dummy_computer", "Dummy", "Played by the game",
-                             "Player 2's characters are the game's own computer player, as in a one-player game (at the board's "
-                             "difficulty setting).",
-                             kFeatureExclusive});
+    g_dummyComputer = fight::AddDummyWay("computer", "Played by the game",
+                                         "Player 2's characters are the game's own computer player, as in a one-player game (at the board's "
+                             "difficulty setting).");
     game.features.push_back({"fixed_damage", "Training mode", "Fixed damage",
                              "No random part in a hit's damage (the average in its place), so a combo always does the same."});
-    TrainingAids({"dummy_computer", "fixed_damage", "stun_readout"});
+    TrainingAids({"fixed_damage", "stun_readout"});
     AddHook(HookAt(0x00D0D8), "PlayerStep", marvel::PlayerStep);
     AddHook(HookAt(0x01C9C0), "RandomPart", RandomPart);
     AddHook(HookAt(0x023F96), "SideOnPanel", SideOnPanel);

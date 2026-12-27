@@ -50,7 +50,7 @@ out from your own ROM when it loads, as for that game; no key is in this reposit
     which is kept.
   - **Stage viewer**: each stage's first stretch with nobody on it, only the scenery and its music, scrolled with the
     stick or by itself (slow, medium, fast), or every stage in turn.
-  - **Model viewer**: the Punisher or Nick Fury by themselves, on a stage or on white or black, from a quarter of their
+  - **Model viewer**: the Punisher or Nick Fury by themselves, on a stage or a plain colour, from a quarter of their
     size to 25 times, moved with your controls or going through any of their animations, in slow motion if you like.
 - **Custom soundtrack**: your own music files in place of the board's music ([how](../../docs/SOUNDTRACK.md)); the
   game names its pieces in `songs.txt` (each stage's music and title, the bosses', the bonus round, continue).

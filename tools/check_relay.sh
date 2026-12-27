@@ -12,7 +12,9 @@
 # to the real one. A case with a third mode (on:on:only, say) adds a spectator joining by the code once play starts,
 # its relay in that mode: it must be let in, and its confirmed frames agree with the host's. A side `late` is `on` with
 # its direct packets kept out for the first 8 seconds (CPS2RECOMP_NET_DIRECT_AFTER): the match begins on the relay and
-# must move off it to the direct way, both sides saying so.
+# must move off it to the direct way, both sides saying so. A side `slow` is behind a
+# router that lets in only those it has sent to, and hears what comes straight 50 ms late and what the relay passes on 30
+# (CPS2RECOMP_NET_WAYS): the relay is the faster way, both are heard in the handshake, and it must go on all the same. A side `deaf` never hears anything straight, though the other hears it: the relay must do.
 #
 #   GAME=<id> [CASES="on:only only:on only:only on:on on:on:only only:only:on only:only:only"] tools/check_relay.sh [FRAMES]
 #
@@ -21,7 +23,7 @@
 set -u
 GAME=${GAME:?which game: GAME=<id>}
 FRAMES=${1:-2000}
-CASES=${CASES:-"on:only only:on only:only on:on late:late on:on:only only:only:on only:only:only"}
+CASES=${CASES:-"on:only only:on only:only on:on late:late slow:slow slow:on on:slow on:deaf deaf:on on:on:only only:only:on only:only:only"}
 ROM=${ROM:-rom/$GAME}
 cd "$(dirname "$0")/.."
 turnserver=$(command -v turnserver || ls /opt/homebrew/opt/coturn/bin/turnserver 2>/dev/null) || { echo "needs coturn's turnserver"; exit 2; }
@@ -48,9 +50,11 @@ for case in $CASES; do
     export CPS2RECOMP_NET_SERVICE="http://127.0.0.1:$servicePort" CPS2RECOMP_NET_RELAY="$lan:$deadPort,$lan:$turnPort test secret"
     side() { # NAME MODE SEED, then more arguments
         local name=$1 mode=$2 seed=$3; shift 3
-        local direct=
+        local direct= slow=
         [ "$mode" = late ] && mode=on direct=8000
-        CPS2RECOMP_NET_DIRECT_AFTER=$direct timeout 120 "build/$GAME/$GAME" --rom "$ROM" --headless --frames "$FRAMES" --settings "$dir/$name.ini" \
+        [ "$mode" = slow ] && mode=on slow="50 30 nat"
+        [ "$mode" = deaf ] && mode=on direct=999999999
+        CPS2RECOMP_NET_DIRECT_AFTER=$direct CPS2RECOMP_NET_WAYS=$slow timeout 120 "build/$GAME/$GAME" --rom "$ROM" --headless --frames "$FRAMES" --settings "$dir/$name.ini" \
             --eeprom "$dir/$name.eeprom" --hash-log "$dir/$name.txt" --auto "$seed:0:1" --net-relay "$mode" \
             --net-fake 50:25:5 --net-name "$name" "$@" 2> "$dir/$name.err"
     }
@@ -104,6 +108,8 @@ for case in $CASES; do
             echo "FAILED ($case): the match did not move off the relay once the direct way opened"; status=1
         elif [ "$hostMode:$joinMode" = late:late ]; then
             echo "ok: host late, joiner late: $shared frames the same, off the relay ($(grep -ho "found [0-9]* ms" "$dir"/host.err "$dir"/join.err | tr '\n' ' '))"
+        elif [[ "$hostMode:$joinMode" = *slow* || "$hostMode:$joinMode" = *deaf* ]]; then
+            echo "ok: host $hostMode, joiner $joinMode: $shared frames the same"
         elif [ "$hostMode:$joinMode" != on:on ] && [ "$relayed" -lt $((FRAMES / 4)) ]; then
             echo "FAILED ($case): only $relayed packets went through the relay"; status=1
         elif [ "$hostMode:$joinMode" != on:on ] && ! grep -q "online: the match goes through a relay" "$dir/host.err"; then

@@ -14,6 +14,7 @@ void Shading::Show(const uint32_t *, int, int, const SDL_FRect &, bool, const Zo
 void Shading::SetVsync(bool) {}
 void Shading::SetLayer(Layer, const uint32_t *, int, int) {}
 bool Shading::ReadBack(std::vector<uint32_t> &, int &, int &) { return false; }
+void Shading::SetParameter(const std::string &, float) {}
 void Shading::Keep() {}
 void Shading::Lay(uint32_t, int, int, int, int) {}
 } // namespace port

@@ -77,7 +77,7 @@ namespace {
             const bool rowScroll = n == 1 && (l.videoControl & 1);
             out[16 + n] = static_cast<uint32_t>(o.side + o.scroll[n] + (rowScroll && o.rows ? o.rows[(line + 16 + l.rowOffset) & 0x3FF] : 0));
         }
-        out[19] = o.fillHoles ? 1 : 0;
+        out[19] = o.fillHoles ? 1 | static_cast<uint32_t>(o.view + 0x400) << 1 : 0; // (and how far the view is moved)
         out[20] = overrides;
         out[23] = o.layerMask;
         // (the objects alone over another picture: GpuPicture::Over)
@@ -347,6 +347,13 @@ bool GpuPicture::Drawable(const NativeVideo::FrameData &frame) {
     }
     if (frame.raster->Cps1() && frame.options.fillHoles) {
         return false; // (a CPS-1's holes: not filled on the GPU)
+    }
+    // (a CPS-1's stars: not drawn on the GPU)
+    const cps2recomp::native_video::Stars &stars = frame.raster->StarField();
+    for (int line = 0; stars.data && line < 224; line++) {
+        if (stars.On(frame.layers[line].layerControl)) {
+            return false;
+        }
     }
     const auto &o = frame.options;
     // (the marks, for pictures put together from two, and layers left out are the CPU's; and a line with more tiles given

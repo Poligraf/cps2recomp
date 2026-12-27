@@ -462,10 +462,16 @@ bool RunHook(M68K &c, uint32_t address) {
         CheckRewrite(c, hook);
         return true;
     }
+    const uint64_t before = c.cycles;
     c.nativeWrites++;
     hook.rewrite(c);
     c.nativeWrites--;
     c.cycles += hook.cycles ? hook.cycles : kRewriteCycles;
+    if (c.dueAt && c.cycles > c.dueAt) {
+        const uint64_t at = std::max(before, c.dueAt);
+        c.owed += c.cycles - at;
+        c.cycles = at;
+    }
     Return(c);
     ArmWait(c);
     return true;
@@ -594,19 +600,26 @@ void M68K::Run(uint64_t until, Mode mode) {
     inside:
         do {
             m_cycles = 0;
-            m_jumped = false;
+            m_jumped = m_returned = false;
             if (keepHistory) {
                 Remember(pc);
             }
             const bool inRam = pc >= 0x800000;
             ExecuteOne();
             cycles += m_cycles;
-            interpreted++;
-            interpretedRam += inRam;
+            if (!finishing || mode == Mode::Interpreter) {
+                interpreted++;
+                interpretedRam += inRam;
+            }
             if (m_jumped) {
                 Record(pc); // (a computed jump, a return, an exception: a place the translator should start from)
             }
+            // (translated code looks at the time after a jump, also one into the middle of a block: an interrupt's RTE)
+            if (mode == Mode::Blocks && !patched && (m_jumped || m_returned)) {
+                break;
+            }
         } while (mode != Mode::Interpreter && !stopped && tables.Inside(pc));
+        finishing = mode == Mode::Interpreter && tables.Inside(pc);
     }
 }
 
@@ -642,6 +655,12 @@ namespace {
     uint32_t Overlay(M68K &c, uint32_t address, unsigned size, uint32_t value) {
         if ((address & 0xFFFFF8) == 0xF1C000) {
             return value; // (a QSound CPS-1's ports: what is read there is not what was written)
+        }
+        if (address < 0x400000) {
+            return value; // (the program ROM: a write there, a game's through an empty pointer, changes nothing)
+        }
+        if ((address & 0xFFFFC0) == 0x800140) {
+            return value; // (a CPS-1's CPS-B: its number and its products are read there, never what was written)
         }
         const uint32_t bytes = M68K::kBytes[size];
         for (const Access &w : g_nativeWrites) {
@@ -750,7 +769,11 @@ void M68K::RunChecked(uint64_t until) {
             depth = 0;
             bus.BeginCheck();
             check::side = true;
+            // (a hook that has the game's code go on can have used the time up, calling the game's own routines: the block
+            // is done all the same, as in Mode::Native, which looks at the time before the hook)
+            budget = std::max(until, cycles + 1);
             fn(*this);
+            budget = until;
             check::side = false;
             bus.EndCheck();
             native = save();

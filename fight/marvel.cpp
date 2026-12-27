@@ -426,6 +426,7 @@ namespace {
         }
         Video::Wide &wide = machine.video.wide;
         wide.side = g_side;
+        wide.view = g_shift;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = g_shift;
         if (const wide::Stage *facts = g_side ? StageWide() : nullptr) {
             // (the far planes kept inside their painting over the camera's range: its ends in the picture played in, or
@@ -514,6 +515,7 @@ void WideForSpare(Machine &machine) {
         Video::Wide &wide = machine.video.wide;
         g_side = wide.side = g_kept.side;
         g_shift = 0;
+        wide.view = 0;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = 0;
         wide.object = g_side ? MoveObject : nullptr;
     }
@@ -593,15 +595,55 @@ namespace {
         return InRom(frame) && InRom(Read32(machine, frame + e.framePictureAt) & e.framePictureMask) &&
                (machine.Read16(frame + e.frameTimeAt) & 0x7FFF) != 0;
     }
+    // How many animations each group of a character has. Nothing in the ROM says it: the groups' own table goes on to the
+    // lowest group, and a group's to the next group or to the first of its frames, whichever is nearer. (Past that its
+    // words are other things, and what they lead to is no animation, though it may look like one: some, shown, bring
+    // the game down.)
+    const std::vector<int> &GroupSizes(Machine &machine, uint32_t list) {
+        static uint32_t of = 0;
+        static std::vector<int> sizes;
+        if (list == of) {
+            return sizes;
+        }
+        of = list;
+        std::vector<uint32_t> groups;
+        uint32_t lowest = list + 0x10000;
+        for (uint32_t at = list; at < lowest && static_cast<int>(groups.size()) < e.groups; at += 2) {
+            const uint16_t offset = machine.Read16(at);
+            groups.push_back(list + offset);
+            if (offset) {
+                lowest = std::min(lowest, groups.back());
+            }
+        }
+        sizes.clear();
+        for (const uint32_t group : groups) {
+            uint32_t end = group + static_cast<uint32_t>(e.perGroup) * 2;
+            for (const uint32_t other : groups) {
+                end = other > group ? std::min(end, other) : end;
+            }
+            int size = 0;
+            for (uint32_t at = group; at < end; at += 2, size++) {
+                const uint32_t frame = group + machine.Read16(at);
+                end = frame > group ? std::min(end, frame) : end;
+            }
+            sizes.push_back(size);
+        }
+        return sizes;
+    }
     // Where an animation of the character's starts (by its number in the menu: its word `character` is twice it)
     uint32_t AnimationAt(Machine &machine, int character, int group, int number) {
         const uint32_t list = Read32(machine, e.animationLists + static_cast<uint32_t>(character) * 4);
         if (!InRom(list)) {
             return 0;
         }
+        const std::vector<int> &sizes = GroupSizes(machine, list);
+        if (static_cast<size_t>(group) >= sizes.size() || number >= sizes[static_cast<size_t>(group)]) {
+            return 0;
+        }
         const uint32_t groupAt = list + machine.Read16(list + static_cast<uint32_t>(group) * 2);
-        const uint32_t frame = groupAt + machine.Read16(groupAt + static_cast<uint32_t>(number) * 2);
-        return IsFrame(machine, frame) ? frame : 0;
+        const uint16_t offset = machine.Read16(groupAt + static_cast<uint32_t>(number) * 2);
+        const uint32_t frame = groupAt + offset;
+        return offset && IsFrame(machine, frame) ? frame : 0; // (0: a place left empty)
     }
     int FrameTime(Machine &machine, uint32_t frame) {
         return machine.Read16(frame + e.frameTimeAt) & 0x7FFF;
@@ -628,16 +670,17 @@ namespace {
     }
 
     // Objects by what they are: for the frame's own picture, the stage's alone (notTheStage); for the character's, the
-    // fighters' sets that touch player 1 (model::Description::nearestOnly); for the picture as the board would show it,
-    // everything but the panel and the second player's sets
+    // fighters' sets that touch player 1 (model::Description::nearestOnly)
     bool IsModel(uint32_t tile, uint16_t attributes) {
         const unsigned set = attributes & 0x1F;
         return set >= e.player1Set && set < e.player1Set + static_cast<unsigned>(e.palettes) && !e.thePanel(tile, attributes);
     }
-    bool InAFight(uint32_t tile, uint16_t attributes) {
-        const unsigned set = attributes & 0x1F;
-        return !e.thePanel(tile, attributes) && !(set >= e.player2Set && set < e.player2Set + static_cast<unsigned>(e.palettes)) &&
-               set != e.shadowSet;
+
+    // The character in the middle of the stage: the camera's middle, and the picture's
+    void Centre() {
+        int left = 0, right = 0;
+        e.cameraEnds(Ram8(e.stage), left, right);
+        SetRam32(Player(0) + e.x, static_cast<uint32_t>((left + right) / 2 + e.pictureLeft + 0xC0) << 16);
     }
 
     void StartModel(Machine &machine) {
@@ -724,10 +767,7 @@ void ModelBeforeFrame(Machine &machine) {
         if (modes::ToRound(machine, g.frames)) {
             g.starting = false;
             Fast(false);
-            // (the character in the middle of the stage: the camera's middle, and the picture's)
-            int left = 0, right = 0;
-            e.cameraEnds(Ram8(e.stage), left, right);
-            SetRam32(Player(0) + e.x, static_cast<uint32_t>((left + right) / 2 + e.pictureLeft + 0xC0) << 16);
+            Centre();
         } else if (g.frames > kStartMost) {
             End();
         }
@@ -775,16 +815,13 @@ void ModelState(Archive &ar) {
 void RegisterModel(uint32_t cameraWayAt, int largeLift, uint32_t cameraWayDownAt) {
     model::Description d;
     d.page = kModel;
-    d.pageWords = "One character by itself, on a stage or on white or black, at any size, standing or going through any of its "
+    d.pageWords = "One character by itself, on a stage or a plain colour, at any size, standing or going through any of its "
                   "animations.";
     d.resetWords = "Puts every choice of this page back: the first character and stage, its own size, standing, full speed, "
                    "repeating at once, one animation only. (While viewing, the viewer goes to that character and stage.)";
-    d.animationWords = "What the character does: stands as in a fight, moved with player 1's controls, or goes through one of its "
-                       "animations over and over. They are named by the game's groups of them and a number (A34); the ones a "
-                       "character has not got are passed over. While one is showing, left and right go to the one before and the "
-                       "one after, and its name is shown.";
-    d.foregroundWords = "What the stage has in front of the fighters: in front of the character too, as in a fight, or behind it so "
-                        "that all of it is seen. In front only at the character's own size, and not in the colour editor.";
+    d.animationWords = "What the character does: stands as in a fight or goes through one of its animations over and "
+                       "over. They are named by the game's groups of them and a number (A34); the ones a character "
+                       "has not got are passed over.";
     d.characters = e.characterNames;
     if (!e.viewerOrder.empty()) {
         d.characters.clear();
@@ -807,9 +844,9 @@ void RegisterModel(uint32_t cameraWayAt, int largeLift, uint32_t cameraWayDownAt
     d.showFrame = ShowFrame;
     d.animationChoice = colours::EditorAnimation;
     d.isModel = IsModel;
-    d.inAFight = InAFight;
     d.nearestOnly = true;
     d.largeLift = largeLift;
+    d.centre = [](Machine &) { Centre(); };
     d.anchor = [](Machine &, int &x, int &y) {
         const uint32_t camera = e.cameraRecord();
         x = Word(Player(0) + e.x) - Word(camera + e.cameraX) - e.pictureLeft;

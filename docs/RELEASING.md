@@ -11,7 +11,7 @@ a player sees the four downloads.
 
 | File | For |
 | --- | --- |
-| `CPS2Recomp-macOS.zip` | macOS 13 or later, Apple silicon and Intel (one app, "CPS-2 Recomp"; signed ad hoc, not notarized) |
+| `CPS2Recomp-macOS.zip` | macOS 10.15 Catalina or later, Apple silicon and Intel (one app, "CPS-2 Recomp"; signed ad hoc, not notarized) |
 | `CPS2Recomp-linux-x86_64.tar.gz` | Linux x86_64, Steam Deck, Steam Machine |
 | `CPS2Recomp-linux-arm64.tar.gz` | Linux ARM64 (aarch64) |
 | `CPS2Recomp-windows-x64.zip` | Windows 10 and 11, 64-bit |

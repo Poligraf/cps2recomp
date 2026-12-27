@@ -77,14 +77,13 @@ void RegisterModel(const Description &description) {
     }
     model::Description d;
     d.page = "Model viewer";
-    d.pageWords = "One character by itself, on a stage or on white or black, at any size, moved with your controls or going "
+    d.pageWords = "One character by itself, on a stage or a plain colour, at any size, moved with your controls or going "
                   "through any of its animations.";
     d.resetWords = "Puts every choice of this page back: the first character and stage, its own size, standing, full speed, "
                    "repeating at once, one animation only.";
-    d.animationWords = "What the character does: stands, moved with player 1's controls, or goes through one of its animations over "
-                       "and over. They are named by the game's lists of them and a number (A3); the ones a character has not got "
-                       "are passed over. While one is showing, left and right go to the one before and the one after, and its "
-                       "name is shown.";
+    d.animationWords = "What the character does: stands or goes through one of its animations over and over. They "
+                       "are named by the game's lists of them and a number (A3); the ones a character has not got "
+                       "are passed over.";
     d.characters = description.characters;
     d.stages = description.stages;
     d.start = StartModel;
@@ -111,10 +110,11 @@ void RegisterModel(const Description &description) {
             y = -1; // (a part whose floor the game's sources do not place: its feet found from its picture)
         }
     };
+    d.centre = [](Machine &) { CentreModel(); };
     d.anchorNow = true;
     d.centred = true;
     d.nearestOnly = description.sharedObjects;
-    d.largeLift = 48;
+    d.largeLift = description.largeLift;
     model::Register(d);
 }
 

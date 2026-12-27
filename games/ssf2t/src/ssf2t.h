@@ -116,6 +116,15 @@ inline bool IsEx() {
     const std::string &set = cps2recomp::PatchedSet();
     return set == "ssf2tuc" || set == "ssf2xuc";
 }
+// Ultra Street Fighter II, USA or Japan, is played (games/ssf2t/patched)
+inline bool IsUltra() {
+    const std::string &set = cps2recomp::PatchedSet();
+    return set == "usf2u" || set == "usf2j";
+}
+// A patch whose character select is largely its own
+inline bool OwnSelect() {
+    return IsEx() || IsUltra();
+}
 
 // --- the players ---
 
@@ -177,11 +186,35 @@ inline bool IsAkuma(uint32_t player) {
 inline bool IsOld(uint32_t player) {
     return family::kTurbo && cps2recomp::Ram8(player + kOld) != 0;
 }
-inline void NotHidden(uint32_t player) { // (Akuma and the old version no more)
+// Ultra's fighters are Ryu, Ken and Akuma to the game, with a byte a player of the patch's own saying which form: 1 Evil
+// Ryu, 2 Violent Ken, 3 Shin Akuma (RAM dumps as each was chosen; its code tests them at 3A7F64, 3A7F6E and 3E8506)
+constexpr uint32_t kUltraForm[2] = {0xFFFA85, 0xFFFA95};
+inline int UltraForm(uint32_t player) {
+    return IsUltra() ? cps2recomp::Ram8(kUltraForm[(player & 0xFFFFFF) == Player(0) ? 0 : 1]) : 0;
+}
+inline void NotHidden(uint32_t player) { // (Akuma, the old version and Ultra's forms no more)
     if (family::kTurbo) {
         cps2recomp::SetRam8(player + kAkuma, 0);
         cps2recomp::SetRam8(player + kOld, 0);
     }
+    if (IsUltra()) {
+        cps2recomp::SetRam8(kUltraForm[(player & 0xFFFFFF) == Player(0) ? 0 : 1], 0);
+    }
+}
+// Who the player is, by name (null: nobody known)
+inline const char *FighterName(uint32_t player) {
+    const uint8_t who = cps2recomp::Ram8(player + kCharacter);
+    const int form = UltraForm(player);
+    if (IsAkuma(player)) {
+        return form == 3 ? "Shin Akuma" : "Akuma";
+    }
+    if (form == 1 && who == 0) {
+        return "Evil Ryu";
+    }
+    if (form == 2 && who == 4) {
+        return "Violent Ken";
+    }
+    return who < kCharacters ? kCharacterNames[who] : nullptr;
 }
 
 // The records of what the players throw: eight of 0xC0 bytes from FF97A2, +00 1 for one in use (a player's layout:

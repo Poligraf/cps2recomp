@@ -13,11 +13,66 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 namespace cps2recomp::session {
 
 namespace {
     Description d;
+
+    // --- the Hit boxes page: each kind of box in its own colour, another, or hidden ---
+    struct BoxColour {
+        const char *name;
+        uint8_t r, g, b;
+    };
+    constexpr BoxColour kBoxColours[] = {{"Blue", 70, 130, 255}, {"Red", 255, 40, 40},   {"Orange", 255, 140, 40},
+                                         {"Green", 60, 220, 90}, {"Yellow", 250, 230, 60}, {"Pink", 255, 90, 200},
+                                         {"Cyan", 40, 220, 230}, {"Purple", 160, 90, 255}, {"White", 255, 255, 255}};
+    constexpr int kBoxColourCount = static_cast<int>(std::size(kBoxColours));
+    struct BoxKindShown {
+        unsigned bit;
+        const char *name, *title, *words;
+        int colour; // its own (the first choice, as the boxes were always drawn): a place in kBoxColours
+    };
+    constexpr BoxKindShown kBoxKinds[] = {
+        {fight::kShowHurt, "hit_box_hurt", "Hurt boxes", "Where each player can be hit.", 0},
+        {fight::kShowAttack, "hit_box_attack", "Attack boxes", "Each player's attacks, on the frames they can hit.", 1},
+        {fight::kShowShot, "hit_box_shot", "Projectile attacks", "The attacks of what the players throw: fireballs and the like.", 2},
+        {fight::kShowPush, "hit_box_push", "Push boxes", "The bodies that keep the players apart.", 3},
+        {fight::kShowThrow, "hit_box_throw", "Throw boxes", "Where a throw reaches, as the game tests it.", 4},
+    };
+    // A kind's choices: its own colour, the others, and Hidden (the last)
+    std::vector<const char *> BoxChoices(const BoxKindShown &kind) {
+        std::vector<const char *> choices{kBoxColours[kind.colour].name};
+        for (int n = 0; n < kBoxColourCount; n++) {
+            if (n != kind.colour) {
+                choices.push_back(kBoxColours[n].name);
+            }
+        }
+        choices.push_back("Hidden");
+        return choices;
+    }
+    // A box as its kind's choice has it: false hidden; else drawn in the colour chosen (the first: as ToPicture drew it)
+    bool StyleBox(const fight::StageBox &box, HudBox &shown) {
+        const unsigned bit = box.kind == fight::BoxKind::Attack ? (box.thrown ? fight::kShowShot : fight::kShowAttack) :
+                             box.kind == fight::BoxKind::Push   ? fight::kShowPush :
+                             box.kind == fight::BoxKind::Hurt   ? fight::kShowHurt :
+                                                                  fight::kShowThrow;
+        for (const BoxKindShown &kind : kBoxKinds) {
+            if (kind.bit != bit || !(d.boxKinds & bit)) {
+                continue;
+            }
+            const int choice = FeatureValue(kind.name);
+            if (choice >= kBoxColourCount) {
+                return false;
+            }
+            if (choice > 0) {
+                const BoxColour &c = kBoxColours[choice - 1 < kind.colour ? choice - 1 : choice];
+                shown.r = c.r, shown.g = c.g, shown.b = c.b;
+            }
+        }
+        return true;
+    }
 
     constexpr int kRefillAfter = 90; // frames without a hit after which health comes back
     constexpr uint16_t kSticks = kLeft | kRight | kUp | kDown;
@@ -387,7 +442,10 @@ void Frame(Machine &machine) {
         g_nextBoxes.clear();
         const int cameraX = static_cast<int16_t>(Ram16(CameraX())), cameraY = static_cast<int16_t>(Ram16(CameraY()));
         for (const fight::StageBox &box : d.boxes(machine)) {
-            g_nextBoxes.push_back(fight::ToPicture(box, cameraX, cameraY, d.pictureFloor));
+            HudBox shown = fight::ToPicture(box, cameraX, cameraY, d.pictureFloor);
+            if (StyleBox(box, shown)) {
+                g_nextBoxes.push_back(shown);
+            }
         }
     } else {
         g_nextBoxes.clear();
@@ -470,10 +528,22 @@ void Register(const Description &description) {
                                                 "is the middle, 6 right, 2 down), then the buttons."});
     }
     if (d.boxes) {
-        game.features.push_back({"hit_boxes", page, "Hit boxes",
-                                 "Draws the boxes the game tests: where a player can be hit (blue), attacks (red; orange for things "
-                                 "thrown), and the boxes that keep the players apart (green)."});
-        game.features.insert(game.features.end(), d.boxFeatures.begin(), d.boxFeatures.end());
+        // (a page of their own under Training mode, as neogecomp has it: the boxes drawn at all, then each kind's colour,
+        // or hidden; a settings file that says nothing draws each kind as it always was)
+        game.pages.push_back({modes::kHitBoxes, page, "Hit boxes drawn over the picture: each kind's colour, or hidden."});
+        game.features.push_back({"hit_boxes", modes::kHitBoxes, "Show hit boxes",
+                                 "Draws the boxes the game tests over the picture: where a player can be hit (blue), attacks (red; "
+                                 "orange for things thrown), and the boxes that keep the players apart (green). Each kind below can "
+                                 "be given a colour of its own, or hidden."});
+        for (const BoxKindShown &kind : kBoxKinds) {
+            if (d.boxKinds & kind.bit) {
+                game.features.push_back({kind.name, modes::kHitBoxes, kind.title, kind.words, 0, BoxChoices(kind)});
+            }
+        }
+        for (Feature feature : d.boxFeatures) {
+            feature.category = modes::kHitBoxes;
+            game.features.push_back(feature);
+        }
     }
     game.features.push_back({"frame_data", page, "Frame data",
                              "After a move: the step it can first hit on (startup), how many it can hit for (active) and how many follow "

@@ -28,6 +28,7 @@
 #include "rewind.h"
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <future>
 #include <map>
@@ -109,6 +110,7 @@ struct MatchReplay {
     int retries = 0;
     // Going about in it
     int64_t skip = 0;       // frames to run unseen, on the way to a place
+    std::chrono::steady_clock::time_point jumpSince{}; // when the jump under way began (none: the epoch)
     bool toRound = false;   // (... or until the next round begins, after toRoundFrom)
     uint32_t toRoundFrom = 0;
     int64_t pendingSeek = -1; // (the loop's way back, done at the next tick)

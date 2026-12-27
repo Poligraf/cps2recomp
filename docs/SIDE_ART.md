@@ -74,9 +74,9 @@ that the three can share one copy in recomp-common later. `port/art_scan.h` is s
 ## What the player sees
 
 Display > Bezels and side art: **Side art** (Off, On, Split, Blurred game), **Side art blur** (for Blurred game), **Side art size** (Fit:
-each picture whole over a blurred, darkened copy of itself; Fill: as large as fills the side) and, where a game has
-two or more pictures, **Side art picture**. The window opens 16:9 with it on (unless the picture shape is Fill). Until
-the pictures are made, a notice says to make them on the launcher. A player's own `left.png`, `right.png` or
-`split.png` in the game's `side-art/` folder is shown instead of the made picture. The pictures are drawn under the
+each picture whole over a blurred, darkened copy of itself; Fill: as large as fills the side) and **Side art picture**,
+whose last choices are the launcher's covers of the game (**Cover**, **Two covers**: `recomp-common/game_covers.h`). The window opens 16:9 with it on (unless the picture shape is Fill). Until
+the pictures are made, a notice says to make them on the launcher. A player's own `left`, `right` or
+`split` (a PNG, JPG, GIF or BMP) in the game's `side-art/` folder is shown instead of the made picture. The pictures are drawn under the
 game's picture, in the backdrop (`Presenter::SetBackdrop`) in every way the picture is shown (SDL's GPU API, a shader
 preset, SDL's renderer), never over it, and never read by the board.

@@ -41,7 +41,7 @@ namespace {
     constexpr uint32_t kOtherKept = At5(-0x3460);
 
     // Where the interrupt calls its frame work (bsr 0007A4)
-    constexpr uint32_t kFrameWork = 0x0005BE;
+    constexpr uint32_t kFrameWork = At(0x0005BE);
 
     bool On() {
         return FeatureOn("one_frame_less");

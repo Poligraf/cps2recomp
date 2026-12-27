@@ -30,6 +30,10 @@
 
 namespace vsav::family {
 
+// The model viewer passes over the animations with a frame whose byte 0C is FF (Demitri's throw, four of them, with nobody
+// held): on them Vampire Hunter 2's program runs into what is no code, and the board resets
+inline constexpr bool kThrowResets = false;
+
 struct Place {
     uint32_t vsav, here;
 };

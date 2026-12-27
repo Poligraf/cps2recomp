@@ -6,6 +6,7 @@
 // parent and its other regions beside it; the region read is the one the zip is named for, else the set's own,
 // else the first other region whose files are all there. Files of a zip that no region of its game uses are
 // reported as extras (the game ignores them); nothing is ever removed or rewritten. The folder is only read.
+#include "../../recomp-common/i18n.h"
 #include "romcheck.h"
 
 #include "archive.h"
@@ -360,6 +361,187 @@ void ScanInto(Report& report, const std::filesystem::path& folder, const std::ve
 }
 
 }  // namespace
+
+namespace {
+
+// The files of a set by CRC32 and by name: a zip's, 7z's or rar's list, or a folder's files read
+struct Files {
+    std::set<uint32_t> crcs;
+    std::set<std::string> names;  // (lowercase, without folders)
+    bool any = false;
+    bool keyFile = false;         // (a .key file of any name: a set with another set's key)
+
+    void Add(const std::string& name, uint32_t crc) {
+        crcs.insert(crc);
+        names.insert(Lower(BaseName(name)));
+        any = true;
+        const std::string lower = Lower(name);
+        keyFile = keyFile || (lower.size() > 4 && lower.compare(lower.size() - 4, 4, ".key") == 0);
+    }
+    void AddArchive(const std::string& path) {
+        Zip zip;
+        if (zip.Open(path)) {
+            for (const Entry& entry : zip.entries) {
+                if (entry.hasCrc) {
+                    Add(entry.name, entry.crc);
+                }
+            }
+        }
+    }
+    void AddFolder(const std::filesystem::path& folder) {
+        std::error_code error;
+        for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder, error)) {
+            if (error || !entry.is_regular_file(error) || entry.file_size(error) > (64u << 20)) {
+                continue;
+            }
+            std::vector<uint8_t> data;
+            if (FILE* f = std::fopen(entry.path().u8string().c_str(), "rb")) {
+                data.resize(static_cast<size_t>(entry.file_size(error)));
+                data.resize(std::fread(data.data(), 1, data.size(), f));
+                std::fclose(f);
+                Add(entry.path().filename().u8string(), static_cast<uint32_t>(::crc32(0, data.data(), static_cast<uInt>(data.size()))));
+            }
+        }
+    }
+};
+
+// An archive or folder named `stem` in `folder` ("" when there is none)
+std::string Beside(const std::filesystem::path& folder, const std::string& stem) {
+    std::error_code error;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder, error)) {
+        const std::string name = entry.path().filename().u8string();
+        const bool archive = recomp::HasArchiveEnding(name);
+        if ((archive || entry.is_directory(error)) && Lower(archive ? Stem(name) : name) == Lower(stem)) {
+            return entry.path().u8string();
+        }
+    }
+    return {};
+}
+
+bool AllThere(const std::vector<Need>& files, Part part, const Files& have) {
+    bool none = true;
+    for (const Need& need : files) {
+        if (need.part == part) {
+            none = false;
+            if (!have.crcs.count(need.crc)) {
+                return false;
+            }
+        }
+    }
+    return !none;
+}
+
+}  // namespace
+
+std::string explain(const std::filesystem::path& set, const Game& game, const std::vector<Game>& all) {
+    std::error_code error;
+    const bool folder = std::filesystem::is_directory(set, error);
+    Files have;
+    if (folder) {
+        have.AddFolder(set);
+    } else {
+        have.AddArchive(set.u8string());
+    }
+    if (!have.any) {
+        return {};
+    }
+    // (the zips a collection of split sets keeps beside it: its parent's and its regions', as the game reads them)
+    const std::filesystem::path where = set.parent_path();
+    std::vector<std::string> beside = {game.set, game.parent};
+    for (const Region& region : game.regions) {
+        beside.push_back(region.id);
+    }
+    for (const std::string& one : beside) {
+        const std::string path = one.empty() ? std::string() : Beside(where, one);
+        if (path.empty() || std::filesystem::equivalent(std::filesystem::u8path(path), set, error)) {
+            continue;
+        }
+        if (std::filesystem::is_directory(std::filesystem::u8path(path), error)) {
+            have.AddFolder(std::filesystem::u8path(path));
+        } else {
+            have.AddArchive(path);
+        }
+    }
+
+    // (the region whose program is most there: the one the player meant)
+    const Region* best = nullptr;
+    size_t bestFound = 0, bestTotal = 0;
+    bool anyOfGame = false, sameNames = false;
+    for (const Region& region : game.regions) {
+        size_t found = 0, total = 0;
+        for (const Need& need : region.files) {
+            anyOfGame = anyOfGame || have.crcs.count(need.crc);
+            sameNames = sameNames || (need.part == Part::Program && have.names.count(Lower(need.name)));
+            if (need.part == Part::Program) {
+                total++;
+                found += have.crcs.count(need.crc);
+            }
+        }
+        if (!best || found > bestFound) {
+            best = &region, bestFound = found, bestTotal = total;
+        }
+    }
+    if (!best) {
+        return {};
+    }
+
+    if (!anyOfGame && !sameNames) {
+        for (const Game& other : all) {
+            for (const Region& region : other.regions) {
+                if (other.id != game.id && AllThere(region.files, Part::Program, have)) {
+                    return recomp::i18n::TrFormat("It is another game's set: {} ({}), not {}.", {other.name, region.id, game.name});
+                }
+            }
+        }
+        return recomp::i18n::TrFormat("None of its files belong to {}: it is another game's set, or not a ROM set.", {game.name});
+    }
+    // (what is not there of the region meant: missing altogether, or there by its name with another checksum)
+    std::vector<std::string> missing;
+    bool program = false, key = false, differ = false;
+    for (const Need& need : best->files) {
+        if (!have.crcs.count(need.crc)) {
+            missing.push_back(need.name);
+            program = program || need.part == Part::Program;
+            key = key || need.part == Part::Key;
+            differ = differ || (need.part != Part::Key && have.names.count(Lower(need.name)));
+        }
+    }
+    if (missing.empty()) {
+        return {};
+    }
+    // (a split set keeps only what is its own: the files it shares are in its parent's zip, the set's parent, or for
+    // another region of the game the set itself, which ROM collections make that region's parent)
+    const std::string parent = best == &game.regions[0] || !game.parent.empty() ? game.parent : game.set;
+    const bool split = !differ && bestFound > 0 && !parent.empty() && Beside(where, parent).empty() &&
+                       std::any_of(missing.begin(), missing.end(), [&](const std::string& name) {
+                           for (const Need& need : best->files) {
+                               if (need.name == name) {
+                                   return need.part != Part::Key;
+                               }
+                           }
+                           return false;
+                       });
+    if (split) {
+        return recomp::i18n::TrFormat("It is a split set: the files it shares are in its parent set, {}.zip, which must be in the same folder (or use a non-merged set, which has every file).", {parent});
+    }
+    if (program) {
+        return recomp::i18n::TrFormat("Its program files are not this port's ({} of {} match): it is another version of the game (another revision or region), a hack of it or a bad dump. The game is translated from one exact program, so only the versions named here run.", {std::to_string(bestFound), std::to_string(bestTotal)});
+    }
+    if (key && missing.size() == 1) {
+        const std::string& name = missing.front();
+        return have.keyFile
+                   ? recomp::i18n::TrFormat("Its key file is another set's: {} is the one {} needs.", {name, best->id})
+                   : recomp::i18n::TrFormat("It has no key file ({}): it is an old set, from a MAME version that left the CPS-2 keys out. A newer {} set has it.", {name, best->id});
+    }
+    std::string list;
+    for (size_t n = 0; n < missing.size() && n < 3; n++) {
+        list += (n ? ", " : "") + missing[n];
+    }
+    if (missing.size() > 3) {
+        list += recomp::i18n::TrFormat(" and {} more", {std::to_string(missing.size() - 3)});
+    }
+    return recomp::i18n::TrFormat("Some of its files are missing or differ ({}): the set is incomplete or a bad dump.", {list});
+}
 
 Report scan(const std::filesystem::path& folder, const std::vector<Game>& games) {
     Report report;

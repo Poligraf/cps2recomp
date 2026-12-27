@@ -45,8 +45,9 @@ BSD-3-Clause there; the notice above covers the same terms, with these authors):
 
 | Here | After | What |
 | --- | --- | --- |
-| `sound/qsound.cpp`, `qsound.h` | `src/devices/sound/qsoundhle.cpp`, by superctr and Valley Bell | What the QSound chip's program does with its registers: the voices, the echo, the two start-up states. Written again with this project's names; the pan curve is this project's own. |
+| `sound/qsound.cpp`, `qsound.h` | `src/devices/sound/qsoundhle.cpp`, by superctr and Valley Bell | What the QSound chip's program does with its registers: the voices, the echo, the filters and delays of its output, the two start-up states. Written again with this project's names, and corrected against the program itself; its tables are read from the player's own `dl-1425.bin`, and the pan curve used without it is this project's own. |
 | `machine/romset.cpp`: `Unshuffle`, `DecodeKey` | `src/mame/capcom/cps2.cpp` | How the graphics ROMs' address lines are untangled, and the layout of a key file (about thirty lines). |
+| `machine/romset.cpp`: `Unscramble` | `src/mame/capcom/cps1.cpp`: `init_pang3` (the file's copyright holder: Paul Leaman) | Which bits Pang! 3's security chip turns over in its program's second half (a dozen lines). |
 
 The rest of the machine (`machine/`, `video/`, `sound/z80.cpp`) is this project's code. It uses
 facts about the hardware that MAME's CPS-1/CPS-2 drivers record (register layouts, priority rules,
@@ -103,6 +104,7 @@ archives carry them in `licenses/sound-decoders.txt`.
 | File | Project | Licence |
 | --- | --- | --- |
 | `third_party/stb_vorbis.c` | [stb](https://github.com/nothings/stb) `stb_vorbis` 1.22 (commit 2c980bb), by Sean Barrett | Public domain, or MIT |
+| `third_party/stb_truetype.h` | [stb](https://github.com/nothings/stb) `stb_truetype` 1.28 (commit 9f755b6), by Sean Barrett | Public domain, or MIT |
 | `third_party/dr_flac.h` | [dr_libs](https://github.com/mackron/dr_libs) `dr_flac` 0.13.4 (commit dfe8377), by David Reid | Public domain, or MIT No Attribution |
 | `third_party/dr_mp3.h` | dr_libs `dr_mp3` 0.7.4 (the same commit), by David Reid, after minimp3 by lieff | Public domain, or MIT No Attribution |
 | `third_party/dr_wav.h` | dr_libs `dr_wav` 0.14.6 (the same commit), by David Reid | Public domain, or MIT No Attribution |
@@ -173,10 +175,11 @@ None of these is stored in this repository.
 | [Inter](https://rsms.me/inter/) 4.1 | SIL Open Font License 1.1. Copyright (c) 2016 The Inter Project Authors | The launcher's font, compiled into the launcher |
 | [FAAC](https://github.com/knik0/faac) 2.2 | LGPL-2.1-or-later. Copyright (C) 2001 Menno Bakker, (C) 2002-2017 Krzysztof Nikiel, (C) 2026 Nils Schimmelmann, and its other authors (its `AUTHORS`) | The video recording's sound (AAC), compiled into every game's program from its release's sources (its `libfaac/`, but for the SSE2 quantizer) with `port/faac_config.h` |
 | [Switchres](https://github.com/antonioginer/switchres) 2.2.2 | GPL-2.0-or-later (used here under GPL-3.0). Copyright 2010-2021 Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse | The Windows games' Arcade monitor modes made at the board's exact rate (`recomp-common/arcade_screen.h`, downloaded by `recomp-common/switchres.cmake`): its common and Windows sources, as published, compiled into the program |
+| [stb](https://github.com/nothings/stb) `stb_image` 2.34 (its JPEG, BMP and GIF readers, downloaded: `recomp-common/own_pictures.cmake`), by Sean Barrett | Public domain, or MIT |
 | [libarchive](https://github.com/libarchive/libarchive) 3.8.9 | BSD-2-Clause. Copyright (c) 2003-2025 Tim Kientzle and the libarchive contributors | Reading a ROM set kept as a `.rar` (`recomp-common/archive.cpp`, downloaded by `recomp-common/archive.cmake`): its own RAR and RAR 5 readers (not RarLab's unRAR), built as its static library alone and linked into every game's program and the launcher |
 | [zlib](https://zlib.net) | zlib. Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler | Reading a ROM set's archive, screenshots (PNG); the system's |
 | [librashader](https://github.com/SnowflakePowered/librashader) 0.12.1 | MPL-2.0 or GPL-3.0 (used here under GPL-3.0). Copyright (c) chyyran and its contributors. Its C header, `third_party/librashader.h`, is in this repository: MIT | The Display page's shaders (`port/shading.h`): `librashader.dylib` in the macOS app, `librashader.so` and `librashader.dll` beside the Linux and Windows games and in the Android app (with the NDK's LLVM libc++ linked in), built from source (`tools/librashader.sh`) with the Rust crates its `Cargo.lock` names |
-| [slang-shaders](https://github.com/libretro/slang-shaders) (commit `2b0530b`) | Each file its own, stated at its top: crt-geom-mini (after cgwg's crt-geom), CRT Royale (TroggleMonkey), CRT Guest (guest(r), Dr. Venom) and zfast-crt, CRT Light (Greg Hogan) GPL-2.0-or-later; CRT Lottes (Timothy Lottes), scanline-fract (hunterk) and sharp-bilinear-scanlines (rsn8887) public domain; xBRZ (Hyllian, Zenju) and ScaleFX (Sp00kyFox) and the blur and gamma includes MIT; the stock pass (libretro), ossc (DariusG) and integer-scaling-scanlines with no notice, and crt-geom-mini's linearize pass none either | The presets the Display page's Shader names, with the files they use, in the app's `Resources/shaders` and the Linux and Windows games' `shaders` (`tools/shaders.py`) |
+| [slang-shaders](https://github.com/libretro/slang-shaders) (commit `2b0530b`) | Each file its own, stated at its top: crt-geom-mini (after cgwg's crt-geom), CRT Royale (TroggleMonkey), CRT Guest (guest(r), Dr. Venom) and zfast-crt, CRT Light (Greg Hogan) GPL-2.0-or-later; CRT Lottes (Timothy Lottes), scanline-fract (hunterk) and sharp-bilinear-scanlines (rsn8887) public domain; xBRZ (Hyllian, Zenju) and ScaleFX (Sp00kyFox) and the blur and gamma includes MIT; CRT DOS (`shaders/retro-crisis/`): presets by [Retro Crisis](https://github.com/RetroCrisis/Retro-Crisis-GDV-NTSC) (2026.09.27) GPL-3.0, their paths changed, drawing with guest(r) and Dr. Venom's NTSC CRT Guest, GPL-2.0-or-later, whose three NTSC passes say only that they are based on Themaister's NTSC shader; the stock pass (libretro), ossc (DariusG) and integer-scaling-scanlines with no notice, and crt-geom-mini's linearize pass none either | The presets the Display page's Shader names, with the files they use, in the app's `Resources/shaders` and the Linux and Windows games' `shaders` (`tools/shaders.py`) |
 
 Each download is checked against its published SHA-256. The release archives (`tools/release/`) carry the
 license texts of SDL 3, Dear ImGui, Inter (the font is inside the launcher), flag-icons (the country flags), FAAC and libarchive, MAME's notice above, and the
@@ -221,6 +224,51 @@ Yamaha FM synthesis by Aaron Giles, ymfm revision 81aec25. OPM sources are kept 
 
 ```
 Copyright (c) 2021, Aaron Giles
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted
+provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions
+   and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of
+   conditions and the following disclaimer in the documentation and/or other materials provided
+   with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may be used to
+   endorse or promote products derived from this software without specific prior written
+   permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
+IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
+OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### Korean fonts
+
+The launcher uses [Gowun Dodum](https://github.com/yangheeryu/Gowun-Dodum), copyright 2021 The Gowun Dodum Project Authors.
+The in-game menu uses the Hangul syllables from [Galmuri7](https://github.com/quiple/galmuri), copyright 2019–2025 Lee Minseo.
+Both fonts use the SIL Open Font License 1.1. See `recomp-common/launcher/GowunDodum-OFL.txt` and `recomp-common/Galmuri-OFL.txt`.
+
+### The text over the game
+
+Its letters (`port/overlay_font.inc`) are the Latin ones of [Inter](https://github.com/rsms/inter) SemiBold, copyright 2020 The Inter
+Project Authors. SIL Open Font License 1.1: see `port/Inter-OFL.txt`.
+
+The retro ones (`port/overlay_font_retro.inc`) are the Latin letters of
+[Jersey 10](https://github.com/scfried/soft-type-jersey), copyright 2023 The Soft Type Project Authors. SIL Open Font License 1.1: see
+`port/Jersey10-OFL.txt`.
+
+### CPS+ 2.0 soundtrack packs (BSD-3-Clause)
+
+`third_party/cpsplus2.h` and `third_party/cpsplus2_audio.h` provide CPS+ soundtrack playback.
+
+```
+Copyright (c) 2026, strygo
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted

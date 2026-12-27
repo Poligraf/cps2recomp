@@ -55,16 +55,43 @@ struct Board {
     // maps them, for a program that writes them there (game.cfg's `board = cps2 output_mirror`: Final Fight AE).
     // Capcom's own games write 400000, and work RAM there is theirs, so only a game that says so has it.
     bool outputMirror = false;
+    // (a CPS-2) four players with four buttons each, as Capcom wired its four-player cabinets of 1993-96 (MAME's
+    // cps2_4p4b: Dungeons & Dragons): each player's fourth button is the top line of its byte (804000 for players 1
+    // and 2, 804010 for 3 and 4), where a six-button game has its kicks elsewhere (game.cfg's `board = cps2 four_buttons`)
+    bool fourButtons = false;
+    // (a CPS-2) a quiz game's four buttons a player and no stick: buttons 1 to 4 are where the stick is on other boards, 1 on the
+    // line of up and 4 on that of right (MAME's qndream: Quiz Nanairo Dreams; game.cfg's `board = cps2 answer_buttons`)
+    bool answerButtons = false;
     // The CPS-B-21's multiplier: the registers of its two factors, then of the product's low and high words (byte
     // offsets: `board = cps1-classic mult=06,04,02,00`; the defaults are the chip's as it comes)
     uint8_t multiply[4] = {0x00, 0x02, 0x04, 0x06};
     // A classic CPS-1 with players 3 and 4 on the C-board: the registers their controls are read at (byte offsets in the
     // CPS-B's range: `board = cps1-classic in34=36,38`; 0: none, and 800176 gives Street Fighter II's kicks)
     uint8_t players34[2] = {0, 0};
+    // A classic CPS-1 whose B-board has the settings memory a QSound one has on its own (Pang! 3): the register it is at
+    // (a byte offset in the CPS-B's range: `board = cps1-classic eeprom=3A`; 0: none)
+    uint8_t eepromRegister = 0;
+    // ...and the security chip beside it, which the program is read through from here on (`scrambled=080000`; 0: none):
+    // Unscramble in romset.cpp
+    uint32_t scrambledFrom = 0;
+    // ...whose graphics are in pairs of chips, not fours, each with its second half beside its first on the 64-bit bus
+    // (`halves`)
+    bool graphicsHalves = false;
+    // A board whose program has no test menu behind the test switch, only its DIP switches (`no-test`: Final Fight): the
+    // menu then has no Test menu row
+    bool testMenu = true;
     // The chip's ID register, which some games check as they start (MAME's first two values for the chip: the
     // register's offset and what it reads; 0: none): two more values after cps_b's nine
     uint8_t idRegister = 0;
     uint16_t idValue = 0;
+    // A classic CPS-1 with stars behind its picture (Forgotten Worlds, Strider): where they are in the graphics, and the bits of
+    // the layer control that switch each of the two fields on (hex: `board = cps1-classic stars=200000,30,30`; no bits: no
+    // stars)
+    uint32_t starsAt = 0;
+    uint8_t starsEnable[2] = {0, 0};
+    // (a classic CPS-1) a dial for each player on the B-board, whose place a uPD4701 counts: game.cfg's
+    // `board = cps1-classic dial` (Forgotten Worlds; Machine::TurnDials)
+    bool dial = false;
     uint32_t gfxBanks[4] = {};
     std::vector<GfxRange> gfxMap;
     // (a CPS-1) its 68000's clock in MHz, 10 or 12 (game.cfg's cpu_clock), and its three banks of DIP switches, A, B
@@ -90,6 +117,21 @@ struct GfxTable {
     }
 };
 bool MakeGfxTable(const Board &board, GfxTable &table);
+
+// A CPS-1's object entry has 16 bits of tile, 2 MB more than a game's own graphics at the most. A set made for this port
+// whose gfx_map goes on past them has a 17th: an entry with bit 7 of its attributes, which the board has no use for, takes
+// it from bit 13 of its y (of which the board uses nine).
+inline bool MoreObjectTiles(const Board &board) {
+    for (const GfxRange &range : board.gfxMap) {
+        if ((range.kinds & GfxRange::kObjects) && range.end >= 0x20000) {
+            return true;
+        }
+    }
+    return false;
+}
+inline uint32_t MoreObjectTile(uint16_t tile, uint16_t y, uint16_t attributes) {
+    return tile | ((attributes & 0x80) && (y & 0x2000) ? 0x10000u : 0u);
+}
 
 // game.cfg's `gfx_map`: the banks' sizes (hex, up to four), "|", then kind:start-end:bank for each range, the kind
 // one of objects, scroll1, scroll2, scroll3 (hex). "": none. False if it cannot be read.
@@ -130,6 +172,8 @@ struct RomSet {
     std::vector<uint8_t> soundProgram;
     // The QSound chip's samples: signed bytes
     std::vector<uint8_t> samples;
+    // The QSound chip's own program (dl-1425.bin), or empty: not asked for, as many collections leave it out (sound/qsound.h)
+    std::vector<uint8_t> soundChip;
 
     // Which set it is (RomList::set, or one of its others: its set, and the name ROM collections give it; "" for the
     // set's own)
@@ -141,6 +185,12 @@ struct RomSet {
 
     uint32_t key[2] = {};     // the board's 64-bit key
     uint32_t encryptedEnd = 0; // program below this address is enciphered
+
+    // The graphics and samples files read that are not the set's (another dump of them, or changed ones): found by their
+    // names, of the right size, with another checksum. The program, the sound program and the key are never read so.
+    std::vector<std::string> differing;
+    // ... and the samples' CRC when one of those differs (0: none does): online play needs the same on both sides
+    uint32_t differingSamples = 0;
 
     Board board;
     // (a CPS-1 with Kabuki: the sound program's first 0x8000 bytes as the Z80's opcode reads see them; soundProgram
@@ -160,8 +210,17 @@ struct RomFile {
     bool highFirst = false;
     // Files whose bytes are interleaved, written "a:crc+b:crc...": in the program, a pair whose first gives the even
     // bytes and second the odd (anywhere in the list: Board::programPairs is only for those it starts with); in the graphics, eight files that each give one byte of the 64-bit words. Empty: one
-    // file, this one.
+    // file, this one. In the graphics a file can also give two of the eight bytes, written "a:crc/w" (`wide`): the next row
+    // that names it goes on in it (Forgotten Worlds' boards mix both).
     std::vector<RomFile> parts;
+    bool wide = false;
+    // The larger file this one's bytes may come in instead, written after the checksum: "name:crc/gfx.N=FILE=CRC", place N
+    // (0-7) of eight graphics files woven together two bytes at a time, four to each half of it; or "name:crc/snd=FILE=CRC",
+    // samples with each pair of bytes the other way round. HBMAME's layout of strygo's CPS+ sets, whose kits also write
+    // the files apart (FBNeo's). `crc` is checked once it is taken out. packedCrc 0: none.
+    std::string packed;
+    uint32_t packedCrc = 0;
+    int packedPlace = -1; // (-1: the samples' kind)
     // (graphics) "@ADDRESS" written before a file: its group of files starts at that address of the graphics, the
     // gap before it left empty (19XX: four small ROMs at 0, four larger ones at 0x800000). 0: follows the one before.
     size_t at = 0;
@@ -202,7 +261,8 @@ RomList ParseRomList(const char *program, const char *graphics, const char *soun
 
 // Reads the set from `path`: a folder of its files, or a zip (<set>.zip; files not in it are looked for in
 // the parent's and the set's zips beside it, and a folder's files can be in such zips inside it). Files in
-// zips are found by checksum, whatever they are called. Nothing is written or changed. Where the set's own
+// zips are found by checksum, whatever they are called. A graphics or samples file not there by its checksum is taken by
+// its name if its size is right (RomSet::differing). Nothing is written or changed. Where the set's own
 // program is not there, each of its others' is tried (RomSet::set says which was read).
 // `wanted` is the set the player chose of those (its own or one of its others'), or "": the one `path` gives. Its
 // program is looked for in that set's folder beside `path` too; when it is nowhere, the set is read as without it.
@@ -214,8 +274,9 @@ bool LoadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
 bool CheckRomSet(const std::string &path, const RomList &list, RomSet &set, std::string &error);
 // Which of the list's sets (its own first, then its others) LoadRomSet could read from `path` as `wanted`: those whose
 // program files and key are there, and the graphics where the sets' differ. The files they share are not looked at.
-// Found as CheckRomSet finds them, by the checksums the zips list.
-std::vector<std::string> SetsThere(const std::string &path, const RomList &list);
+// Found as CheckRomSet finds them, by the checksums the zips list. A set named twice (a patched set's releases: the
+// kits make one at a time) is listed once. `names`: each one's name as its config gives it ("": the game's own).
+std::vector<std::string> SetsThere(const std::string &path, const RomList &list, std::vector<std::string> *names = nullptr);
 // The same for a set named without its ending ("sfa2u" beside the game: sfa2u.zip, else sfa2u.7z, else sfa2u.rar). `error` is the
 // first one's when none could be read.
 bool LoadFromArchive(const std::string &name, const RomList &list, RomSet &set, std::string &error);

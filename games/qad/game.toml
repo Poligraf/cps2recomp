@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "qad"
+title = "Quiz & Dragons"
+released = "1992-07"
+developer = ["Capcom"]
+publisher = ["Capcom"]
+board = "cps1"
+genre = "quiz"
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "horizontal"
+controls = { stick = "none", buttons = 4 }
+status = "beta"
+features = ["online", "rollback", "soundtrack", "side-art", "modes", "model-viewer", "stages", "crt", "save-states"]

@@ -59,7 +59,7 @@ set(PORT_SOURCES
     recomp-common/launcher/src/run_program.cpp port/decoders.cpp recomp-common/menu.cpp recomp-common/settings.cpp runtime/game.cpp
     runtime/board.cpp video/lifts.cpp runtime/spare.cpp runtime/guest.cpp fight/frames.cpp fight/training.cpp fight/colours.cpp
     fight/colour_editor.cpp fight/battle.cpp fight/court.cpp fight/alternative.cpp fight/session.cpp fight/tag.cpp fight/marvel.cpp
-    fight/guest_stages.cpp beat/modes.cpp beat/model.cpp model/model.cpp shmup/modes.cpp port/match_replay.cpp
+    fight/guest_stages.cpp beat/modes.cpp beat/model.cpp model/model.cpp shmup/modes.cpp shmup/model.cpp port/match_replay.cpp
     recomp-common/archive.cpp)
 set(MACHINE_SOURCES
     video/video.cpp video/native.cpp video/native_render.cpp
@@ -86,6 +86,8 @@ endif ()
 set(PANDORY_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/present.cpp" "${CMAKE_CURRENT_LIST_DIR}/src/gpu_picture_none.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/shading_none.cpp" "${CMAKE_CURRENT_LIST_DIR}/src/video_record_none.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/view3d_none.cpp" "${CMAKE_CURRENT_LIST_DIR}/src/smooth_text_none.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/own_pictures_none.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/compat/sdl3on2.cpp")
 
 # The ROM sets' .7z reader (recomp-common/archive.cmake's sources, here compiled in: the LZMA SDK's decoder, public domain, as C)

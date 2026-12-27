@@ -15,7 +15,7 @@ if [ "$1" = "--collection" ]; then
     NAME="CPS-2 Recomp"
     APP_ID=io.github.tmcleroy.cps2recomp
     LAUNCHER=cps2recomp-launcher
-    PROGRAMS=$(cd "$B" && for cfg in ../../games/*/game.cfg; do g=$(basename "$(dirname "$cfg")"); [ -f "$g" ] && echo "$g"; done)
+    PROGRAMS=$(cd "$B" && for cfg in ../../games/*/game.cfg; do g=$(basename "$(dirname "$cfg")"); if [ -f "$g" ]; then echo "$g"; fi; done)
 else
     GAME=$1
     B=${B:-build/$GAME}

@@ -12,6 +12,7 @@
 
 #include "guest_stages.h"
 #include "../../runtime/lift.h"
+#include "wide_stages.h"
 
 #include <array>
 
@@ -33,6 +34,7 @@ inline cps2recomp::guest_stages::Guest Description() {
     d.choosing = {{0xFF8000, 2}, {0xFF8004, 0}};
     d.match = {{0xFF8000, 2}, {0xFF8004, 4}};
     d.fought = {{0xFF8000, 2}, {0xFF8004, 4}, {0xFF8008, 0x0A}};
+    d.planes = cps2recomp::wide::PlanesOf(nwarr_wide::kWideStages);
     d.credits = 0xFF81B2;
     d.playersIn = 0xFF81F9;
     d.stageAt = 0x006502;

@@ -63,11 +63,14 @@ inline constexpr uint32_t kEarlyBases = 0x00061E, kEarlyPalette = 0x000662;
 inline constexpr bool kEarlyModeFlag = true;
 
 // Community patches of the set that add characters and colours (games/<id>/patched): X-Men vs. Street Fighter EX, by
-// strygo; and where each has its table of the colours it adds (xmvsf.h, ExColourTable)
+// strygo; and where each of its releases has the table of the colours it adds, and how many sets a character are there:
+// two up to rc2, three from rc3 (xmvsf.h, PlayedEx)
 struct ExSet {
     const char *name;
     uint32_t colourTable;
+    int colourSets;
 };
-inline constexpr std::array<ExSet, 2> kExSets = {{{"xmvsfex", 0x206262}, {"xmvsfexj", 0x20652A}}};
+inline constexpr std::array<ExSet, 4> kExSets = {{{"xmvsfex", 0x206DE0, 3}, {"xmvsfex", 0x206262, 2},
+                                                  {"xmvsfexj", 0x2070A8, 3}, {"xmvsfexj", 0x20652A, 2}}};
 
 } // namespace xmvsf::family

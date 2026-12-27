@@ -577,6 +577,10 @@ inline constexpr uint8_t kAutoGuardSets = 3;
 // about (src/throws.cpp: 025A24), not its facing
 inline constexpr uint32_t kThrowTurnedInModes = 0x131;
 
+// The dramatic battle (src/dramatic.cpp): where the board has just found a player putting itself in (after the test
+// of A5+A8 at 00AAE6), before the three kicks held there set its mark, A5+16C (00AB12)
+inline constexpr uint32_t kDramaticPlayerIn = 0x00AAF0;
+
 // The board's damage levels, as its test menu names them (src/board.cpp): the same four values as Alpha 2's, named
 // otherwise, so the feature is this game's own in the collection
 inline constexpr const char *kDamageLevels[4] = {"Low", "Normal", "High", "Maximum"};

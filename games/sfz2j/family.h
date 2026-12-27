@@ -572,6 +572,10 @@ inline constexpr uint8_t kAutoGuardSets = 4;
 // about (src/throws.cpp): none (always its facing, +0B)
 inline constexpr uint32_t kThrowTurnedInModes = 0;
 
+// The dramatic battle (src/dramatic.cpp): where the board has just found a player putting itself in, before the
+// three kicks held there would set its mark: none (this game has no dramatic battle)
+inline constexpr uint32_t kDramaticPlayerIn = 0;
+
 // The board's damage levels, as its test menu names them (src/board.cpp)
 inline constexpr const char *kDamageLevels[4] = {"Low", "Medium", "Normal", "High"};
 inline constexpr bool kDamageLevelsOwn = false; // (Alpha 2's own names, which the collection's other games share)

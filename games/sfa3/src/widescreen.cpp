@@ -17,6 +17,7 @@
 // as a line in it: the camera's place across and up (its ends 64 nearer the middle; a mode's wanted place: battle.h; a
 // fighter off the stage not followed), and keeping the players inside the picture (64 further out on each side; the
 // ring out lets one over an end; a fighter of the tag style off the stage let out).
+#include "../wide_stages.h"
 #include "alternative.h"
 #include "battle.h"
 #include "court.h"
@@ -369,17 +370,7 @@ namespace {
     // are left as they are ({0, 0}), and so are Sagat's and Dhalsim's back planes: fixed maps of 512 pixels that barely
     // move (37 to 90, 53 to 90), painted narrower than the wide picture, whose holes at their ends are filled instead
     // (Video::wide.fillHoles).
-    struct PlaneEnds {
-        int16_t back[2], far[2]; // the 8-pixel and the 32-pixel scroll screens
-    };
-    constexpr PlaneEnds kPlaneEnds[kStages] = {
-        {{24, 103}, {330, 566}},  {{309, 587}, {289, 606}}, {{25, 102}, {371, 524}},  {{335, 561}, {318, 577}},
-        {{363, 531}, {299, 596}}, {{256, 640}, {280, 616}}, {{256, 640}, {256, 640}}, {{280, 616}, {304, 592}},
-        {{297, 599}, {383, 512}}, {{273, 622}, {200, 375}}, {{265, 630}, {265, 630}}, {{0, 0}, {341, 554}},
-        {{295, 601}, {382, 513}}, {{267, 628}, {313, 583}}, {{0, 0}, {280, 616}},     {{0, 0}, {340, 556}},
-        {{290, 605}, {290, 605}}, {{270, 625}, {315, 581}}, {{265, 630}, {265, 630}}, {{16, 112}, {352, 544}},
-        {{263, 632}, {289, 611}}, {{402, 494}, {356, 540}}, {{314, 582}, {333, 563}}, {{263, 632}, {287, 609}},
-        {{284, 612}, {256, 384}}, {{267, 628}, {313, 583}}};
+    using sfa3_wide::kPlaneEnds; // (wide_stages.h)
     // (the planes' places a frame ago, kept in a save state as they were before: FarScroll goes by the camera)
     constexpr uint32_t kPlanes[2] = {0xFF8200, 0xFF8300};
     int g_planeBefore[2] = {0, 0};
@@ -403,6 +394,7 @@ namespace {
         Video::Wide &wide = machine.video.wide;
         wide.side = g_side;
         // (the panel is objects: every scroll screen is the stage's and goes with the view)
+        wide.view = g_shift;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = g_shift;
         // (the planes behind, kept inside their painting over the camera's range: its ends in the picture played in, or
         // with invisible walls the board's)
@@ -485,6 +477,7 @@ void WideForSpare(Machine &machine) {
         Video::Wide &wide = machine.video.wide;
         g_side = wide.side = g_kept.side;
         g_shift = 0;
+        wide.view = 0;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = 0;
         wide.object = g_side ? MoveObject : nullptr;
     }

@@ -139,6 +139,8 @@ inline constexpr uint32_t kEarlyFrameService = 0x001A6C;
 inline constexpr uint32_t kEarlyFlipScreen = 0xFF8095;
 inline constexpr uint32_t kEarlySplitShift = 0xFF8FF4;
 inline constexpr uint32_t kEarlyListBase = 0;
+// ... and where a CPS-1's sprite pass has finished its list (none: the board keeps a CPS-2's waiting bank from being written)
+inline constexpr uint32_t kEarlyListEnd = 0;
 // ... and how many bytes above Super Turbo's the cameras (FF8032) and the kept scroll values (FF805C) sit in this program
 inline constexpr uint32_t kEarlyShift = 0;
 

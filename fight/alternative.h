@@ -32,8 +32,8 @@ class Archive;
 
 namespace cps2recomp::modes {
 
-// The menu's pages (the session's page is the training page; its dummy's page under it)
-constexpr const char *kModes = "Alternative modes", *kTraining = "Training mode", *kDummy = "Dummy";
+// The menu's pages (the session's page is the training page; its dummy's page and its hit boxes' page under it)
+constexpr const char *kModes = "Alternative modes", *kTraining = "Training mode", *kDummy = "Dummy", *kHitBoxes = "Hit boxes";
 constexpr const char *kAttract = "Attract mode", *kViewer = "Stage viewer";
 
 struct Description {

@@ -51,14 +51,19 @@ This page is for people making or working on ports. To play, see the [main page]
   seconds before it), a stage viewer (its speed chosen, or taken over: faster, back through states it keeps, stopped),
   and in every mode the hit boxes (the ships', the enemies' bodies', the shots' points: shown with the object list
   the board shows, not the game's places of this frame) and the slowdown (the board's timing, or the 68000
-  overclocked) are `shmup/shmup.h`. A game says how it gets from Start to its first stage, where it keeps its stage,
+  overclocked) are `shmup/shmup.h`; and the model viewer, for a game that says what it has to show (Forgotten Worlds, U.N. Squadron, Varth). A game says how it gets from Start to its first stage, where it keeps its stage,
   its boss's clock, its scores and its ships, how late its object list is (`listLag`), and draws its own boxes.
-- **The model viewer.** One character alone, on a stage or on plain white or black, at a quarter of its size to 25
+- **The model viewer.** One character alone, on a stage or a plain colour, at a quarter of its size to 25
   times, moved with player 1's controls or going through any of its animations (one, or all in turn, repeated, in slow
-  motion) is `model/model.h`, for every game's "Model viewer" (the fighting games' and the beat-'em-ups'): the
-  menu's page, the animations shown and stepped, and the picture made at the size wanted. A game gets to a character
+  motion, or a frame at a time) is `model/model.h`, for every game's "Model viewer" (the fighting games', the
+  beat-'em-ups' and the shooters'): the menu's page, the panel (`model/model_panel.h`, which the port draws), the animations shown and
+  stepped, and the picture made at the size wanted. `tools/check_model_viewer.sh` runs every animation of a game's
+  characters. A game gets to a character
   alone its own way and says where its animations and frames are, how a frame is put in a character's record, which
   objects are the character's and where it stands.
+- **A gamepad's right stick**, for a game whose board had more than a stick and buttons to aim with: a game says which of the
+  controls' spare bits hold where it is (`Game::rightStick`, `runtime/game.h`), and they go through movies, rewind and online
+  play as a button does. Forgotten Worlds' turned stick is aimed with it.
 - **Players' own colours.** Text files a character, or a ROM file changed with PalMod, recolour the
   characters, and a colour editor in the model viewer makes them; a game only says where its colours
   are (`fight/colours.h`).
@@ -178,6 +183,10 @@ ID=PATH`, or beside `--rom`; the collection's launcher passes the one chosen on 
 runs on the interpreter with hooks of its own at its game's addresses (`AddGuestHook`); `GuestSpare` gives a second
 board for work done ahead, outside the game's state.
 
+A guest may also be a patched set of a game (`guests = ssf2t/usf2u`: its id is the set's name), and `guest_sets` names other sets
+that will do for one (`GUEST: set | name | program | key`), which only this game then takes. `guests_show = endings` says on the
+launcher's ROM page that they are for its endings, not for stages.
+
 `fight/guest_stages.h` uses them for other games' stages behind a fighting game's fighters: the game describes itself
 (its camera, when a stage is shown, its objects that are not its stage's, its stage tunes, which stage is wanted) and
 each guest is described once, in `games/<id>/guest.h`, by facts its own port found (its steps, credits, where it sets
@@ -233,6 +242,14 @@ installed, and the patched set in `../cps2-roms` or `--roms FOLDER`) for the ROM
 has the set's name, its parent and its files' checksums, for only the lists the patch changes (the rest are the game's
 own), and who made it and where the patch is had (`mod_author`, `mod_url`). Nothing of the patch itself is here.
 
+A patch's kit makes only its latest release, and the page that offers it drops the one before. So a new release gets a
+new `<set>.cfg`, and the one it replaces stays, renamed `<set>-rcN.cfg` (the same `rom_set`): a set made before plays
+still, and one made with the new kit plays at once. The program takes the release whose program files are there
+(`LoadRomSet`, `SetsThere`: listed once, by the name of the one there); `patched_at` is all of theirs together. Game
+code for a release (a hook on code only it has) must do nothing on the others. `docs/VERSIONS.md` lists the older
+ones beside the latest; `dat/cps2recomp.dat` has the latest only. If the new kit gives the set another name, `rom_set` stays
+(the player's settings and saves are under it) and `also_named` has the new one, by which the launcher finds the zip too.
+
 `patched_at` lists the translated instructions the patch changes. The translator (`tools/recomp.py --patches`) puts a
 check before each: with a patched set the interpreter does the block from there to its end, as `--cpu blocks` would, and
 with the game's own set nothing else is different, the blocks and so the interrupts' places included. Code a patch adds
@@ -278,10 +295,14 @@ The launcher lists it under the game as a mod with its own settings and saves, a
 tile as that version. Online and in match replays it is known by its set's name, and plays
 only with itself.
 
+A file that HBMAME's zip has packed into another one is listed with where it is there: `NAME:CRC/gfx.N=FILE=CRC` (the `N`th of
+the eight files woven into a `.gfx`, from 0) or `NAME:CRC/snd=FILE=CRC` (a `.snd`, its bytes swapped in pairs). The set then plays
+from either layout; `games/sfa3/patched/sfa3up.cfg` has both.
+
 ## A CPS-1 game
 
-The CPS-2 grew out of the CPS-1, and the toolkit runs CPS-1 games with QSound (the "CPS-1.5": Cadillacs and Dinosaurs
-and its kind) too. A game says so in its `game.cfg`:
+The CPS-2 grew out of the CPS-1, and the toolkit runs CPS-1 games with QSound (the "CPS-1.5": Cadillacs and Dinosaurs,
+Warriors of Fate and their kind) too. A game says so in its `game.cfg`:
 
 ```
 board = cps1
@@ -352,11 +373,26 @@ Classic CPS-1 configuration additionally supports `cpu_clock = 10` or `12`, thre
 files joined with `+` (a group of byte-wide files side by side). A program's byte-wide pairs may be joined with `+` too,
 even bytes + odd bytes, anywhere in the list: for a board whose pairs and files of words are mixed (Captain Commando's:
 `program = cce_23f.8f:… cc_22f.7f:… cc_24f.9e:…+cc_28f.9f:…`). `pairs=N` still says the first N pairs the short way; use one or the other.
-Two more things a board may say after its name, as hexadecimal offsets from 800100, commas between:
+A graphics chip two bytes wide in a row of byte-wide ones has `/w` after its checksum: the row's next two bytes are its, and
+it goes on in the row after, where it is named again (Forgotten Worlds').
+Two more words can come after `cps1-classic`, for what the first boards have: `stars=OFFSET,BIT,BIT`, the two fields of stars
+behind every layer (where their list is in the graphics, and the layer control's bits that switch them on, all in hexadecimal;
+drawn by `video.cpp` and the native picture, and by the CPU while they are on), and `dial`, the counters of a stick that is
+turned (800052 and 80005A, set to 0 by a write to 800041 and 800049). A player's second and third buttons turn his,
+`Machine::dialStep` counts a frame, and a game's sources can turn it too (`Machine::dialTurn`). Forgotten Worlds has both.
+A `gfx_map` whose objects go on past 0x1FFFF (a set made for this port: no board has as many tiles) gives each object entry a
+17th tile bit: bit 13 of its y, when bit 7 of its attributes is set (`MoreObjectTile`, `machine/romset.h`).
+
+More things a board may say after its name, the registers as hexadecimal offsets, commas between:
 
 - `mult=06,04,02,00`: the CPS-B chip's multiplier, where the board has it elsewhere than the chip's own 00,02,04,06: its
   two factors, then the product's low and high words.
 - `in34=36,38`: the registers players 3 and 4 are read at, on a classic board with a four-player cabinet.
+- `eeprom=3A`: the register of a settings memory of the B-board's own, by words (Pang! 3's: no DIP switches). `board_free_play` then
+  counts its bytes as a CPS-2's.
+- `scrambled=080000` (a place in the program, not a register): from there on the program is read through Pang! 3's security chip.
+- `no-test`: the program has no test menu behind the test switch (Final Fight, Ghouls'n Ghosts): the in-game menu has no Test menu row.
+- `halves`: the graphics files are pairs of chips, each with its second half beside its first on the bus, not groups of four.
 
 The shared loader retains alternate-set selection. CPS-1 QSound boards retain their pre-existing DIP defaults.
 YM2151 and OKI state is saved for rollback; state version 10 follows version 9's guest board.
@@ -399,9 +435,9 @@ name and choices in each: the collection's launcher then shows it once, for all 
 | `third_party/` | The sound file decoders the custom soundtrack reads with (stb_vorbis, dr_flac, dr_mp3, dr_wav), as their projects publish them |
 | `port/` | The frontend (SDL 3), the custom soundtrack's player (`soundtrack.*`, `decoders.*`), putting the picture on the screen (`present.*`; shaders in `shaders/`, compiled into `shaders.inc` by `tools/gen_shaders.py`), the in-game menu adapter, the HUD, control bindings |
 | `fight/` | What a fighting game's training mode has in common, its fighting modes, and the players' own colours ([docs/FIGHT.md](FIGHT.md)) |
-| `model/` | The model viewer every game can have, the fighting games' and the beat-'em-ups' alike |
+| `model/` | The model viewer every game can have, the fighting games', the beat-'em-ups' and the shooters' alike |
 | `beat/` | A beat-'em-up's alternative modes: attract mode, score attack, the stage viewer (`modes.cpp`) and the model viewer (`model.cpp`, on `model/`) |
-| `shmup/` | A shoot-'em-up's training mode and alternative modes: training mode and its aids, attract mode, score attack, caravan, boss rush, the stage viewer, and the hit boxes and the slowdown in every mode (`modes.cpp`) |
+| `shmup/` | A shoot-'em-up's training mode and alternative modes: training mode and its aids, attract mode, score attack, caravan, boss rush, the stage viewer, and the hit boxes and the slowdown in every mode (`modes.cpp`); and the model viewer (`model.cpp`, on `model/`) |
 | `recomp-common/` | A copy of [recomp-common](https://github.com/tmcleroy/recomp-common) (the in-game menu, the settings rules, the launcher), made by `tools/sync-common.sh`; never changed here |
 | `launcher/` | What this toolkit tells the shared launcher (`recomp-common/launcher`; SDL 3 + Dear ImGui): `src/description.cpp` has the words for a ROM set, the check of the player's, the game's arguments and the buttons that can be chosen, for one game's launcher or the collection's |
 | `games/` | The games ([the main page](../README.md) has the list) |

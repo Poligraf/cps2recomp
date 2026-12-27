@@ -4,15 +4,66 @@
 // Final Fight: the menu's "Alternative modes" (beat/beat.h): attract mode with selectable shows, score attack,
 // stage viewer, and model viewer.
 #include "beat.h"
+#include "family.h"
 #include "ffight.h"
 #include "machine.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace cps2recomp {
 
 namespace {
     using namespace ffight;
+
+    // --- the hit boxes ---
+    // Each object keeps the box entries obj_boxes_update chose this frame (+70 attack, +78 body: words x and y offsets,
+    // half width, half height) and their centres in the stage (+74/+76, +7C/+7E). The game's own test mode draws them
+    // so (debug_body_box_xy, 0x016FBE): across, the centre less the camera's left edge; down, the camera's height less
+    // the centre's, as a byte (the OBJ list's y), less the 16 lines above the picture.
+    constexpr int kLinesAbove = 16;
+    struct Pool {
+        uint32_t first, slots;
+    };
+    constexpr Pool kPools[] = {{kPlayer, 2}, {kEnemies, kEnemySlots}, {kBosses, kBossSlots}, {kWeapons, kWeaponSlots},
+                               {kContainers, kContainerSlots}, {kItems, kItemSlots}};
+
+    int Signed(uint32_t address) {
+        return static_cast<int16_t>(Ram16(address));
+    }
+    int RomWord(uint32_t address) {
+        const uint8_t *p = Program(address);
+        return static_cast<int16_t>((p[0] << 8) | p[1]);
+    }
+
+    void HitBoxes(std::vector<HudBox> &boxes) {
+        const int left = Signed(kCameraX), height = Signed(kCameraY);
+        for (const Pool &pool : kPools) {
+            for (uint32_t n = 0; n < pool.slots; n++) {
+                const uint32_t object = pool.first + n * kPlayerSize;
+                if (!Ram8(object + kActive)) {
+                    continue;
+                }
+                const struct {
+                    uint32_t entry, x, y;
+                    uint8_t kind;
+                } kinds[] = {{kBodyRect, kBodyX, kBodyY, kHudHurt}, {kAttackRect, kAttackX, kAttackY, kHudAttack}};
+                for (const auto &k : kinds) {
+                    const uint32_t entry = Ram32(object + k.entry);
+                    if (entry == 0 || !InProgram(entry) || !InProgram(entry + 7)) {
+                        continue;
+                    }
+                    const int halfWidth = RomWord(entry + kBoxHalfWidth), halfHeight = RomWord(entry + kBoxHalfHeight);
+                    const int x = Signed(object + k.x) - left;
+                    const int y = ((height - Signed(object + k.y)) & 0xFF) - kLinesAbove;
+                    HudBox box{x - halfWidth, y - halfHeight, halfWidth * 2, halfHeight * 2, 0, 0, 0};
+                    box.kind = k.kind;
+                    box.player = pool.first == kPlayer ? static_cast<int8_t>(n) : -1;
+                    boxes.push_back(box);
+                }
+            }
+        }
+    }
 
     enum { kShowAll, kShowStory, kShowDemonstrations, kShowTitleOnly };
     constexpr uint32_t kBootFrames = 120;
@@ -100,6 +151,8 @@ void RegisterModes() {
         return step >= 2 && step <= 0xE && Ram8(kDemo) == 0 && Ram8(kContinueScreen) == 0;
     };
     d.score = [] { return FromBcd(Ram32(Player(0) + kScore)); };
+    d.hitBoxes = HitBoxes;
+    d.drawnBoxes = ffight::family::kDrawnBoxes;
     beat::Register(d);
 }
 

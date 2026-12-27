@@ -14,6 +14,9 @@
 //                  and its music. The stick scrolls it, or it scrolls by itself from one end to the other and back;
 //                  "Infinite" is every stage in turn. It is a game begun unseen and taken to that stage, whose camera
 //                  is then the viewer's: the game's sources say how to get there, and how far the camera goes.
+//   Hit boxes      (the Cheats page) the boxes the game tests drawn over the picture: where each one can be hit (blue)
+//                  and its attacks (red), in every mode but the viewers.
+//
 //   Model viewer   one of the players' characters by itself, on one of the stages or on white or black, at any
 //                  size, moved with player 1's controls or going through any of its animations (beat/model.cpp).
 //                  It is a game begun unseen on the stage with that character, the enemies standing still and unseen;
@@ -53,6 +56,8 @@ struct Description {
     bool (*inGame)() = nullptr;
     // Player 1's score, as the game shows it
     uint32_t (*score)() = nullptr;
+    // A board of several games: the name of the one being played, whose best score is its own (none: one best score)
+    const char *(*scoreOf)() = nullptr;
     // --- stage viewer ---
     // The "Stage" choices (before "Infinite"), and the words of the row
     std::vector<const char *> stages;
@@ -67,6 +72,9 @@ struct Description {
         int x, y;
     };
     void (*stagePath)(int stage, std::vector<Place> &path) = nullptr;
+    // The game only ever scrolls on (it draws the rows coming in ahead, and its stages' own scrolling is not undone going
+    // back): the viewer goes along the way and not back, and at its end begins the stage again
+    bool oneWay = false;
     void (*stageCamera)(int &x, int &y) = nullptr;
     // Each frame of viewing, before the game runs it: where the camera is to be (-1: as the game has it). The game's
     // sources keep the players out of harm and the enemies away.
@@ -93,6 +101,17 @@ struct Description {
     void (*standing)(int &x, int &y) = nullptr;
     // characterObject can take other things too (told by colour, say): only what touches the character is kept
     bool sharedObjects = false;
+    // How far above its feet (standing's y) the larger sizes centre the character: so that it is not all legs (0: on
+    // the place standing gives, its middle, for a small character or a vertical game's, which lies on its side)
+    int largeLift = 48;
+    // --- hit boxes ---
+    // The boxes the game tests, as they are now, in the picture's places: kind kHudHurt (where it can be hit) or
+    // kHudAttack, and its player (0, 1) when it is a player's; the colours are the toolkit's
+    void (*hitBoxes)(std::vector<HudBox> &boxes) = nullptr;
+    // Bars and boxes of the game's own, shown whatever is chosen (nullptr: none)
+    void (*drawnBoxes)(std::vector<HudBox> &boxes) = nullptr;
+    // 1: the board shows the object list made from the places of the frame before (as shmup.h's listLag)
+    int listLag = 0;
     // Puts the character in the middle of the picture across (each frame of viewing until player 1 moves it: a
     // stage can begin with the players walking in from its edge)
     void (*centre)() = nullptr;
@@ -111,6 +130,7 @@ bool StageViewer();
 int ViewedStage(); // (the stage the viewer is showing or getting to, from 0)
 bool ModelViewer();
 bool ModelShown(); // (the model viewer is seen: its character is in the picture and ready)
+void CentreModel(); // (the model viewer's Centre: its character back in the middle)
 int ViewedCharacter(); // (the character the viewer is showing, from 0)
 // The stage or the model viewer: a game begun unseen at a stage of the viewer's (ViewedStage), with the players
 // out of harm and the enemies standing still and unseen

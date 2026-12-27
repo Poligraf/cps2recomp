@@ -31,6 +31,11 @@
 #include <memory>
 #include <vector>
 
+// (third_party/cpsplus2_audio.h, which brings windows.h and its macros on Windows: not for the games' sources)
+namespace cpsplus2 {
+class Session;
+}
+
 namespace cps2recomp {
 
 // A player's controls, as bits that are 1 while pressed
@@ -77,7 +82,7 @@ public:
     // 68000 at most and done by the frame's end; the same sound, the same samples in the same frame)
     bool soundThread = false;
     bool SoundOnItsCore() const { // (the classic CPS-1's sound side, with soundThread: a core taken, the frontend's bands one fewer)
-        return soundThread && m_classic && soundSide == SoundSide::Z80;
+        return soundThread && m_classic && soundSide == SoundSide::Z80 && !HasPackMusic();
     }
     ~Machine();
 #endif
@@ -181,6 +186,27 @@ public:
     std::FILE *ramLog = nullptr; // (--ram-log) work RAM written at the start of every vertical blank
     // The game's music from the player's files (machine/soundtrack.h): sees the game's sound requests
     Soundtrack soundtrack;
+    // The port owns the session. The board forwards mailbox and device accesses and renders the recording
+    // alongside its own audio. A rejected recording leaves the native sound path intact.
+    static constexpr int kMusicRate = 48000;
+    cpsplus2::Session *cpsplus = nullptr;
+    // The device answers at 680000 and the FF0000 detector when the launcher has a namespace, also with no slot
+    // admitted (D11). nullptr detaches.
+    void AttachCpsPlus(cpsplus2::Session *session);
+    bool HasPackMusic() const;
+    int CpsPlusFamily() const;
+    // The recording made with the board's sound now in `audio` (left and right at kMusicRate, as floats), taken
+    // out: the caller then takes `audio`. The recording made for sound taken back (audio resized: run-ahead,
+    // a frame run again) goes with it.
+    void TakeMusic(std::vector<float> &out);
+    // While another machine runs in this one (runtime/spare.h, the infinite stage), its recording goes here, and what
+    // this one's has made stays (its board's sound may be taken out of `audio` meanwhile, and put back after)
+    std::vector<int16_t> *musicTo = nullptr;
+    // That recording put into the frame's: as much of `waiting` as the frame has, taken from its front, at `gain` of 256
+    // over the frame's own at `own`
+    void MixMusic(std::vector<int16_t> &waiting, int gain, int own = 256);
+    // ... and put in before the frame's (sound carried over from the machine that is now this one)
+    void MusicBefore(const std::vector<int16_t> &carried);
     // A request left for the sound side as the game leaves one (sixteen bytes, the last written last), not seen by
     // the soundtrack: for the music switched over by the player. Only when the last request has been taken (the
     // sixteenth byte back to FF); false when not yet, to be tried again
@@ -194,6 +220,10 @@ public:
     // The DIP switches, banks A, B and C (a bit 1: the switch off), as the 68000 reads them: the board's (game.cfg's
     // dip, DipAsSet) unless the port sets them (the Board page's choices, before every frame; not in save states)
     uint8_t dip[3] = {0xFF, 0xFF, 0xFF};
+    // (a board with dials, Board::dial) how many counts a player's turn buttons turn it in a frame, and how many more a game's
+    // own sources turn each player's in the next one: both set before every frame, and not in save states
+    int dialStep = 32;
+    int dialTurn[2] = {0, 0};
     const uint8_t *DipAsSet() const {
         return m_roms.board.dip;
     }
@@ -219,6 +249,10 @@ public:
     // native video's): the game's writes and the sprite engine's timing keep the board's bank. Not asked on another
     // game's board run beside the game's (runtime/guest.h).
     static int (*objectBankShown)(Machine &machine);
+    // A CPS-1's, asked after it: the list itself (kCps1List bytes), kept by a game's sources, to take in place of what is at
+    // that base now, or null: for a list the game is writing over at the vertical blank
+    static const uint8_t *(*objectListShown)(Machine &machine);
+    static constexpr size_t kCps1List = 0x800;
     Eeprom eeprom;
 
     // Memory, as bytes in the 68000's order
@@ -342,6 +376,20 @@ private:
     uint64_t m_sampleAt = 0;         // the Z80's cycle count at which the next is due
     uint16_t m_checkFactors[2] = {}; // temporary block-check trial state, never game/save state
     Eeprom m_checkEeprom;            // (the same)
+    // (CPS+ 2.0) the recording at kMusicRate, and where it stood as `audio` reached each size (the board's lines)
+    std::vector<int16_t> m_music;
+    size_t m_musicFrameAt = 0; // (where the frame's begins)
+    std::vector<std::pair<size_t, size_t>> m_musicMarks;
+    uint64_t m_cpsplusLines = 0; // (the board's lines since reset: the recording's time, kept in save states)
+    bool m_cpsplusDevice = false;
+    // What the session injects into the mailbox while it decides on one of the game's writes lands after the game's
+    // own store, as it would on the board: CpsPlusGameWrite holds it, CpsPlusInject gives it to the session's poke
+    bool m_cpsplusDeciding = false;
+    std::vector<std::pair<uint32_t, uint8_t>> m_cpsplusHeld;
+    bool CpsPlusGameWrite(uint32_t address, uint8_t value);
+    void CpsPlusInject();
+    void CpsPlusLine();
+    void TrimMusic(); // (the recording made for sound taken back since goes too)
     // The classic CPS-1's sound side (none on other boards): its chips, the Z80's own memory, the two latches the
     // 68000 writes requests to, and what is left over in turning the 8 MHz of a line into the Z80's 3.579545 MHz
     std::unique_ptr<Cps1Sound> m_classic;
@@ -357,6 +405,10 @@ private:
     void DrawPanelApart(int row, uint32_t *out, const std::function<void(uint32_t *)> &draw);
     int LineCycles() const;
     const bool m_cps1;          // (RomSet::board)
+    bool m_stars = false;       // (a classic CPS-1 with stars: Board::starsAt)
+    // The players' dials (Board::dial): where each is turned to, and where it was when the program last set its counter to 0
+    uint16_t m_dial[2] = {}, m_dialFrom[2] = {};
+    void TurnDials();
     // A CPS-1 whose chip has the raster counters where a program can read them: a CPS-B-21 with no key (Champion Edition's
     // and Hyper Fighting's). The chips before it have none, and the keys of the QSound boards put them out of the way
     // (all three at 3E). The only boards here with that chip are the 12 MHz ones with no QSound.

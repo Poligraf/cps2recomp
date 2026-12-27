@@ -52,6 +52,12 @@ the same with and without the lines.
 - **Avalon** (Magneto's stage) waits for Magneto's entrance before a round begins; the game never puts anyone else
   there, but a mode's stage choice can. With nobody as Magneto, `modes.cpp` sets the byte his entrance sets
   (FF4854), as the game does itself when a challenger joins there (013120).
+- **A computer's player taken over in a round** (the fighting modes; `battle.cpp`, `ComputerStep`): the game makes one
+  ready before a round (0112E2), and its step (00E684) follows a script whose place is at +260 of the player's record. The
+  modes give player 2 to the computer as the round begins, with no script yet, and the step could then take its commands
+  from address 0 on: one that is no command jumped into the middle of a routine, which took three longs off the stack that
+  nobody had put there, and the frame's drawing and clock were left out. Seen with the Japanese set (`xmcotaj`), whose
+  bytes there differ; the European one was only lucky. The hook runs 0112E2 first when there is no script.
 - No readable rewrites: what the features change is done in hooks that run the game's own code unless a feature is on.
 
 ## The game's memory and routines (found by experiment)
@@ -83,7 +89,13 @@ animation table, the frame routine); each was confirmed here, and many were not 
 - **Damage**: 00D36C and 00D8AE (`sub.w d5,0x190(a6)`); 00E28A takes what a move costs its own player.
 - **Choosing**: the cursors FF4900 (player 1) and FF4902 (player 2), places in the table at 050AF0 (ten the cursor
   reaches, then Juggernaut, Magneto and Akuma); FF4912 a bit per player still to choose. A button (or Start) takes the
-  character at 05064E (the hidden characters' hook).
+  character at 05064E (the hidden characters' hook). The cursor moves at 0506A2 by tables of ten places a direction
+  (050FA6 on), and is put at its place by the table at 050B0A (0, 0 for the last three). "Beside the grid" gives the three
+  a row under places 6, 7 and 8, where the screen has VS (tiles 618C on, second scroll screen). The ROMs have Juggernaut's
+  and Magneto's faces (tiles 67E8, 67EA; colour sets 1A and 19, which the screen loads), pictures (050B3E) and names
+  (0507CC, 0508A8), and only blanks for Akuma: `choosing.cpp` makes his as the graphics load, from his standing fighter
+  (objects 2ED48 and 2ED3F, twice the size) and the other names' letters, in tiles FB60 on, which are empty.
+  `tools/check_xmcota_hidden.py` tries both ways.
 - **Stage**: FF488F. Stage n is character n's own (tables at 00461E and 00462C; Akuma's 0F); a one-player game fights
   each opponent on its stage (0045CC), a two-player one stops a roulette on one (00468A). Twelve stages (0-0B).
 - **Camera**: the record FF4980 on stages 0 and 0B, FF4A00 elsewhere (the hitbox script's stage bases): place +0C/+10,
@@ -97,6 +109,15 @@ animation table, the frame routine); each was confirmed here, and many were not 
 - **Sound**: the queue at FF4C00 (next place FF4BFA, 07A530); the song table at 0x9006 of the sound ROM, 0x315 of them.
   A round plays its stage's character's theme (07 + the stage).
 - **Random number**: 001332, a hook after its `divs` (001342) as in Marvel Super Heroes.
+- **The Acolytes after Magneto** (acolytes.cpp, issue #696): 061300 (called at 06612C) brings on the scene's people
+  from a list (kind +26, x +0C, y +10; each made by 002A78, linked after the scene's object), five in 950331. The first
+  version (941208, `xmcotajr`) has six: its list (05B320) starts with kind 0 at x 0x110, y 0, Anne-Marie Cortez. Her
+  routine is still kind 0 in 950331's list of kinds (0612F0: 06134A, animation 09BD10; 941208's 05B344, 092162), and so
+  are her frames (22A76C-22A7CC; the last, her pose: pieces at 2CB1BA, tiles 1E6C9-1E6D3, colour set 1C). Found with MAME on
+  both sets run to the ending (Lua: P2's health kept at 0): the scene's object RAM compared, the record whose frame
+  drew her tiles, the animation it ran, then the code that started it. Magneto's animation there is the same in both.
+  950331 reordered the scene's pictures (+48, lower is nearer; Magneto 0x60 to 0x20) and left her 0x30, behind him;
+  0x18 (set at 061398) puts her in front of him as in 941208. Switch off: hash log the same as without the hooks.
 
 ## The checks
 

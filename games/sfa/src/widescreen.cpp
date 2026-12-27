@@ -373,6 +373,7 @@ namespace {
         wide.side = g_side;
         // (the first scroll screen is the panel's bars: it stays in the middle, as the panel's objects do)
         wide.scroll[0] = 0;
+        wide.view = g_shift;
         wide.scroll[1] = g_shift;
         wide.scroll[2] = far;
         wide.object = g_side ? MoveObject : nullptr;
@@ -432,6 +433,7 @@ void WideForSpare(Machine &machine) {
         Video::Wide &wide = machine.video.wide;
         g_side = wide.side = g_kept.side;
         g_shift = 0;
+        wide.view = 0;
         wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = 0;
         wide.object = g_side ? MoveObject : nullptr;
     }

@@ -62,17 +62,21 @@ is checked against an interpreter of the same program ([how it was made](PROGRES
 - **Pure** plays exactly as the board does. **Enhanced** (the default) adds free play (the game's own, one of the
   board's coin settings) and your own [character colours](#custom-colours). Every other feature is a switch of its
   own.
-- **Straight to the title** (Game page): at a start or a reset, everything before the title (the board's start,
+- **Straight to the title** (launcher, Game section): at a start or a reset, everything before the title (the board's start,
   the warning, the notices and the introduction) runs unseen; with a coin in, the picture comes back with the title
   that asks for Start.
 - The board's operator settings (difficulty, damage level, timer speed, rounds, event and the rest) on the Board page
   (launcher's Features, in-game menu), each as the board is set unless you choose; or the game's own test menu from
   the in-game menu.
 - Cheats: no damage (each player), one-hit knockouts, infinite time.
-- **Hidden characters** (Game page): the two bosses and the hidden fighter with no code. Hold Start as you choose any
-  character, and press light punch for Juggernaut, medium punch for Magneto or hard punch for Akuma.
+- **Hidden characters** (launcher, Game section): the two bosses and the hidden fighter with no code, two ways. **Hold
+  Start** as you choose any character, and press light punch for Juggernaut, medium punch for Magneto or hard punch for
+  Akuma. Or **Beside the grid**: the three have a row of their own under the grid, each with its face, picture and name
+  (the arcade shows none of them there), so move down to them and press any button.
+- **Anne-Marie Cortez** (Game page, on in Enhanced): the Acolyte only the first version (Japan 941208) has, back
+  in the scene after Magneto is beaten. Later versions cut her, but her code and pictures stayed in the ROMs.
 - **The board's speed**: the processor runs as on the arcade board, so the game plays at the board's speed and
-  slows down where and as much as the board does; **Slowdown → None** (Game page) gives it every clock instead.
+  slows down where and as much as the board does; **Slowdown → None** (launcher, Game section) gives it every clock instead.
   [More →](../../docs/TIMING.md)
 - **Run-ahead** (Game page): what you press seen a frame or two sooner than on the board, with the game running
   exactly as without it.
@@ -114,7 +118,7 @@ have. Each has a page with a Start row and its own choices, and runs until anoth
 | Training mode | A fight with no clock that nobody loses, and the aids above |
 | Attract mode | The game's own show on a loop: everything, the introduction only, or the demonstration fight after the title over and over |
 | Stage viewer | Any of the twelve stages with nobody on it and no panel, scrolled with the stick or by itself; "Infinite" scrolls through every stage in turn |
-| Model viewer | One character by itself, on a stage or on plain white or black, from a quarter of its size to 25 times. It stands and moves with your controls, or goes through any of its animations (named A0, B12, AA3... by the game's own groups of them; left and right step through them), over and over or all of them one after another (Play all), at full speed or in slow motion |
+| Model viewer | One character by itself, on a stage or a plain colour, from a quarter of its size to 25 times. It stands and moves with your controls, or goes through any of its animations, played or a frame at a time, from a panel beside it, and is saved as pictures or an animated GIF |
 | Colour editor | Change a character's colours while you watch: [custom colours](#custom-colours) |
 | Survival | One computer opponent after another on the health you have left. How many can you beat? |
 | Endless battle | Two fighters the game plays, for as long as you like, with no bars and no clock, on one stage, on stages that fade one into another, or on a floor that scrolls through them all. Touch the controls to take a side over |
@@ -182,8 +186,9 @@ menu shows the board's own values.
 - The ROM set `xmcota` (*X-Men: Children of the Atom*, Euro 950331): `xmcota.zip` or a folder with the set's files,
   including `xmcota.key`. The launcher checks every file by checksum and tells you which is missing or different. The
   same release's other sets work too, each as the board plays in its region: `xmcotah` (Hispanic 950331) and `xmcotab`
-  (Brazil 950331). Other revisions (the USA, Japan and Asia sets are 950105 or older) are refused: the port is made from
-  this program, and its features use addresses found in it.
+  (Brazil 950331). The release before it (`xmcotaj`, Japan 950105, and the USA, Asia, European and Hispanic sets of that date)
+  plays too, as [a version of its own](../xmcotaj/README.md), and with it the English Restoration. Older revisions are
+  refused: the port is made from this program, and its features use addresses found in it.
 - One of: macOS 13 or later (Apple silicon or Intel); Linux x86_64 or SteamOS; Windows 10 or 11, 64-bit.
 - A gamepad or stick with six buttons is recommended (and one more for Start, for the hidden characters).
 

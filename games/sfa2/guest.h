@@ -13,6 +13,7 @@
 
 #include "guest_stages.h"
 #include "../../runtime/lift.h"
+#include "wide_stages.h"
 
 #include <array>
 
@@ -53,6 +54,9 @@ inline cps2recomp::guest_stages::Guest Description() {
     d.choosing = {{0xFF8000, 2}, {0xFF8004, 2}};
     d.match = {{0xFF8000, 2}, {0xFF8004, 4}};
     d.fought = {{0xFF8000, 2}, {0xFF8004, 4}, {0xFF8008, 4}, {0xFF800C, 2}};
+    for (const auto &stage : sfa2_wide::kPlaneEnds) {
+        d.planes.push_back({{{stage.back[0], stage.back[1]}, {0, 0}, {stage.far[0], stage.far[1]}}});
+    }
     d.credits = 0xFF8076;
     d.playersIn = 0xFF80A8;
     d.stageAt = 0x00797C;

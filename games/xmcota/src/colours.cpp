@@ -11,6 +11,7 @@
 #include "xmcota.h"
 
 #include <iterator>
+#include <string>
 #include <vector>
 
 namespace cps2recomp {
@@ -58,14 +59,17 @@ void RegisterColours() {
     d.setAddress = SetAddress;
     d.ranges = Ranges;
     // The third of the set's program files has every character's colours; PalMod never changes its first 4 KB
-    d.romFile = "xmne.05b";
+    d.romFile = family::kColourFile;
     d.romFileAt = 0x100000;
     d.romFileSize = 0x80000;
     d.same = {0x100000, 0x101000};
-    d.romFileWhose = "X-Men: Children of the Atom's, 950331";
-    d.featureDescription = "Characters in the colours of the files in the \"palettes\" folder in the game's data folder: an "
-                           "xmne.05b changed with PalMod, and text files, one a character (Psylocke.txt), which go before it. "
-                           "With no files the game's own colours. They are taken when a player is coloured: at the next round.";
+    d.romFileWhose = family::kColourFileWhose;
+    static const std::string help = std::string("Characters in the colours of the files in the \"palettes\" folder in the "
+                                                "game's data folder: an ") + family::kColourFile +
+                                    " changed with PalMod, and text files, one a character (Psylocke.txt), which go before it. "
+                                    "With no files the game's own colours. They are taken when a player is coloured: at the next "
+                                    "round.";
+    d.featureDescription = help.c_str();
     d.originalHelp = "# To change them, copy this file to the palettes folder and change the colours there. Each character has\n"
                      "# two sets: [1] its own, and [2] the one player 2 has when both players chose the same character. A set\n"
                      "# has four lines of 16 colours; the character is drawn in the first line's, the others are its effects.\n"

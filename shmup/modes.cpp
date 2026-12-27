@@ -17,7 +17,7 @@ namespace cps2recomp::shmup {
 namespace {
     constexpr const char *kModes = "Alternative modes", *kPractice = "Training mode", *kAttract = "Attract mode", *kScore = "Score attack",
                           *kCaravan = "Caravan", *kRush = "Boss rush", *kViewer = "Stage viewer";
-    constexpr int kStartMost = 20000;  // frames after which getting to a game (or to a boss) is given up
+    constexpr int kStartMost = 30000;  // frames after which getting to a game (or to a boss) is given up (the longest: some 24,000)
     constexpr int kShownFor = 6 * 60;  // frames a mode's words stay up
     constexpr int kSnapshotEvery = 60; // frames between the snapshots kept while running unseen to a boss
     constexpr int kSnapshots = 4;      // ... how many (the boss is met from two or three seconds before its clock)
@@ -31,8 +31,17 @@ namespace {
     constexpr int kOverclock = 4;
 
     Description d;
+} // namespace
 
-    enum class Mode : int32_t { None, Practice, Attract, Score, Caravan, Rush, Viewer };
+// The model viewer's part (model.cpp)
+void EndModel();
+void ModelBeforeFrame(Machine &machine);
+void ModelFrame(Machine &machine);
+void RegisterModel(const Description &description);
+
+namespace {
+
+    enum class Mode : int32_t { None, Practice, Attract, Score, Caravan, Rush, Viewer, Model };
     enum class Phase : int32_t {
         Starting,  // unseen from the board's start to a game's first stage (or seen at the choice of fighter)
         Choosing,  // the player chooses a fighter
@@ -110,6 +119,9 @@ namespace {
     void End() {
         if (g.mode == Mode::None) {
             return;
+        }
+        if (g.mode == Mode::Model) {
+            EndModel();
         }
         g = State();
         Fast(false);
@@ -428,6 +440,10 @@ namespace {
             std::snprintf(g.summary[which][1], sizeof g.summary[which][1], "%s +%s, %d ship%s lost, %d bomb%s",
                           d.multiplier ? "multiplier" : "score", Grouped(gauge - std::min(gauge, counts.multiplierAt)).c_str(),
                           counts.shipsLost, counts.shipsLost == 1 ? "" : "s", counts.bombsUsed, counts.bombsUsed == 1 ? "" : "s");
+            if (d.vitality) {
+                std::snprintf(g.summary[which][1], sizeof g.summary[which][1], "score +%s, %d bar%s of vitality lost",
+                              Grouped(gauge - std::min(gauge, counts.multiplierAt)).c_str(), counts.shipsLost, counts.shipsLost == 1 ? "" : "s");
+            }
             g.summaryShown[which] = kShownFor;
         }
         // (fewer than a second played since the last: a boss's flag set again at a stage's end, say; nothing to say)
@@ -723,6 +739,15 @@ bool BossRush() {
 bool StageViewer() {
     return g.mode == Mode::Viewer;
 }
+bool ModelViewer() {
+    return g.mode == Mode::Model;
+}
+void BeginModel(Machine &machine, int stage) {
+    Begin begin;
+    begin.stage = stage;
+    begin.fighter = 0;
+    Start(machine, Mode::Model, begin, false);
+}
 bool AnyMode() {
     return g.mode != Mode::None;
 }
@@ -733,7 +758,7 @@ int WantedStage() {
     return g.mode != Mode::None && g.mode != Mode::Attract && (g.phase == Phase::Starting || g.phase == Phase::Choosing) ? g.begin.stage : -1;
 }
 bool Protected() {
-    return g.mode == Mode::Viewer || (g.mode != Mode::None && g.phase == Phase::ToBoss);
+    return g.mode == Mode::Viewer || g.mode == Mode::Model || (g.mode != Mode::None && g.phase == Phase::ToBoss);
 }
 bool Starting() {
     return g.mode != Mode::None && (g.phase == Phase::Starting || g.phase == Phase::ToBoss);
@@ -769,6 +794,10 @@ void BeforeFrame(Machine &machine) {
     }
     if (g.mode == Mode::Viewer) {
         ViewerBeforeFrame(machine);
+        return;
+    }
+    if (g.mode == Mode::Model) {
+        ModelBeforeFrame(machine);
         return;
     }
     // (one player only: the others' Starts and coins are not taken)
@@ -863,15 +892,19 @@ void Frame(Machine &machine) {
             return;
         }
     }
-    Hud();
-    Boxes(machine);
+    if (g.mode == Mode::Model && g.phase == Phase::Playing) {
+        ModelFrame(machine);
+    } else {
+        Hud();
+        Boxes(machine);
+    }
     // (the viewer stopped or going back: the frame run again is not heard again)
     if (g.mode == Mode::Viewer && g_viewQuiet) {
         machine.audio.clear();
     }
-    // (nobody shown while viewing: and only what this file set is put back)
+    // (nobody shown while viewing (the model viewer draws its own): and only what this file set is put back)
     static bool hid = false;
-    const bool viewing = g.mode == Mode::Viewer && g.phase == Phase::Playing;
+    const bool viewing = (g.mode == Mode::Viewer || g.mode == Mode::Model) && g.phase == Phase::Playing;
     if (viewing || hid) {
         machine.video.hideObject = viewing ? HideAll : nullptr;
         machine.video.layerMask = viewing ? d.viewLayers : 0xF;
@@ -885,6 +918,9 @@ void Frame(Machine &machine) {
 void State(Archive &ar) {
     ar.Mark(0x53484D55); // SHMU
     ar.Pod(g);
+    if (!ar.Saving() && !RunningAhead() && g.mode == Mode::Model) {
+        End(); // (the model viewer's own is not kept: a state loaded while viewing ends it)
+    }
     if (!ar.Saving() && !RunningAhead()) {
         g_fast = !Starting(); // (put the window's running unseen as the state has it)
         Fast(Starting());
@@ -926,7 +962,10 @@ void Register(const Description &description) {
         power.push_back(n == d.maxPower ? "Full" : kPowers[n]);
     }
     if (d.setShips) { // (a game whose plane has a gauge in place of ships, 1944, has no Ships row)
-        game.features.push_back({"practice_ships", kPractice, "Ships", "The ships at training mode's start (with the one in play).", 0, ships});
+        game.features.push_back({"practice_ships", kPractice, d.vitality ? "Vitality" : "Ships",
+                                 d.vitality ? "What there is of the vitality at training mode's start, in bars."
+                                            : "The ships at training mode's start (with the one in play).",
+                                 0, ships});
     }
     if (d.setBombs) {
         game.features.push_back({"practice_bombs", kPractice, "Bombs", "The bombs at training mode's start.", 0, bombs});
@@ -985,9 +1024,11 @@ void Register(const Description &description) {
     game.features.push_back({"viewer_speed", kViewer, "Scroll speed", "How fast the stage scrolls by when the controls are left alone.", 0,
                              {"Normal", "Stopped", "Half", "A quarter", "Twice as fast", "Four times as fast"}});
     OwnFeatures({"attract_show", "viewer_stage", "viewer_speed"});
+    RegisterModel(d);
     game.inTraining = InPractice;
-    // (the viewer goes back to states it kept: run-ahead's taking back frames would undo that)
-    game.noRunAhead = StageViewer;
+    // (the viewer goes back to states it kept: run-ahead's taking back frames would undo that; and the model viewer's own
+    // is not in the states)
+    game.noRunAhead = [] { return StageViewer() || ModelViewer(); };
 
     // The slowdown, and the hit boxes (each game's sources register this after their own cheats, to come after them)
     game.features.push_back({"slowdown", "Game", "Slowdown",

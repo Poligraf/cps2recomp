@@ -133,14 +133,14 @@ namespace {
     }
 
     // Objects by what they are: for the machine's own picture, player 1's sets (00-07: its palettes and what it
-    // throws); for the picture as the board would show it, everything but the panel and the second player's (10-17)
+    // throws)
     // (not the shadows: both players' are in one set, and only the object list's places would tell them apart)
     bool IsModel(uint32_t tile, uint16_t attributes) {
         return (attributes & 0x1F) < 0x08 && !ThePanel(tile, attributes) && !IsShadow(tile);
     }
-    bool InAFight(uint32_t tile, uint16_t attributes) {
-        const unsigned set = attributes & 0x1F;
-        return !(ThePanel(tile, attributes) || (set >= 0x10 && set < 0x18));
+
+    void Centre() {
+        SetRam16(Player(0) + kX, static_cast<uint16_t>((kStageLeft + kStageRight) / 2));
     }
 
     void StartModel(Machine &machine) {
@@ -176,7 +176,7 @@ void ModelBeforeFrame(Machine &machine) {
             g.starting = false;
             Fast(false);
             // (the machine in the middle of the stage, the second player at its right end)
-            SetRam16(Player(0) + kX, static_cast<uint16_t>((kStageLeft + kStageRight) / 2));
+            Centre();
             SetRam16(Player(1) + kX, static_cast<uint16_t>(kStageRight));
         } else if (g.frames > kStartMost) {
             End();
@@ -226,16 +226,13 @@ void ModelState(Archive &ar) {
 void RegisterModel() {
     model::Description d;
     d.page = kModel;
-    d.pageWords = "One machine by itself, on a stage or on white or black, at any size, standing or going through any of its "
+    d.pageWords = "One machine by itself, on a stage or a plain colour, at any size, standing or going through any of its "
                   "animations.";
     d.resetWords = "Puts every choice of this page back: the first machine and stage, its own size, standing, full speed, "
                    "repeating at once, one animation only. (While viewing, the viewer goes to that machine and stage.)";
-    d.animationWords = "What the machine does: stands as in a fight, moved with player 1's controls, or goes through one of its "
-                       "animations over and over. They are named by the game's groups of them and a number (C4); the ones a "
-                       "machine has not got are passed over. While one is showing, left and right go to the one before and the "
-                       "one after, and its name is shown.";
-    d.foregroundWords = "What the stage has in front of the fighters: in front of the machine too, as in a fight, or behind it so "
-                        "that all of it is seen. In front only at the machine's own size, and not in the colour editor.";
+    d.animationWords = "What the machine does: stands as in a fight or goes through one of its animations over and "
+                       "over. They are named by the game's groups of them and a number (C4); the ones a machine has "
+                       "not got are passed over.";
     d.characters = {std::begin(kMachineNames), std::end(kMachineNames)};
     d.numbers = {std::begin(kMachineNumbers), std::end(kMachineNumbers)};
     d.stages = {std::begin(kStageNames), std::end(kStageNames)};
@@ -252,7 +249,7 @@ void RegisterModel() {
     d.showFrame = ShowFrame;
     d.animationChoice = colours::EditorAnimation;
     d.isModel = IsModel;
-    d.inAFight = InAFight;
+    d.centre = [](Machine &) { Centre(); };
     d.anchor = [](Machine &, int &x, int &y) {
         x = static_cast<int16_t>(Ram16(Player(0) + kX)) - CameraX();
         y = 240 - (static_cast<int16_t>(Ram16(Player(0) + kY)) - CameraY());

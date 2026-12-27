@@ -11,6 +11,7 @@
 
 #include "guest_stages.h"
 #include "../../runtime/lift.h"
+#include "../nwarr/wide_stages.h"
 
 #include <array>
 #include <cstdlib>
@@ -32,6 +33,7 @@ inline cps2recomp::guest_stages::Guest Description() {
     d.choosing = {{0xFF8000, 2}, {0xFF8004, 0}};
     d.match = {{0xFF8000, 2}, {0xFF8004, 4}};
     d.fought = {{0xFF8000, 2}, {0xFF8004, 4}, {0xFF8008, 0x0A}};
+    d.planes = cps2recomp::wide::PlanesOf(nwarr_wide::kWideStages); // (Night Warriors' first twelve stages are these)
     d.credits = 0xFF81D0;
     d.playersIn = 0xFF81F9;
     // 0059C6: a two-player match's stage, from A5+13B0 (the stage + 1)

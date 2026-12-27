@@ -5,6 +5,7 @@
 #pragma once
 
 #include "../machine/machine.h"
+#include "../third_party/cpsplus2_audio.h"
 #include "auto_ahead.h"
 #include "bezel.h"
 #include "early_frame.h"
@@ -16,12 +17,14 @@
 #include "rewind.h"
 #include "run_timer.h"
 #include "scene.h"
+#include "view3d.h"
 #include "art_scan.h"
 #include "side_art.h"
 #include "gpu_picture.h"
 #include "soundtrack.h"
 #include "video_record.h"
 #include "zoom.h"
+#include "../recomp-common/frame_time.h"
 #include "../recomp-common/scene_page.h"
 #include "../runtime/score_table.h"
 
@@ -67,6 +70,8 @@ struct Options {
     std::string moviePlay;     // input movie to replay
     std::string movieRecord;   // input movie to write
     std::string matchPlay;     // --match-replay FILE: a match replay (match_replay.h) played from the first frame
+    uint64_t windowShotEvery = 0;
+    std::string windowShotPrefix;
     std::string shotPrefix;    // PNG prefix for --shot-every
     std::string hashLog;       // per-frame state hash log
     std::string recordEntries; // entries file to add to (tools/recomp.py reads it)
@@ -112,6 +117,8 @@ struct Options {
     std::string ramLog;       // --ram-log
     std::string renderer;     // --renderer sdl|gpu (gpu unless said)
     std::string shader;       // --shader FILE.slangp: that shader preset, whatever the Display page's Shader says (shading.h)
+    bool play3d = false;      // --play-3d: Play in 3D from the start
+    std::string view3dTest;   // --view3d-test PREFIX: the last picture's View in 3D, from the front and turned (view3d.h)
     std::string presentTest;  // --present-test FILE.png: the last picture drawn by the GPU path with no window
     int presentWidth = 0, presentHeight = 0; // --present-size WxH: the window it is drawn in
     uint64_t presentEvery = 0;  // --present-every N:PREFIX: ... every N frames (the zoom followed every frame)
@@ -188,6 +195,8 @@ struct Port {
     bool paused = false;
     int steps = 0;        // frames to go on by while stopped
     bool buttonSetupAsked = false; // (the menu's Set up buttons: frontend_sdl.cpp opens it over the menu, recomp-common's button_panel.h)
+    // (online: that panel drawn over the game in place of the match's menu, if it is open: frontend_sdl.cpp's)
+    std::function<bool(uint32_t *pixels, int w, int h)> onlinePanel = [](uint32_t *, int, int) { return false; };
     bool crtPictureAsked = false; // (the menu's CRT picture: frontend_sdl.cpp opens it, recomp-common's crt_picture.h)
     // In a Multi game run (runtime/game.h, MultiGame): held, the game runs kHurry frames a tick, unheard
     static constexpr int kHurry = 4;
@@ -212,7 +221,13 @@ struct Port {
     std::unique_ptr<ArtScan> artScan; // (--art-scan: looked at every few frames, in the frame hook)
     // ... and while it is on: its pictures, made only by the launcher, and the folder
     SideArt sideArt;
-    bool sideArtTried = false;
+    bool sideArtTried = false, sideArtSay = false; // (looked for; to be said why nothing, or not the player's, is shown)
+    int sideArtAsked = -1; // (Cover and Split as they were when that was last looked at)
+    // (after Show side art folder: the player's own pictures looked at every 30th time, shown as soon as one is put there)
+    bool sideArtWatch = false;
+    unsigned sideArtWatchPolls = 0;
+    std::string sideArtOwnStamp;
+    static const char *SideArtLines(); // (game.cfg's side_art lines; "": the game has no pictures, only its cover)
     std::string SideArtFolder() const; // (side-art/ beside the saves)
     std::string BezelFolder() const;   // (Your own bezel's, bezel.h: bezels/ beside settings.ini; "": no settings)
     void SideArtFrame();               // (a picture's time, with Side art on: loaded, chosen; frontend_sdl.cpp)
@@ -221,6 +236,12 @@ struct Port {
     // of a few seconds (again: stopped there)
     SceneExport scene;
     void SaveScene();
+    // View in 3D (view3d.h), the Scene export page's: the picture now as cut-outs in the game's window, over the menu,
+    // which stays open; its photos go where screenshots do (SavePhoto: what to say of one)
+    View3D view3d;
+    void OpenView3D();
+    void Play3D(bool on);
+    std::string SavePhoto(const std::vector<uint32_t> &pixels, int width, int height);
     void SceneClip();
     // Those saved, on the menu's Saved scenes page (SceneMenuRows, before it opens); one chosen is put in a page with the
     // scene viewer on a thread (OpenScene; recomp-common's scene_page.h), and true with the page's path once, when it is
@@ -285,6 +306,8 @@ struct Port {
         StateRing ring;
         bool was = false;    // (rewinding the tick before)
         int ticks = 0;       // (how long it has been held, for the notice)
+        uint64_t countEnds = 0;  // (the countdown after rewind: when it ends, NowNs; none: 0)
+        uint64_t countFrame = 0; // (the game's frame it waits at: another one means it was taken somewhere)
     } rewind;
     bool rewindHeld = false; // (set by the window each tick; tests: 'w' switches it)
     // The ranking kept (runtime/score_table.h, game.cfg's score_table): scores.bin beside the EEPROM's file. Only in
@@ -298,6 +321,8 @@ struct Port {
     void SaveScores(bool atEnd);
     void ScoresPutOver(); // (after a state put back that the player chose: a save state, rewind, the practice point)
     bool RewindOn() const;
+    int RewindCountdownSeconds() const; // (the Game page's Countdown after rewind: 0, 1, 3 or 5)
+    int RewindCountdownLeft() const;    // (whole seconds left of it, rounded up; 0 when none)
     void RewindKeep(const uint16_t *pressed); // (each frame, before it runs)
     bool RewindTick();                        // (a tick while held: false if there was nothing to go back to)
     struct Practice {
@@ -348,6 +373,13 @@ struct Port {
     void Shown(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panels = nullptr, bool over = false, uint32_t base = 0,
                bool boxes = true, bool notices = true) const;
     // Draw the requested game HUD parts, then the notices and online overlays on either the board or the framed court.
+    // The model viewer's panel (model/model_panel.h) over a picture of this size; and as an overlay of `width` x `height` with
+    // the picture at `where` (each colour multiplied by its alpha: Presenter::SetOverlay). It is drawn on the board's own
+    // picture (Overlays) where the menu is, and with no window (its pictures); else over the window, at the screen's size
+    bool PanelOnPicture() const;
+    void WindowShot(const std::string &path) const; // (--window-shots)
+    void DrawModelPanel(uint32_t *px, int W, int H, bool crt) const;
+    void ModelPanelOverlay(std::vector<uint32_t> &pixels, int width, int height, const SDL_FRect &where) const;
     void Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, bool notices, unsigned hudParts, bool waiting) const;
     // The readouts alone (all Shown draws over the game's picture), for the GPU's picture (gpu_picture.h): red, green,
     // blue, alpha bytes, the colours times the alpha; from Shown over black and over white, whose difference is what
@@ -421,6 +453,8 @@ struct Port {
     void MatchSwitch(std::initializer_list<const char *> shown, const char *what);
     void MatchControls();
     int MatchTick();
+    // A replay's jump under way: 0 none, 1 the last picture stays up, 2 long enough for the loading screen
+    int Jumping() const;
     void MatchBar(uint32_t *px, int W, int H) const;
     void MatchZone(uint32_t *px, int W, int H, float x, float y, float w, float h, MatchReplay::Click click) const;
     MatchReplay::Click MatchUnder(float x, float y) const; // (what a click there does)
@@ -437,8 +471,44 @@ struct Port {
     int soundtrackValue = 0; // (the feature's choice: 1 on, 2 on with the playlist shuffled)
     std::string SoundtrackFolder() const;
     // The shader preset to draw with (shading.h): --shader's, or the Display page's Shader's; "" for none
-    std::string ShaderPreset() const;
+    // ("" with why it cannot be drawn, for Your own; or a preset, with the file of it that was not found)
+    std::string ShaderPreset(std::string &why) const;
+    // Your own's presets (recomp-common/own_shaders.h): this game's folder of them, beside its settings.ini, and the one
+    // every game shares, in the launcher's folder; and the one chosen, by name (settings.ini's [shader] own, "" for none)
+    struct ShaderFolders {
+        std::filesystem::path game, shared;
+    };
+    ShaderFolders OwnShaderFolders() const;
+    std::string OwnShader() const;
+    // What the preset's own settings (the menu's Shader settings page) are kept under, the same in every game: the built-in
+    // shader's name ("crt-lottes"), "own:" and the preset's name for Your own, "file:" and the file's for --shader
+    std::string ShaderKey(const std::string &preset) const;
     void SoundtrackFollow(); // (each frame: the feature switched on or off in the menu)
+    // CPS+ 2.0 soundtrack packs (third_party/cpsplus2_audio.h): the loose .cpk files in the soundtrack folder and in
+    // the soundtracks folder beside settings.ini whose directories name this set. The Sound page's CPS+ soundtrack
+    // (Original, then each admitted pack in menu order) and Pack volume are kept in settings.ini by the recording and
+    // the percentage. Custom soundtrack plays while Original is chosen. Packs are disabled online because
+    // both machines would need the same packs and choice.
+    std::unique_ptr<cpsplus2::Session> cpsplus;
+    std::vector<std::string> cpsplusTitles, cpsplusIds; // (cpsplusIds: "original", then "r" and the recording ID)
+    std::vector<int> cpsplusKeys; // (the menu's choices' slots: 0 Original)
+    int cpsplusChoice = -1, cpsplusVolume = -1;
+    void CpsPlusOpen(const std::string &set);
+    void CpsPlusFeatures();
+    void CpsPlusFollow(); // (before each frame: the menu's choice)
+    void CpsPlusKeep();   // (right before the board runs: the choice again, where a state put back had another)
+    void CpsPlusSeen();   // (right after: the game's own choice through the device, shown in the menu)
+    void CpsPlusOff(const char *why);
+    int CpsPlusKey(int choice) const; // (the menu's choice as the pack's slot)
+    bool PackMusic() const {
+        return machine && machine->HasPackMusic();
+    }
+    bool PackChosen() const { // (a pack plays or is chosen, so Custom soundtrack is off)
+        return PackMusic() && (cpsplus->automatic() || cpsplus->shown_key() != 0);
+    }
+    int MusicRate() const {
+        return PackMusic() && !soundtrackOn ? cps2recomp::Machine::kMusicRate : soundtrack.Rate();
+    }
     // One frame: input (window, movie or made up), the machine, the per-frame outputs
     void RunFrame();
     // The frame itself, with these controls: what makes the next frame from the last (all that online play runs
@@ -468,7 +538,7 @@ struct Port {
     // Online play (netplay.h): the other side found before the first frame, and each frame run through it
     std::unique_ptr<Netplay> net;
     bool connecting = false; // (the other side not found yet: a window shows the wait)
-    bool leaving = false;    // (online, watching or waiting: Esc asked whether to leave; said on the screen until answered)
+    bool leaving = false;    // (online, waiting: Esc asked whether to leave; said on the screen until answered)
     // (this side's player, and the other side's, have pressed Start in the match: "PRESS START TO JOIN" is said until then)
     bool cameIn = false;
     bool otherIn = false;
@@ -499,6 +569,8 @@ struct Port {
     }
     bool typing = false;
     std::string typed;
+    int spectatorsLast = 0;       // (how many watch, as last told the players, and till when it is said)
+    uint64_t spectatorsUntil = 0;
     uint64_t chatHintUntil = 0; // (how to chat, said under the chat for a while as a match begins)
     void Say();       // (the typed line: sent, and said with the rest)
     void HearChat();  // (the other side's lines that have come)
@@ -566,8 +638,8 @@ struct Port {
     // Esc in a match: the match's own menu (Menu::OpenOnline), drawn over the game: a page for each mode as the
     // Alternative modes pages have it (the host's Start and its options for both, which the other player sees while the
     // mode runs; this player's own fighters, onlinePicks, sent as events), the host's Back to Versus and seats, Network
-    // stats, leaving (OnlineCommand: onlineActions). Watching, or a host waiting, Esc asks only whether to leave
-    // (`leaving`, answered by LeaveQuestion)
+    // stats, leaving (OnlineCommand: onlineActions). Watching, it has only how this screen shows the match (the overlays, the
+    // picture, the sound) and leaving. A host waiting, Esc asks only whether to leave (`leaving`, answered by LeaveQuestion)
     void OpenOnlineMenu();
     // The menu's key or button pressed in a match: whether to open the menu. The first press only says to press again
     // (pressed by mistake, the menu would take the controls, and the host's can pause the game for both); one within two seconds does
@@ -668,7 +740,11 @@ struct Port {
         uint64_t from = 0;
         unsigned frames = 0;
     } fps;
-    void FrameShown(uint64_t ns);
+    // `workNs`: this machine's work on it, from the frame's top to the picture's handing over, without the waits (0: a
+    // frame not to count, stopped, slowed or fast forward): the Frame time graph's (frame_time_graph)
+    void FrameShown(uint64_t ns, uint64_t workNs);
+    recomp::FrameTimeGraph frameTime;
+    uint64_t frameTimeAt = 0; // (when the last frame counted was shown)
     // The speedrun timer (run_timer.h; the Display page's speedrun_timer: off, or the clock it shows). F4 or the page's
     // Start timer starts and stops it (and puts it on, in real time, if it was off); Shift+F4 or Reset timer sets it
     // back to nothing. Drawn at the top right under the FPS counter (Overlays), in screenshots and videos too. This
@@ -705,6 +781,12 @@ std::filesystem::path LauncherFolder();
 void StartOnAndroid();
 #endif
 
+// Whether a click of a gamepad's right stick pauses the game, or opens the chat online (the Controllers page's
+// right_stick_click: 1, nothing); no gamepad is heard with Keyboard only
+inline bool RightStickShortcut() {
+    return !cps2recomp::FeatureOn("keyboard_only") && cps2recomp::FeatureValue("right_stick_click") == 0;
+}
+
 // The Display page's choices (the port's display_* and window_size features): how the picture is fitted to
 // the window, and how many times the board's lines the window opens
 Scaling DisplayScaling();
@@ -713,7 +795,7 @@ Shape DisplayShape();
 inline constexpr const char *kBesidePage = "Bezels and side art";
 Bezel DisplayBezel(); // (its Bezels: bezel.h)
 // Its Side art's choice (main.cpp): nothing beside the picture, the game's pictures (one each side, or one across
-// both: side_art.h), or the game itself blurred (backdrop.h), which a game with no pictures has too
+// both: side_art.h), or the game itself blurred (backdrop.h)
 enum class SideArtMode { Off, On, Split, Blurred };
 SideArtMode SideArtNow();
 // Something is to be shown beside the picture, so the window opens 16:9 at least

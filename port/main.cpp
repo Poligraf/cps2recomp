@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 //
 // The port's entry point: reads the ROM set, runs the game, shows and plays what it makes.
+#include "../recomp-common/start_launcher.h"
 #include "game_info.h"
 
 #include "../runtime/game.h"
@@ -10,6 +11,7 @@
 #include "../runtime/native_z80.h"
 #include "../runtime/state.h"
 #include "hud.h"
+#include "smooth_text.h"
 #include "i18n.h"
 #include "../runtime/board.h"
 #include "../fight/alternative.h"
@@ -22,17 +24,25 @@
 #include "../shmup/shmup.h"
 #include "png_write.h"
 #include "../model/image_files.h"
+#include "../model/model.h"
+#include "../model/model_panel.h"
 #include "present.h"
 #include "gpu_picture.h"
 #include "../runtime/spare.h"
 #include "../runtime/guest.h"
 #include "port.h"
+#include "controls.h"
+#include "state_file.h"
 #include "../recomp-common/arcade_screen.h"
 #include "../recomp-common/borderless.h"
 #include "../recomp-common/folders.h"
 #include "../recomp-common/menu.h"
+#include "../recomp-common/menu_theme_file.h"
 #include "../recomp-common/proxy.h"
+#include "../recomp-common/own_shaders.h"
 #include "../recomp-common/settings.h"
+#include "../runtime/own_shader.h"
+#include "../recomp-common/state_slots.h"
 #include "../recomp-common/text.h"
 
 #include <SDL3/SDL_main.h> // (on Windows the game is a windowed program: its main is called from WinMain)
@@ -81,11 +91,27 @@ namespace port {
 namespace {
     // The Overlay opacity: everything the port draws over the picture (labels keep brighter ink than their backplates on
     // busy stages)
-    constexpr HudOpacity kOverlayOpacity[] = {{112, 232}, {64, 190}, {220, 255}};
+    constexpr HudOpacity kOverlayOpacity[] = {{170, 255}, {64, 190}, {220, 255, true}};
     const HudOpacity &OverlayOpacity() {
         return kOverlayOpacity[std::clamp(FeatureValue("overlay_opacity"), 0, 2)];
     }
-    constexpr HudOpacity kSpectatingOpacity = {48, 110}; // (the spectator's label: there, but out of the way)
+    // The lines over the picture (names, the score, the readings, chat): outlined letters with nothing behind them, as
+    // Fightcade's; on a panel in High contrast
+    HudOpacity LineOpacity() {
+        const HudOpacity &chosen = OverlayOpacity();
+        return {static_cast<uint8_t>(chosen.boxed ? chosen.panel : 0), chosen.ink};
+    }
+    // Overlay text (and, after "Same as overlay text", Chat text): the sizes in the order of the choices, the first the
+    // usual (and for the fourth there was in 2.8.0, "Small", which was this one)
+    constexpr overlay::Size kOverlaySizes[] = {overlay::Size::Small, overlay::Size::Large, overlay::Size::ExtraLarge};
+    constexpr int kStatsCorner = 3; // (Network stats' last choice)
+    overlay::Size OverlaySizeOf(int choice) {
+        return kOverlaySizes[choice >= 0 && choice < 3 ? choice : 0];
+    }
+    overlay::Size OverlaySize() {
+        return OverlaySizeOf(FeatureValue("overlay_text"));
+    }
+    constexpr HudOpacity kSpectatingOpacity = {0, 110}; // (the spectator's label: there, but out of the way)
     // The modes played online (battle::StartOnline; 3 the training session, session::StartSession), by number, and
     // their pages' names
     constexpr const char *kOnlineModes[] = {"Versus", "Ball battle", "Tag team battle", "Training"};
@@ -162,7 +188,7 @@ namespace {
 } // namespace
 
 namespace {
-    constexpr uint32_t kStateVersion = 21; // (5: the 68000's wait kept; 6: the custom soundtrack's place; 7: the board timing's palette copy;
+    constexpr uint32_t kStateVersion = 23; // (5: the 68000's wait kept; 6: the custom soundtrack's place; 7: the board timing's palette copy;
                                           // 8: widescreen's camera a frame ago; 9: a guest board's, runtime/guest.h;
                                           // 10: classic CPS-1 sound, machine/cps1_sound.h; 11: live tag swaps (upstream),
                                           // or MVC starting order/Cross Fever clock (the four-player preview);
@@ -174,7 +200,9 @@ namespace {
                                           // 18: the layout of 17; a CPS-1's timing changed, so a match kept before plays otherwise;
                                           // 19: the Ball battle's own Widescreen, fight/court.cpp;
                                           // 20: the QSound board's bus on a CPS-1, machine/m68k.h, SoundBusWait;
-                                          // 21: a CPS-2's timing as a board's is measured: its QSound bus and its object RAM's walk)
+                                          // 21: a CPS-2's timing as a board's is measured: its QSound bus and its object RAM's walk;
+                                          // 22: a CPS+ soundtrack pack's player, machine/machine.cpp;
+                                          // 23: the QSound chip's output stage, sound/qsound.cpp)
 
     // (a path is UTF-8 text: by its wide name on Windows, where a folder with an accent is not in the system's code page)
     FILE *OpenFile(const std::string &path, const wchar_t *wideMode, const char *mode) {
@@ -765,6 +793,9 @@ static void SideArtBlurFeature() {
 #endif
 
 void RegisterPortFeatures() {
+#ifdef GAME_BUTTONS
+    SetButtonNames(GAME_BUTTONS);
+#endif
     // Match replays (match_replay.h), for a game that says when a round is fought: the Replays tab's switch, and the
     // Replay viewer page's switches for the training readouts while one is watched (each the readout's own choices)
     if (TheGame().fighting) {
@@ -860,6 +891,12 @@ void RegisterPortFeatures() {
                                   "state every few frames, a few dozen megabytes of memory. With it on, the left trigger "
                                   "rewinds in place of a tag game's Tag. Not online.",
                                   0});
+    // (the choice's index is the stored value; Port::RewindCountdownSeconds maps it to seconds: 0, 1, 3, 5)
+    TheGame().features.push_back({"rewind_countdown", "Game", "Countdown after rewind",
+                                  "When you let go of rewind, the game waits this long with a countdown over it before it goes "
+                                  "on from there, so you are ready. Off: it goes on at once. Not online.",
+                                  0,
+                                  {"Off", "1 second", "3 seconds", "5 seconds"}});
     TheGame().features.push_back({"practice_point", "Game", "Practice point",
                                   "] (a gamepad's left shoulder held half a second) keeps the game as it is that instant; "
                                   "Backspace (the shoulder tapped) puts it back, at once and as often as you like; Backslash "
@@ -884,6 +921,13 @@ void RegisterPortFeatures() {
     TheGame().features.push_back({"keyboard_only", "Game", "Keyboard only",
                                   "For JoyToKey and other keyboard mappers. Ignore native gamepad buttons, sticks and shortcuts, "
                                   "including the chat button. Your keyboard bindings still work."});
+    // (right_stick_click: the frontend's own use of the click, frontend_sdl.cpp; a hotkey or a game's button set to it,
+    // and the zoom's shortcut, are not this choice's)
+    TheGame().features.push_back({"right_stick_click", "Game", "Right stick click",
+                                  "What a click of a gamepad's right stick does when it isn't one of your game buttons: pause the "
+                                  "game, or open the chat in an online match. Nothing: a click by accident does neither (P still "
+                                  "pauses and T still opens the chat).",
+                                  0, {"Pause, or chat online", "Nothing"}});
     // (socd: port/socd.h, in the window's reading of the controls, so online the other side gets them cleaned)
     TheGame().features.push_back({"socd", "Game", "SOCD cleaner",
                                   "What holding opposite directions does. Neutral: they cancel. Hit box: up beats down, "
@@ -913,10 +957,8 @@ void RegisterPortFeatures() {
     // (the page of what fills the window beside the picture: kBesidePage)
 #ifdef __ANDROID__
     TheGame().pages.push_back({kBesidePage, "Display", "What fills the screen beside the picture: bezels."});
-#elif defined(GAME_SIDE_ART_LINES)
-    TheGame().pages.push_back({kBesidePage, "Display", "What fills the window beside the picture: bezels, the game's own pictures, or a blur of the game."});
 #else
-    TheGame().pages.push_back({kBesidePage, "Display", "What fills the window beside the picture: bezels, or a blur of the game."});
+    TheGame().pages.push_back({kBesidePage, "Display", "What fills the window beside the picture: bezels, the game's own pictures or its cover, or a blur of the game."});
 #endif
     // (display_bezel: bezel.h, issue #519; the window opens 16:9 with one)
     TheGame().features.push_back({"display_bezel", kBesidePage, "Bezels",
@@ -929,77 +971,101 @@ void RegisterPortFeatures() {
                                   std::vector<const char *>(std::begin(kBezelIds), std::end(kBezelIds))});
     // (side_art*: side_art.h, the game's own pictures beside the picture, made from the player's ROM set by this program
     // run again, by the launcher; not on Android, where it cannot be. Blurred game, backdrop.h, needs no pictures and is in
-    // every game: one with none has only that. Kept by name (Feature::ids), so that a game's choice stays what it was when
+    // every game, as its cover is. Kept by name (Feature::ids), so that a game's choice stays what it was when
     // pictures are added to it; SideArtNow reads it)
 #ifndef __ANDROID__
-#ifdef GAME_SIDE_ART_LINES
     {
-        static const std::vector<std::string> names = SideArtNames(ReadSideArtPlan(GAME_SIDE_ART_LINES));
+        static const SideArtPlan plan = ReadSideArtPlan(Port::SideArtLines());
+        static const std::vector<std::string> names = SideArtNames(plan), nameIds = SideArtIds(plan);
         // (the first: the first two pictures game.cfg makes that are not a fighter's portrait, in every game its title
-        // and a picture of its opening or attract mode)
-        static std::vector<const char *> pictures = {"Title and opening"};
-        static const bool fighters = TheGame().fighterName && std::string(GAME_SIDE_ART_LINES).find(kSideArtFighter) != std::string::npos;
-        if (pictures.size() == 1) {
+        // and a picture of its opening or attract mode; the last: its covers, recomp-common/game_covers.h)
+        static const bool art = !plan.moments.empty();
+        static const bool fighters = TheGame().fighterName && std::string(Port::SideArtLines()).find(kSideArtFighter) != std::string::npos;
+        static std::vector<const char *> pictures, ids;
+        if (pictures.empty()) {
+            if (art) {
+                pictures.push_back("Title and opening");
+                ids.push_back("game");
+            }
             if (fighters) {
                 pictures.push_back("Follow the fighters");
+                ids.push_back("follow");
             }
-            for (const std::string &name : names) {
-                pictures.push_back(name.c_str());
+            for (size_t i = 0; i < names.size(); i++) {
+                pictures.push_back(names[i].c_str());
+                ids.push_back(nameIds[i].c_str());
             }
+            pictures.insert(pictures.end(), {"Cover", "Two covers"});
+            ids.insert(ids.end(), {"cover", "covers"});
         }
         TheGame().features.push_back({"side_art", kBesidePage, "Side art",
-                                      "What fills the room a 4:3 picture leaves in a wide window (with widescreen on, only what is "
-                                      "left beside its wider picture): the game's own pictures (its title, the art of its opening and "
-                                      "its fighters' portraits), or a blur of the game itself. On: one each side. Split: one picture across both sides, its "
-                                      "left half on the left and its right half on the right. Made from your ROM set on the launcher "
-                                      "(Tools > Make side art), never while a game plays, and kept in the game's saves folder (side-art/); "
-                                      "your own left.png, right.png or split.png there is shown instead. Over the bezel, where there is "
-                                      "one. Blurred game: no pictures needed: each side shows the game's own picture as it plays, "
-                                      "enlarged to cover the side, blurred and dimmed, in place of the bezels. With it on the window opens 16:9.",
+                                      art ? "What fills the room a 4:3 picture leaves in a wide window (with widescreen on, only what is "
+                                            "left beside its wider picture): the game's own pictures (its title, the art of its opening and "
+                                            "its fighters' portraits), its cover, or a blur of the game itself. On: one each side. Split: one "
+                                            "picture across both sides, its left half on the left and its right half on the right. The game's "
+                                            "pictures are made from your ROM set on the launcher (Tools > Make side art), never while a game "
+                                            "plays, and kept in the game's saves folder (side-art/); your own left.png, right.png or split.png "
+                                            "there is shown instead. Covers are the launcher's (Tools > Covers). Over the bezel, where there is "
+                                            "one. Blurred game: no pictures needed: each side shows the game's own picture as it plays, "
+                                            "enlarged to cover the side, blurred and dimmed, in place of the bezels. With it on the window opens 16:9."
+                                          : "What fills the room a 4:3 picture leaves in a wide window (with widescreen on, only what is left "
+                                            "beside its wider picture): the game's cover, or a blur of the game itself. On: one each side. "
+                                            "Split: one cover across both sides, its left half on the left and its right half on the right. "
+                                            "Covers are the launcher's (Tools > Covers); your own left.png, right.png or split.png in side-art/ "
+                                            "in the game's saves folder is shown instead. Over the bezel, where there is one. Blurred game: each "
+                                            "side shows the game's own picture as it plays, enlarged to cover the side, blurred and dimmed, in "
+                                            "place of the bezels. With it on the window opens 16:9.",
                                       0, {"Off", "On", "Split", "Blurred game"}, {"off", "on", "split", "blur"}, {"off", "on", "split"}});
         SideArtBlurFeature();
         TheGame().features.push_back({"side_art_size", kBesidePage, "Side art size",
                                       "Fit: each picture whole, as large as fits, over a blurred copy of itself. Fill: made as large as "
                                       "fills the side, cut where it is larger.",
                                       0, {"Fit", "Fill"}});
-        if (pictures.size() > 2) {
-            TheGame().features.push_back({"side_art_picture", kBesidePage, "Side art picture",
-                                          fighters ? "Which pictures: Title and opening (the game's title on the left and a picture from "
-                                                     "its opening on the right; Split: the title); Follow the fighters: in a match, each player's fighter's portrait "
-                                                     "on their side (from character select), the game's own between matches; or one of them "
-                                                     "for both sides."
-                                                   : "Which pictures: Title and opening (the game's title on the left and a picture from "
-                                                     "its opening on the right; Split: the title), or one of them for both sides.",
-                                          0, pictures});
-        }
+        static const std::string about =
+            std::string(recomp::Tr(art ? "Which pictures: Title and opening (the game's title on the left and a picture from its opening on the "
+                              "right; Split: the title); " : "Which pictures: ")) +
+            recomp::Tr(fighters ? "Follow the fighters: in a match, each player's fighter's portrait on their side (from character select), the "
+                        "game's own between matches; " : "") +
+            recomp::Tr(art ? "one of them for both sides; " : "") +
+            recomp::Tr("Cover: the cover the launcher shows for the game, on both sides; or Two covers: its next cover on the right, where it has "
+            "more than one.");
+        TheGame().features.push_back({"side_art_picture", kBesidePage, "Side art picture", about.c_str(), 0, pictures, ids});
+        // (its folder, where the player's own left.png, right.png and split.png go: Port::SideArtFolder)
+        TheGame().commands.push_back({"side_art_show_folder", kBesidePage, "Show side art folder",
+                                      "Opens side-art beside your saves in your file manager. Put your own left.png, right.png "
+                                      "or split.png there to show it in place of the cover or the game's pictures: it shows as "
+                                      "soon as it is there. "
+                                              "It can be a PNG, JPG, GIF or BMP of any size; a tall one fits left and right best.",
+                                      nullptr});
     }
-#else
-    TheGame().features.push_back({"side_art", kBesidePage, "Side art",
-                                  "What fills the room a 4:3 picture leaves in a wide window (with widescreen on, only what is left "
-                                  "beside its wider picture). Blurred game: each side shows the game's own picture as it plays, "
-                                  "enlarged to cover the side, blurred and dimmed, in place of the bezels. With it on the window opens 16:9.",
-                                  0, {"Off", "Blurred game"}, {"off", "blur"}});
-    SideArtBlurFeature();
-#endif
 #endif
     // (display_shader: Port::ShaderPreset, shading.h; the presets are in shaders/ beside the program, kShaderPresets.
     // librashader is in each release, tools/librashader.sh; on Android the presets are unpacked by GameActivity.java)
     // (a build from source without tools/librashader.sh's library beside it says so here: make collection puts it there)
     static const std::string shaderDescription =
-        std::string("The picture drawn through one of RetroArch's shaders. CRT Geom: a curved arcade monitor. CRT "
+        std::string(recomp::Tr("The picture drawn through one of RetroArch's shaders. CRT Geom: a curved arcade monitor. CRT "
                                   "Lottes and CRT Guest: flat monitors, sharp and bright. CRT Royale: the closest to a real "
                                   "monitor's glass and the slowest. CRT Light: lines and a faint mask, for a slow computer. "
+                                  "CRT DOS (by Retro Crisis, for a 4K screen): a sharp computer monitor, "
+                                  "clean, dirty (softer, the colours bleeding) or with scanlines. "
                                   "Scanlines: the lines alone, light, strong, as an OSSC draws them, or dark (a black line "
                                   "between each two, best with Whole pixels). xBRZ and ScaleFX: the pixels' edges made smooth "
-                                  "lines and curves. Your own: the first .slangp preset in the shaders folder beside the "
-                                  "game's settings. The launcher chooses which of these the menu goes through. The picture's "
-                                  "shape and size stay as set; the shader draws its pixels in place of Scaling.") +
-        (Shading::Beside() ? "" : " Not in this build: there is no librashader beside the game, so no shader draws "
-                                  "(tools/librashader.sh makes it; docs/BUILDING.md).");
+                                  "lines and curves. Your own: a RetroArch .slangp preset of yours, from the shaders folder the "
+                                  "launcher's Settings page opens (Your own preset chooses which). The launcher chooses which of these the menu goes through. The picture's "
+                                  "shape and size stay as set; the shader draws its pixels in place of Scaling.")) +
+        (Shading::Beside() ? "" : recomp::Tr(" Not in this build: there is no librashader beside the game, so no shader draws "
+                                  "(tools/librashader.sh makes it; docs/BUILDING.md)."));
     TheGame().features.push_back({"display_shader", "Display", "Shader", shaderDescription.c_str(),
                                   kFeatureMenuChoices,
-                                  {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines: light",
-                                   "Scanlines: strong", "Scanlines: OSSC", "Scanlines: dark", "xBRZ", "ScaleFX", "Your own"}});
+                                  {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light",
+                                   "CRT DOS: clean", "CRT DOS: dirty", "CRT DOS: scanlines", "Scanlines: light",
+                                   "Scanlines: strong", "Scanlines: OSSC", "Scanlines: dark", "xBRZ", "ScaleFX", "Your own"},
+                                  // (kept by name since the CRT DOS presets came in among them: a saved number means what it did)
+                                  {"off", "crt", "crt-lottes", "crt-royale", "crt-guest", "crt-light",
+                                   "crt-dos-clean", "crt-dos-dirty", "crt-dos-scanlines",
+                                   "scanlines-light", "scanlines-strong", "scanlines-ossc", "scanlines-dark", "xbrz", "scalefx", "your-own"},
+                                  {"off", "crt", "crt-lottes", "crt-royale", "crt-guest", "crt-light",
+                                   "scanlines-light", "scanlines-strong", "scanlines-ossc", "scanlines-dark", "xbrz", "scalefx", "your-own"}});
     // (zoom: the camera, port/zoom.h, from the menu as well as the zoom's buttons; for this run only, as they are.
     // zoom_shortcuts: whether the gamepad/keyboard zoom chords work; kept in settings.ini, off in Pure)
     if (Zoom::Possible()) {
@@ -1023,6 +1089,14 @@ void RegisterPortFeatures() {
                                   "How solid the port's overlays are: online names and stats, training readouts, the "
                                   "modes' counters. The game's own graphics are unchanged.",
                                   0, {"Soft", "Faint", "High contrast"}});
+    TheGame().features.push_back({"overlay_text", "Display", "Overlay text",
+                                  "The size of what the port writes over the game: online names, network stats, notices, the FPS "
+                                  "counter and the timer. A line that doesn't fit is drawn smaller. A match's code is never smaller than Large.",
+                                  0, {"Normal", "Large", "Extra large"}});
+    TheGame().features.push_back({"overlay_font", "Display", "Overlay font",
+                                  "The letters of what the port writes over the game: Retro, square dots, or Smooth, the launcher's. "
+                                  "An arcade monitor or a small window keeps the game's own dots.",
+                                  0, {"Retro", "Smooth"}});
     TheGame().features.push_back({"input_lag", "Display", "Input lag readout",
                                   "At the bottom of the picture: how many frames the game itself takes to show a press (found in a "
                                   "fight, by running the next frames with and without one), online the match's input delay, what "
@@ -1034,6 +1108,13 @@ void RegisterPortFeatures() {
                                   "screen's 59.6). Fewer means this machine is not keeping up (run-ahead's frames, a heavy shader, "
                                   "a slow processor). The game's own slowdown is not counted here (the board's screen goes on at "
                                   "its rate); slow motion and fast forward are said at the bottom."});
+    // (Port::FrameShown, recomp-common/frame_time.h)
+    TheGame().features.push_back({"frame_time_graph", "Display", "Frame time graph",
+                                  "In the top right corner: how long this machine works on each frame, in milliseconds, as bars "
+                                  "against the time the board's screen gives one (the line, 16.8 ms): green with time to spare, "
+                                  "yellow, then red where frames begin to drop. The FPS counter shows a frame once it is late; "
+                                  "this shows how near it is. It is the processor's time: where the graphics chip is what falls "
+                                  "behind, the late frame is marked red over the line."});
     // (speedrun_timer: Port::TimerStartStop, run_timer.h; its own page under Display, off until chosen there)
     TheGame().pages.push_back({"Speedrun timer", "Display", "A stopwatch on the picture, for timing a run."});
     TheGame().features.push_back({"speedrun_timer", "Speedrun timer", "Timer",
@@ -1050,13 +1131,11 @@ void RegisterPortFeatures() {
     TheGame().commands.push_back({"timer_reset", "Speedrun timer", "Reset timer",
                                   "Stops the speedrun timer and sets it back to 0:00.00. Also Shift+F4.", nullptr});
     // (online play's readout, each player's own: Port::Shown)
-    TheGame().features.push_back({"online_ping", "Online", "Ping",
-                                  "The host sees its highest estimated ping to a guest. A guest sees the estimate to the farthest player through the host.",
-                                  kFeatureEnhanced});
     TheGame().features.push_back({"online_stats", "Online", "Network stats",
-                                  "Online, small text at the top right: ping and jitter, each player's input delay, "
-                                  "run-ahead and Early frame (and One frame less, in the games that have it), and the last second's rollbacks.",
-                                  kFeatureEnhanced});
+                                  "Online, along the top of the picture. Simple: the ping, at the right. Detailed adds J, how much it varies in ms, RB, "
+                                  "the most frames a rollback went back in the last second, and, at the left, each player's input delay (D) and "
+                                  "run-ahead (RA). Corner stacks all of it at the top right, with the FPS. Spectators see the match's.",
+                                  kFeatureEnhanced, {"Off", "Simple", "Detailed", "Corner"}});
     TheGame().features.push_back({"online_link_rtt", "Online", "Show direct link RTT",
                                   "Show the measured round-trip time to each directly connected machine, labelled by player number. Guests see their link to the host.",
                                   0});
@@ -1064,6 +1143,15 @@ void RegisterPortFeatures() {
     TheGame().pages.push_back({"Scene export", "Game",
                                "The picture taken apart: each of the board's layers by itself, as pictures with nothing where a "
                                "layer has nothing, for one frame or a few seconds."});
+    TheGame().commands.push_back({"scene_view_3d", "Scene export", "View in 3D",
+                                  "The picture as it is now as flat cut-outs at their own depths, to turn, pull apart and "
+                                  "photograph, here in the game's window. The game waits. Not online.",
+                                  nullptr});
+    TheGame().commands.push_back({"scene_play_3d", "Scene export", "Play in 3D",
+                                  "The game played as flat cut-outs at their own depths, seen a little from one side, the health "
+                                  "bars kept flat where the game tells them apart. To choose the angle, View in 3D, then Start or "
+                                  "P. Only the picture is changed. Not online.",
+                                  nullptr});
     TheGame().commands.push_back({"scene_save", "Scene export", "Save scene",
                                   "Saves the picture as it is now, and each of the board's layers by itself (its three scroll "
                                   "screens and its objects, which hold the fighters, the panel and parts of stages) with nothing "
@@ -1120,9 +1208,8 @@ void RegisterPortFeatures() {
                                   nullptr});
     // (names: shown unless hidden, whatever the preset, so a switch that hides them)
     TheGame().features.push_back({"online_chat_letters", "Online", "Chat text",
-                                  "The size of the chat's letters on the picture. Small fits about half as much again on a line; "
-                                  "a line too long for the picture goes on to the next either way.",
-                                  0, {"Small", "Normal"}});
+                                  "The size of the chat's letters on the picture. A line too long for the picture goes on to the next.",
+                                  0, {"Same as overlay text", "Normal", "Large", "Extra large"}});
     // (each player's own, and the host's for the match: Netplay::SpectatorChat)
     TheGame().features.push_back({"online_chat_private", "Online", "Hide chat from spectators",
                                   "In matches you host, spectators don't get the chat: only the players see it.", 0});
@@ -1130,9 +1217,6 @@ void RegisterPortFeatures() {
                                   "Spectators' chat isn't shown on your screen. In matches you host, nobody gets it.", 0});
     TheGame().features.push_back({"online_hide_names", "Online", "Hide names",
                                   "Hides the player names and win streaks along the top of the picture online.",
-                                  0});
-    TheGame().features.push_back({"online_delay", "Online", "Input delay",
-                                  "Online, shows each player's input delay at the bottom of the picture.",
                                   0});
     TheGame().features.push_back({"online_hide_streak", "Online", "Hide online win streak",
                                   "Hide the win streak under the player names on this screen.", 0});
@@ -1145,14 +1229,40 @@ void RegisterPortFeatures() {
                                   "on a slow connection more of your moves get corrected.",
                                   0, {"Use launcher setting", "0 frames", "1 frame", "2 frames", "3 frames", "4 frames",
                                       "5 frames", "6 frames", "7 frames", "8 frames"}});
+    // (each player's own, said in the hello; the host gives the sides from both: Netplay::Assign)
+    TheGame().features.push_back({"online_side", "Online", "Preferred side",
+                                  "The side you play in a match of two, hosting or joining. If only one player picks a "
+                                  "side, they get it; if both pick the same one, it's chosen at random. With No preference "
+                                  "on both, the host is player 1. The host can still Swap sides during the match.",
+                                  0, {"No preference", "Player 1", "Player 2"}});
     TheGame().features.push_back({"online_unlisted", "Online", "Unlisted match",
                                   "Keeps matches you host out of the public lobby. Anyone you give the code to can "
                                   "still join.", 0});
-    // How many physical controllers at this machine will play in the match.
-    if (std::any_of(TheGame().features.begin(), TheGame().features.end(), [](const Feature &f) { return !strcmp(f.name, tag::kFeature); })) {
+    // A co-operative game's match (Game::coopMost): the host's Players in the match, up to what the board seats as set
+    // now; two at a machine side by side (players 1 and 2, or 3 and 4), all in the host's widescreen.
+    if (TheGame().coopMost > 2 && TheGame().coopPlayers) {
+        Game &coop = TheGame();
+        static const char *const kSizes[] = {"2", "3", "4"};
+        coop.features.push_back({"online_match_players", "Online", "Players in the match",
+                                 "When you host: how many people the match is for, on their own machines or two at one "
+                                 "(People at this machine). Three or four needs as many on the Board page's Players.",
+                                 0, std::vector<const char *>(kSizes, kSizes + std::min(coop.coopMost, 4) - 1)});
+        coop.matchPlayers = [] {
+            return std::clamp(FeatureValue("online_match_players") + 2, 2, std::max(2, TheGame().coopPlayers()));
+        };
+        coop.matchOwner = [](int side, int pick) { return 2 * side + pick; };
+        coop.hostsWidescreen = true;
+    }
+    // How many physical controllers at this machine will play in the match (one a game's sources make for more than two:
+    // the tag teams', or a co-operative game's, whose host chooses it in Players in the match).
+    if (TheGame().matchPlayers) {
+        const bool teams = std::any_of(TheGame().features.begin(), TheGame().features.end(),
+                                       [](const Feature &f) { return !strcmp(f.name, tag::kFeature); });
         TheGame().features.push_back({"online_people", "Online", "People at this machine",
-                                      "1: your own controller. 2: two people sharing this machine in a tag match (the "
-                                      "host sets team sizes under Tag team).",
+                                      teams ? "1: your own controller. 2: two people sharing this machine in a tag match (the "
+                                              "host sets team sizes under Tag team)."
+                                            : "1: your own controller. 2: two people sharing this machine in a match of three or "
+                                              "four (the host sets Players in the match).",
                                       0, {"1", "2"}});
     }
     // (display_drawn: the CPU's picture, --video native, unless the GPU's is chosen, --video gpu; docs/NATIVE_VIDEO.md; read
@@ -1176,7 +1286,7 @@ void RegisterPortFeatures() {
     TheGame().features.push_back({"window_size", "Display", "Window size",
                                   "How large the window opens, in times the board's 224 lines (it can be made any size by "
                                   "dragging its edges; full screen is on the launcher's first page and F11).",
-                                  0, {"3x", "2x", "4x", "5x", "6x"}});
+                                  0, {"3x", "2x", "4x", "5x", "6x", "1x"}});
     // (crt_output, crt_display: an arcade monitor or a TV of 15 kHz (frontend_sdl.cpp, recomp-common's arcade_screen.h),
     // set on the launcher (kFeatureLauncherOnly), so a mode the monitor may not take is never chosen in the menu while
     // playing. Everything else follows from them: full screen on that screen, a super resolution at the board's exact
@@ -1201,6 +1311,11 @@ void RegisterPortFeatures() {
                                   "board's own amplifier took some of it away). Soft takes off the harshest of it; Softer, "
                                   "more, for a warmer sound. Off: the sound as the chip makes it.",
                                   0, {"Off", "Soft", "Softer"}});
+    // (mono_sound: port/mono_sound.h, in the frontend, as the filter)
+    TheGame().features.push_back({"mono_sound", "Sound", "Mono sound",
+                                  "Left and right played together, the same in both ears, so that with one earbud in you hear everything (many "
+                                  "games send some sounds to one side only). Off: stereo, as the board plays it.",
+                                  0, {}});
     // (custom_soundtrack: soundtrack.h; for a game whose sources say where its sound program's songs are)
     if (TheGame().songCount) {
         TheGame().features.push_back({"custom_soundtrack", "Sound", "Custom soundtrack",
@@ -1209,6 +1324,10 @@ void RegisterPortFeatures() {
                                       "those songs; a folder of any other music plays as a playlist, one file after another. The "
                                       "folder is chosen on the launcher's game page. Shuffled: the playlist in a random order.",
                                       kFeatureEnhanced, {"Off", "On", "On, shuffled"}});
+        TheGame().features.push_back({"custom_soundtrack_volume", "Sound", "Custom music volume",
+                                      "How loud your own music plays beside the game's sound effects and voices, on top of any volume in "
+                                      "soundtrack.ini.",
+                                      recomp::kFeatureSlider, {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}});
     }
 }
 
@@ -1220,11 +1339,7 @@ Bezel DisplayBezel() {
 }
 SideArtMode SideArtNow() {
     const int choice = FeatureValue("side_art");
-#ifdef GAME_SIDE_ART_LINES
     return static_cast<SideArtMode>(std::clamp(choice, 0, 3));
-#else
-    return choice ? SideArtMode::Blurred : SideArtMode::Off; // (a game with no pictures: Off and Blurred game alone)
-#endif
 }
 Shape DisplayShape() {
     return static_cast<Shape>(std::clamp(FeatureValue("display_shape"), 0, 2));
@@ -1269,8 +1384,8 @@ void TurnPicture(const uint32_t *pixels, int across, std::vector<uint32_t> &out)
     }
 }
 int WindowSize() {
-    static const int kTimes[] = {3, 2, 4, 5, 6};
-    return kTimes[std::clamp(FeatureValue("window_size"), 0, 4)];
+    static const int kTimes[] = {3, 2, 4, 5, 6, 1}; // (1x last: the choices are kept by their number)
+    return kTimes[std::clamp(FeatureValue("window_size"), 0, static_cast<int>(std::size(kTimes)) - 1)];
 }
 
 #ifdef GAME_REGION_AT
@@ -1331,6 +1446,7 @@ bool Port::Init(std::string &error) {
 #endif
     RomList list = ParseRomList(GAME_PROGRAM, GAME_GRAPHICS, GAME_SOUND_PROGRAM, GAME_SAMPLES, GAME_KEY, GAME_ROM_SET, GAME_ROM_PARENT,
                                 GAME_BOARD, GAME_CPS_B, GAME_OTHER_SET);
+    TheGame().testMenu = list.board.testMenu;
     if (!ParseGfxMap(GAME_GFX_MAP, list.board)) {
         error = "game.cfg's gfx_map cannot be read";
         return false;
@@ -1365,6 +1481,14 @@ bool Port::Init(std::string &error) {
     }
     if (!LoadRomSet(opt.romPath, list, roms, error, opt.romSet)) {
         return false;
+    }
+    for (const std::string &name : roms.differing) {
+        fprintf(stderr, "%s: %s is not the file this port is made from (another checksum): the picture or sound may be wrong\n",
+                GAME_NAME, name.c_str());
+    }
+    if (roms.board.qsound) {
+        fprintf(stderr, "%s: the QSound chip's own program (dl-1425.bin) is %s\n", GAME_NAME,
+                roms.soundChip.empty() ? "not there: plain panning in place of its filters" : "used");
     }
     AdjustGraphics(roms.graphics); // (the game sources' own tiles, if they have some: runtime/game.h)
     if (roms.patched) {
@@ -1423,7 +1547,9 @@ bool Port::Init(std::string &error) {
                                     ? LoadGuest(guest, given->second, guestError)
                                     : LoadGuest(guest, folder + "/" + guest.id, guestError) || LoadGuest(guest, folder + "/" + guest.set, guestError);
             if (loaded) {
-                fprintf(stderr, "%s: the set %s too (%s)\n", GAME_NAME, guest.set, guest.name);
+                const RomSet *its = GuestRoms(guest.id); // (its own or another that will do)
+                const bool other = its && !its->set.empty() && its->set != guest.set;
+                fprintf(stderr, "%s: the set %s too (%s)\n", GAME_NAME, other ? its->set.c_str() : guest.set, other ? its->name.c_str() : guest.name);
 #ifdef GAME_GUEST_VIDEO
                 // (its board's own records: its game's instructions that write the video's registers, watched)
                 struct GuestVideo {
@@ -1446,6 +1572,7 @@ bool Port::Init(std::string &error) {
 #endif
     machine = std::make_unique<Machine>(roms);
     machine->cpuSpeed = opt.cpuSpeed > 0 ? opt.cpuSpeed : 1;
+    CpsPlusOpen(roms.set.empty() ? list.set : roms.set); // (the set played: one of the others', or the game's own)
     if (!opt.ramLog.empty()) {
         machine->ramLog = OpenFile(opt.ramLog, L"wb", "wb");
         if (!machine->ramLog) {
@@ -1469,6 +1596,10 @@ bool Port::Init(std::string &error) {
 #endif
     SetEeprom(&machine->eeprom);
     RegisterGame();
+    // (tiles of the game sources' own, before anything is drawn from the graphics: runtime/game.h)
+    if (TheGame().graphics && !roms.graphics.empty()) {
+        TheGame().graphics(roms.graphics.data(), roms.graphics.size());
+    }
 #ifdef GAME_REGION_AT
     RegisterRegion(static_cast<uint32_t>(strtoul(GAME_REGION_AT, nullptr, 16)));
 #endif
@@ -1481,7 +1612,14 @@ bool Port::Init(std::string &error) {
         return false;
     }
     RegisterPortFeatures();
+    CpsPlusFeatures();
     LoadFeatures(opt.settingsPath, opt.features);
+    // (the menu's colours, its cog: one choice for the collection's games, kept beside the launcher's settings)
+#ifdef __ANDROID__
+    recomp::KeepTheme(opt.settingsPath); // (no desktop to show the themes' folder on)
+#else
+    recomp::KeepTheme(opt.settingsPath, recomp::sdl::OpenFolder);
+#endif
     // (match replays, for a game that keeps them: match_replay.h; the menu's Replays tab listed afresh as it opens)
     if (TheGame().fighting) {
         menu.replaysTab = true;
@@ -1505,6 +1643,11 @@ bool Port::Init(std::string &error) {
     };
     // (a board setting changed in the menu: said on the screen once it closes, as it is taken only when the board starts)
     menu.boardChanged = [this] { boardNote = true; };
+    menu.ownShaderFolders = [this] { // (Your own preset's row, under the Shader)
+        const ShaderFolders folders = OwnShaderFolders();
+        return std::make_pair(folders.game, folders.shared);
+    };
+    menu.slotInfo = [this](int slot) { return recomp::slots::Read(StatePath(slot)); }; // (the fighters, when, a picture)
     // The 68000 and the Z80 are run the same way; each falls back to its interpreter if the build has no
     // translated code for it
     if (opt.cpu.empty()) {
@@ -1534,6 +1677,14 @@ bool Port::Init(std::string &error) {
     }
     // The sound program as ordinary code where there is one for it, unless the Z80's code is what is being
     // looked at
+    if (PackMusic() && opt.sound != "z80") {
+        // (CPS+ 2.0: the session sees the sound program's replies in the mailbox, which the driver does not write
+        // through the Z80's bus)
+        if (!opt.sound.empty()) {
+            fprintf(stderr, "cps+: --sound %s: the Z80 runs the sound program while a pack serves the set\n", opt.sound.c_str());
+        }
+        opt.sound = "z80";
+    }
     if (opt.sound.empty()) {
         opt.sound = machine->soundDriver && opt.cpu == "native" && opt.recordEntries.empty() ? "driver" : "z80";
     }
@@ -1702,7 +1853,8 @@ bool Port::Init(std::string &error) {
         machine->soundtrack.FindMusic(roms.soundProgram, TheGame().songTable, TheGame().songCount, TheGame().musicBelow,
                                             TheGame().songAddresses, TheGame().songEntry);
     }
-    SoundtrackFollow();
+    CpsPlusFollow();
+    SoundtrackFollow(); // (after the pack's choice: Custom soundtrack plays while Original is chosen)
     machine->SetBoardTiming(BoardTimingWanted());
     return true;
 }
@@ -1713,48 +1865,105 @@ bool Port::Init(std::string &error) {
 namespace {
     const char *const kShaderPresets[] = {
         "crt/crt-geom-mini.slangp", "crt/crt-lottes.slangp", "crt/crt-royale.slangp", "crt/crt-guest-advanced-fast.slangp",
-        "crt/zfast-crt.slangp", "scanlines/scanline-fract.slangp", "pixel-art-scaling/sharp-bilinear-scanlines.slangp",
+        "crt/zfast-crt.slangp",
+        "retro-crisis/crt-dos-clean.slangp", "retro-crisis/crt-dos-dirty.slangp",
+        "retro-crisis/crt-dos-scanlines.slangp",
+        "scanlines/scanline-fract.slangp", "pixel-art-scaling/sharp-bilinear-scanlines.slangp",
         "scanlines/ossc.slangp", "scanlines/integer-scaling-scanlines.slangp",
         "edge-smoothing/xbrz/xbrz-freescale-multipass.slangp", "edge-smoothing/scalefx/scalefx.slangp",
     };
-    constexpr int kYourOwnShader = 1 + static_cast<int>(std::size(kShaderPresets));
-} // namespace
+    static_assert(kYourOwnShader == 1 + static_cast<int>(std::size(kShaderPresets)), "Your own comes after Off and the presets");
 
-std::string Port::ShaderPreset() const {
-    if (!opt.shader.empty()) {
-        return opt.shader;
-    }
-    const int value = FeatureValue("display_shader");
-    std::error_code error;
-    if (value == kYourOwnShader) {
-        // (the first .slangp, by name, in shaders/ beside settings.ini)
-        if (opt.settingsPath.empty()) {
-            return "";
+    // The port's own shaders: beside the program, or in a macOS app its Resources; CPS2RECOMP_SHADERS for another folder
+    std::filesystem::path BuiltInShaders() {
+        if (const char *folder = getenv("CPS2RECOMP_SHADERS")) {
+            return TextPath(folder);
         }
-        std::vector<std::filesystem::path> found;
-        for (const auto &entry : std::filesystem::directory_iterator(TextPath(opt.settingsPath).parent_path() / "shaders", error)) {
-            if (entry.path().extension() == ".slangp") {
-                found.push_back(entry.path());
+        std::error_code error;
+        const char *base = SDL_GetBasePath();
+        const std::filesystem::path program = base ? TextPath(base) : std::filesystem::path(".");
+        for (const std::filesystem::path &at : {program / "shaders", program / ".." / "Resources" / "shaders"}) {
+            if (std::filesystem::is_directory(at, error)) {
+                return at;
             }
         }
-        std::sort(found.begin(), found.end());
-        return found.empty() ? "" : PathText(found.front());
+        return program / "shaders";
     }
-    if (value < 1 || value >= kYourOwnShader) {
+} // namespace
+
+Port::ShaderFolders Port::OwnShaderFolders() const {
+    ShaderFolders folders;
+    if (!opt.settingsPath.empty()) {
+        folders.game = recomp::shaders::GameFolder(TextPath(opt.settingsPath).parent_path());
+    }
+    // (the launcher says where in RECOMP_SHADERS; a game started on its own looks in the launcher's folder)
+    if (const char *given = getenv(recomp::shaders::kEnvironment); given && *given) {
+        folders.shared = recomp::shaders::PathOf(given);
+    } else if (!opt.settingsPath.empty()) {
+        static const std::filesystem::path launcher = LauncherFolder();
+        folders.shared = launcher.empty() ? folders.game : recomp::shaders::LauncherFolder(launcher);
+    }
+    return folders;
+}
+
+std::string Port::OwnShader() const {
+    if (opt.settingsPath.empty()) {
         return "";
     }
-    // (beside the program, or in a macOS app its Resources; CPS2RECOMP_SHADERS for another folder)
-    if (const char *folder = getenv("CPS2RECOMP_SHADERS")) {
-        return PathText(TextPath(folder) / kShaderPresets[value - 1]);
-    }
-    const char *base = SDL_GetBasePath();
-    const std::filesystem::path program = base ? TextPath(base) : std::filesystem::path(".");
-    for (const std::filesystem::path &at : {program / "shaders", program / ".." / "Resources" / "shaders"}) {
-        if (std::filesystem::exists(at / kShaderPresets[value - 1], error)) {
-            return PathText(at / kShaderPresets[value - 1]);
+    recomp::Ini settings(opt.settingsPath);
+    settings.load();
+    return recomp::shaders::Chosen(settings);
+}
+
+std::string Port::ShaderPreset(std::string &why) const {
+    why.clear();
+    std::string file;
+    const int value = FeatureValue("display_shader");
+    if (!opt.shader.empty()) {
+        file = opt.shader;
+    } else if (value == kYourOwnShader) {
+        // (the one chosen by name; with none chosen the first, one in the folder itself before those in folders in it, so
+        // that a pack put beside a preset of the player's does not take its place)
+        const ShaderFolders folders = OwnShaderFolders();
+        std::vector<recomp::shaders::Preset> found = recomp::shaders::Find(folders.game, folders.shared);
+        std::stable_partition(found.begin(), found.end(),
+                              [](const recomp::shaders::Preset &one) { return one.name.find('/') == std::string::npos; });
+        const recomp::shaders::Preset *preset = recomp::shaders::Pick(found, OwnShader(), why);
+        if (!preset) {
+            why += " (" + recomp::shaders::Utf8(folders.shared) + ")";
+            return "";
         }
+        file = recomp::shaders::Utf8(preset->file);
+    } else if (value < 1 || value > static_cast<int>(std::size(kShaderPresets))) {
+        return "";
+    } else {
+        return PathText(BuiltInShaders() / kShaderPresets[value - 1]);
     }
-    return PathText(program / "shaders" / kShaderPresets[value - 1]);
+    // (a pack made for RetroArch's folders, whose paths lead to its shaders_slang: its files looked for in the player's
+    // folders, then the port's own; recomp-common own_shaders.h's Resolve)
+    const ShaderFolders folders = OwnShaderFolders();
+    std::string missing;
+    const std::filesystem::path made =
+        recomp::shaders::Resolve(recomp::shaders::PathOf(file), {folders.shared, folders.game, BuiltInShaders()}, missing);
+    if (!missing.empty()) {
+        why = recomp::i18n::TrFormat("{} wasn't found. A pack made for RetroArch needs RetroArch's slang-shaders in the shaders folder too",
+                                     {missing});
+    }
+    return recomp::shaders::Utf8(made);
+}
+
+std::string Port::ShaderKey(const std::string &preset) const {
+    if (preset.empty()) {
+        return "";
+    }
+    if (!opt.shader.empty()) {
+        return "file:" + PathText(TextPath(opt.shader).filename());
+    }
+    if (FeatureValue("display_shader") == kYourOwnShader) {
+        const std::string own = OwnShader();
+        return "own:" + (own.empty() ? PathText(TextPath(preset).filename()) : own);
+    }
+    return PathText(TextPath(preset).stem());
 }
 
 std::string Port::BezelFolder() const {
@@ -1772,7 +1981,8 @@ std::string Port::SoundtrackFolder() const {
 }
 
 void Port::SoundtrackFollow() {
-    const int value = TheGame().songCount ? FeatureValue("custom_soundtrack") : 0;
+    soundtrack.percent = TheGame().songCount ? 100 - 10 * std::clamp(FeatureValue("custom_soundtrack_volume"), 0, 10) : 100;
+    const int value = TheGame().songCount && !PackChosen() ? FeatureValue("custom_soundtrack") : 0;
     const bool on = value > 0;
     if (value == soundtrackValue) {
         return;
@@ -1807,6 +2017,155 @@ void Port::SoundtrackFollow() {
     const int found = soundtrack.Open(folder, machine->soundtrack, value == 2);
     if (opt.stats || getenv("CPS2RECOMP_SOUNDTRACK_LOG")) {
         fprintf(stderr, "soundtrack: %d %s from %s\n", found, soundtrack.IsPlaylist() ? "files as a playlist" : "songs", folder.c_str());
+    }
+}
+
+namespace {
+// (CPS+ 2.0) the packs of several folders by name: a name in an earlier folder is that folder's
+struct PackFolders : cpsplus2::Source {
+    std::vector<cpsplus2::FolderSource> folders;
+    std::vector<std::string> names() override {
+        std::vector<std::string> all;
+        for (cpsplus2::FolderSource &f : folders) {
+            for (const std::string &name : f.names()) {
+                all.push_back(name);
+            }
+        }
+        std::sort(all.begin(), all.end());
+        all.erase(std::unique(all.begin(), all.end()), all.end());
+        return all;
+    }
+    std::unique_ptr<cpsplus2::Blob> open(const std::string &name) override {
+        for (cpsplus2::FolderSource &f : folders) {
+            if (std::unique_ptr<cpsplus2::Blob> blob = f.open(name)) {
+                return blob;
+            }
+        }
+        return nullptr;
+    }
+};
+} // namespace
+
+// CPS+ 2.0: the packs for this set and board (the launcher derived from their headers, each slot admitted:
+// third_party/cpsplus2_audio.h), in the soundtrack folder and in the soundtracks folder beside settings.ini, where
+// the kits put them; attached to the machine when a launcher is derived, also with no slot admitted (the device then
+// reports no media)
+void Port::CpsPlusOpen(const std::string &set) {
+    PackFolders source;
+    const std::string folder = SoundtrackFolder();
+    if (!folder.empty()) {
+        source.folders.emplace_back(folder);
+    }
+    if (!opt.settingsPath.empty()) {
+        const std::string kits = PathText(TextPath(opt.settingsPath).parent_path() / "soundtracks");
+        if (kits != folder) {
+            source.folders.emplace_back(kits);
+        }
+    }
+    if (source.folders.empty() || set.empty()) {
+        return;
+    }
+    auto session = std::make_unique<cpsplus2::Session>();
+    const bool derived = session->open(source, set, machine->CpsPlusFamily(), Machine::kMusicRate);
+    for (const auto &[file, rule] : session->rejected_files) {
+        fprintf(stderr, "cps+: %s not taken (%s)\n", file.c_str(), rule.c_str());
+    }
+    for (const auto &[slot, rule] : session->rejected) {
+        fprintf(stderr, "cps+: slot %d not taken (%s)\n", slot, rule.c_str());
+    }
+    if (!derived) {
+        return;
+    }
+    machine->AttachCpsPlus(session.get());
+    for (const cpsplus2::Choice &c : session->choices) {
+        fprintf(stderr, "cps+: %s slot %d: %s (%s)\n", set.c_str(), c.key, c.title.c_str(), c.file.c_str());
+    }
+    cpsplus = std::move(session);
+}
+
+// The Sound page's rows for the packs (before the settings are read: kept by the recording's id and the percentage);
+// none when no pack was admitted. The Custom soundtrack row stays: it plays while Original is chosen.
+void Port::CpsPlusFeatures() {
+    if (!PackMusic()) {
+        return;
+    }
+    std::vector<Feature> &features = TheGame().features;
+    if (!cpsplus->automatic()) {
+        // (in menu order; an id names the recording, so installing another pack does not move the choice)
+        cpsplusTitles.clear();
+        cpsplusIds = {"original"};
+        cpsplusKeys = {0};
+        for (const cpsplus2::Choice &c : cpsplus->choices) {
+            cpsplusTitles.push_back(c.title.empty() ? "Pack " + std::to_string(c.recording) : c.title);
+            cpsplusIds.push_back("r" + std::to_string(c.recording));
+            cpsplusKeys.push_back(c.key);
+        }
+        Feature soundtrackRow{"cpsplus_soundtrack", "Sound", "CPS+ soundtrack",
+                              "The board's music, or an installed CPS+ soundtrack pack in its place. The sound effects and "
+                              "voices are the board's. A game with its own music menu can change it too.",
+                              0, {"Original"}, {cpsplusIds[0].c_str()}};
+        for (size_t i = 1; i < cpsplusKeys.size(); i++) {
+            soundtrackRow.choices.push_back(cpsplusTitles[i - 1].c_str());
+            soundtrackRow.ids.push_back(cpsplusIds[i].c_str());
+        }
+        features.push_back(soundtrackRow);
+    }
+    features.push_back({"cpsplus_volume", "Sound", "Pack volume", "How loud a CPS+ soundtrack pack plays beside the board's sound.",
+                        0, {"100%", "125%", "150%", "75%"}, {"100", "125", "150", "75"}});
+}
+
+void Port::CpsPlusFollow() {
+    if (!PackMusic()) {
+        return;
+    }
+    const int volume = FeatureValue("cpsplus_volume");
+    if (volume != cpsplusVolume) {
+        cpsplusVolume = volume;
+        cpsplus->pack_volume_step = volume >= 0 && volume < 4 ? static_cast<unsigned>(volume) : 0;
+    }
+    // (a choice is made on the frames that count: those run ahead are put back)
+    if (cpsplus->automatic() || RunningAhead()) {
+        return;
+    }
+    const int value = FeatureValue("cpsplus_soundtrack");
+    if (value != cpsplusChoice) {
+        // (the menu's or the settings' choice: applied at the frame's end, D8)
+        cpsplusChoice = value;
+        cpsplus->select(CpsPlusKey(value));
+    }
+    CpsPlusKeep();
+}
+
+int Port::CpsPlusKey(int choice) const {
+    return choice >= 0 && choice < static_cast<int>(cpsplusKeys.size()) ? cpsplusKeys[static_cast<size_t>(choice)] : 0;
+}
+
+// A state holds the choice it was made with. The player's own, made since, stays: a save state, rewind, a training
+// session's start over or another machine's state taken over is not a choice of soundtrack.
+void Port::CpsPlusKeep() {
+    if (PackMusic() && !cpsplus->automatic() && !RunningAhead() && cpsplusChoice >= 0 && cpsplus->shown_key() != CpsPlusKey(cpsplusChoice)) {
+        cpsplus->select(CpsPlusKey(cpsplusChoice));
+    }
+}
+
+void Port::CpsPlusSeen() {
+    if (!PackMusic() || cpsplus->automatic() || RunningAhead()) {
+        return;
+    }
+    // (the game's own choice through the device, or a pack that failed: the row shows it, for this run)
+    const int key = cpsplus->shown_key();
+    for (int i = 0; i < static_cast<int>(cpsplusKeys.size()); i++) {
+        if (cpsplusKeys[static_cast<size_t>(i)] == key && i != cpsplusChoice) {
+            cpsplusChoice = i;
+            SetFeatureForNow("cpsplus_soundtrack", i);
+        }
+    }
+}
+
+void Port::CpsPlusOff(const char *why) {
+    if (machine->cpsplus) {
+        fprintf(stderr, "cps+: packs off for %s\n", why);
+        machine->AttachCpsPlus(nullptr);
     }
 }
 
@@ -1928,11 +2287,11 @@ void Port::MenuAct(Menu::Action action) {
         return;
     case Menu::Action::Command:
         if (menu.Command() < TheGame().commands.size() && !strcmp(TheGame().commands[menu.Command()].name, "button_setup")) {
-            if (net) {
-                menu.Note(recomp::i18n::Tr("Not during an online match."));
-            } else {
-                buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
-            }
+            buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
+            return;
+        }
+        if (menu.Command() < TheGame().commands.size() && !strcmp(TheGame().commands[menu.Command()].name, "scene_view_3d")) {
+            OpenView3D(); // (likewise)
             return;
         }
         RunCommand(menu.Command());
@@ -1987,6 +2346,10 @@ void Port::RunCommand(size_t index) {
         SaveScene();
         return;
     }
+    if (index < commands.size() && !strcmp(commands[index].name, "scene_play_3d")) {
+        Play3D(!view3d.Playing());
+        return;
+    }
     if (index < commands.size() && !strcmp(commands[index].name, "scene_clip")) {
         SceneClip();
         return;
@@ -2012,6 +2375,15 @@ void Port::RunCommand(size_t index) {
         std::error_code error;
         std::filesystem::create_directories(std::filesystem::path(std::u8string(folder.begin(), folder.end())), error);
         OpenFolder(folder);
+        return;
+    }
+    if (index < commands.size() && !strcmp(commands[index].name, "side_art_show_folder")) {
+        const std::string folder = SideArtFolder();
+        std::error_code error;
+        std::filesystem::create_directories(std::filesystem::path(std::u8string(folder.begin(), folder.end())), error);
+        OpenFolder(folder);
+        sideArtWatch = true;
+        sideArtOwnStamp = OwnSideArtStamp(folder);
         return;
     }
     if (index < commands.size() && !strcmp(commands[index].name, "scene_show_folder")) {
@@ -2126,11 +2498,13 @@ std::string InvitationLine(const Netplay &net) {
 }
 
 // (online) the side of the screen a board player (0-3) plays for, -1 for none: as tag team's mode has the people
-// (fight/tag.h), or the board's own two
+// (fight/tag.h), as the game's sources seat a match of more than two (Game::matchOwner), or the board's own two
 int ScreenSide(int player) {
+    const Game &game = TheGame();
+    const bool seated = tag::Chosen() == tag::kOff && game.matchOwner && game.matchPlayers && game.matchPlayers() > 2;
     for (int side = 0; side < 2; side++) {
         for (int pick = 0; pick < 2; pick++) {
-            if (tag::Person(side, pick) == player) {
+            if ((seated ? game.matchOwner(side, pick) : tag::Person(side, pick)) == player) {
                 return side;
             }
         }
@@ -2344,6 +2718,10 @@ bool Port::Tick() {
                     lines.push_back({0.5f, 0, 0, InvitationLine(*net)});
                 }
             }
+            // (where the players on this network join, the online service not needed: their launcher lists it too)
+            if (net->Hosting() && !net->lan.empty() && net->Invited().empty()) {
+                lines.push_back({0.5f, 0, 0, recomp::i18n::TrFormat("On this network: {}", {net->lan})});
+            }
             lines.push_back({0.5f, 0, 0, rejoin.empty() ? "Esc: give up" : "Esc: quit"});
             for (size_t n = 0; n < lines.size(); n++) {
                 lines[n].y = 0.5f + (static_cast<float>(n) - (lines.size() - 1) / 2.0f) * 0.1f;
@@ -2424,13 +2802,32 @@ bool Port::Tick() {
         if (!rewinding && shotSaid == recomp::Tr("REWINDING")) {
             shotTicks = 0; // (let go: the notice goes with it)
         }
+        // (let go of rewind itself, not the game's Tag the trigger stands in for when rewind is off: that never gets here.
+        // Not when it ended because the game was stopped, fast-forwarded or the menu opened: nothing to be ready for)
+        if (!rewinding && RewindCountdownSeconds() > 0 && RewindOn() && !paused && !FastForward() && !menu.IsOpen()) {
+            rewind.countEnds = NowNs() + static_cast<uint64_t>(RewindCountdownSeconds()) * 1000000000ull;
+            rewind.countFrame = frame;
+        }
     }
     if (rewinding) {
+        rewind.countEnds = 0; // (held again during the countdown: it rewinds further, and a new one starts at the next let go)
         rewind.ticks++;
         if (rewind.ticks == 1 || rewind.ticks % 30 == 0) {
             Said("REWINDING");
         }
         return RewindTick();
+    }
+    // The countdown after rewind: the game does not advance at all (no frames, no sound, nothing kept) with the rewound
+    // picture on the screen; the window goes on being drawn and heard from (the menu opens, Esc quits), as when stopped.
+    // Anything that took the game somewhere (a state put back: PutBackState; a reset or another game: the frame) or
+    // stopped it ends it. The buttons held reach the game on the first frame after, as they would at any frame.
+    if (rewind.countEnds) {
+        if (!RewindOn() || paused || menu.IsOpen() || frame != rewind.countFrame || FastForward() || NowNs() >= rewind.countEnds) {
+            rewind.countEnds = 0;
+            owed = 0; // (the frame clock starts from here: it does not run the time it waited to catch up)
+        } else {
+            return false;
+        }
     }
     if (FastForward()) {
         // The game's sources are taking the game somewhere: as fast as it goes, a slice at a time
@@ -2500,10 +2897,78 @@ void Port::Shown(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panels, b
     }
 }
 
+bool Port::PanelOnPicture() const {
+    return (opt.headless && !opt.windowShotEvery) || menu.Compact();
+}
+
+void Port::WindowShot(const std::string &path) const {
+    std::vector<uint32_t> pixels;
+    uint32_t width = 0, height = 0;
+    constexpr int kTall = 1080;
+    const int wide = port::Turned() ? kTall * 4 / 3 : kTall * 4 / 3 * ShownWidth() / Video::kWidth;
+    // (the text over the game in the screen's letters, as in the window: frontend_sdl.cpp)
+    static SmoothText lines;
+    lines.Retro(FeatureValue("overlay_font") == 0);
+    const bool smooth = !port::Turned() && lines.Fit(static_cast<float>(wide), kTall, Video::kHeight);
+    overlay::g_layer = smooth ? &lines : nullptr;
+    MenuPicture(pixels, width, height, wide, kTall);
+    overlay::g_layer = nullptr;
+    if (smooth) {
+        lines.Paint(pixels, static_cast<int>(width), static_cast<int>(height), 0, 0);
+    }
+    if (!PanelOnPicture()) {
+        DrawModelPanel(pixels.data(), static_cast<int>(width), static_cast<int>(height), false);
+    }
+    WritePng(path.c_str(), pixels.data(), width, height);
+}
+
+void Port::DrawModelPanel(uint32_t *px, int W, int H, bool crt) const {
+    // (its rows' and buttons' words in the player's language; what the rows are at are the game's own names)
+    model::Panel panel = model::ShownPanel();
+    panel.title = recomp::Tr(panel.title);
+    for (model::Panel::Row &row : panel.rows) {
+        row.name = recomp::Tr(row.name);
+    }
+    for (model::Panel::Hint &hint : panel.hints) {
+        hint.what = recomp::Tr(hint.what);
+    }
+    panel.Draw(px, W, H, crt);
+}
+
+void Port::ModelPanelOverlay(std::vector<uint32_t> &pixels, int width, int height, const SDL_FRect &where) const {
+    pixels.assign(static_cast<size_t>(width) * height, 0);
+    const int left = static_cast<int>(std::lround(where.x)), top = static_cast<int>(std::lround(where.y));
+    const int across = static_cast<int>(std::lround(where.w)), down = static_cast<int>(std::lround(where.h));
+    if (across <= 0 || down <= 0) {
+        return;
+    }
+    // (over black and over white, the two telling each pixel's alpha)
+    std::vector<uint32_t> black(static_cast<size_t>(across) * down, 0xFF000000u), white(black.size(), 0xFFFFFFFFu);
+    DrawModelPanel(black.data(), across, down, false);
+    DrawModelPanel(white.data(), across, down, false);
+    for (int y = std::max(0, -top); y < std::min(down, height - top); y++) {
+        for (int x = std::max(0, -left); x < std::min(across, width - left); x++) {
+            const size_t from = static_cast<size_t>(y) * across + x;
+            const uint32_t through = ((white[from] >> 8) & 0xFF) - ((black[from] >> 8) & 0xFF); // (how much of what is under shows)
+            pixels[static_cast<size_t>(top + y) * width + left + x] = (255 - std::min(255u, through)) << 24 | (black[from] & 0xFFFFFFu);
+        }
+    }
+}
+
 void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, bool notices, unsigned hudParts, bool waiting) const {
+    if (overlay::g_layer) {
+        overlay::g_layer->Begin(W, H);
+    }
     const bool liveOnline = net && !connecting;
     const HudOpacity &onlineOpacity = OverlayOpacity(); // (the name is from when it was online's alone)
     DrawHud(px, W, H, panels, hudParts, &onlineOpacity);
+    const HudOpacity lineOpacity = LineOpacity();
+    if ((hudParts & port::kHudText) && notices && PanelOnPicture() && model::ShownPanel().Any()) {
+        DrawModelPanel(px, W, H, true);
+        if (panels) {
+            panels->push_back({0, 0, W, H});
+        }
+    }
     if (hudParts & port::kHudText) {
         MatchBar(px, W, H); // (a match replay being watched: where it is, and its controls)
         // (... and a replay of an online set: its score as it stood at this frame, as online play drew it)
@@ -2516,114 +2981,174 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
                     if (names[side].empty()) names[side] = "Player " + std::to_string(side + 1);
                 }
             }
-            DrawSetStrip(px, W, H, onlineOpacity, set.Score(0, matches.at), set.target, set.Score(1, matches.at), names, panels);
+            overlay::Size size = OverlaySize();
+            DrawSetStrip(px, W, H, lineOpacity, set.Score(0, matches.at), set.target, set.Score(1, matches.at), names, size, panels);
         }
         if (!caption.empty()) {
             // (--keys T: a caption, for videos of features)
             const recomp::text::Canvas canvas{px, W, H};
-            const float width = recomp::text::TextWidth(caption.c_str(), 1);
+            const float width = overlay::WordsWidth(caption.c_str(), 1);
             canvas.Fill((W - width) / 2 - 6, 4, width + 12, 15, {200, 30, 40, 230});
-            canvas.Text((W - width) / 2, 8, 1, 0, {255, 255, 255, 255}, caption.c_str());
+            overlay::Words(canvas, (W - width) / 2, 8, 1, {255, 255, 255, 255}, caption.c_str());
         }
     }
-    const int bottomInset = liveOnline ? TheGame().onlineBottomInset : 0;
-    // A line above the native gauges, in the middle (up pixels higher); how much higher the next one goes.
-    // (small: the smaller font, kSmallFont, in a lower box: online's lines, as the names along the top)
-    auto status = [&](const char *text, int up, HudOpacity opacity = OverlayOpacity(), bool small = false) {
-        const int height = small ? 8 : 14;
+    // (above the game's own gauges in a match: as tall as a fighting game's usually are in the middle, or, for the tag team
+    // battle's, as the game says)
+    constexpr int kGauges = 16;
+    const int bottomInset = !liveOnline ? 0 : tag::Chosen() != tag::kOff && TheGame().onlineBottomInset ? TheGame().onlineBottomInset : TheGame().fighting ? kGauges : 0;
+    // A line above the native gauges, in the middle (up pixels higher), in the Overlay text size or `least`, smaller where
+    // it does not fit the picture, and then on more lines (a '\n' in it begins one, all in one size); `lit`, the part of it in yellow. How much higher the next goes.
+    auto status = [&](const std::string &text, int up, HudOpacity opacity = LineOpacity(), overlay::Size least = overlay::Size::Small,
+                      const std::string &lit = "") {
+        const int room = W - 10;
+        std::vector<std::string> parts, lines;
+        std::istringstream in(text);
+        overlay::Size size = std::max(OverlaySize(), least);
+        for (std::string part; std::getline(in, part);) {
+            size = overlay::Fitting(part, size, room);
+            parts.push_back(part);
+        }
+        for (const std::string &part : parts) {
+            for (std::string &line : overlay::Lines(part, size, room)) lines.push_back(std::move(line));
+        }
+        const int tall = overlay::LineHeight(size), height = static_cast<int>(lines.size()) * tall;
         if (!notices) {
-            return height; // (a video's picture: Port::VideoFrame)
+            return height + 1; // (a video's picture: Port::VideoFrame)
         }
         const recomp::text::Canvas canvas{px, W, H};
-        const std::string plain = small ? SmallHudName(text) : text;
-        text = plain.c_str();
-        const float width = small ? recomp::text::SmallTextWidth(text, 1) - 1 : recomp::text::TextWidth(text, 1);
-        const float x = (W - width) / 2, y = static_cast<float>(H - 11 - bottomInset - up);
-        if (small) {
-            canvas.Fill(x - 2, y + 3, width + 4, 7, {20, 22, 30, opacity.panel});
-            canvas.SmallText(x, y + 4, 1, {255, 255, 255, opacity.ink}, text);
-            if (panels) {
-                panels->push_back({static_cast<int>(x) - 2, static_cast<int>(y) + 3, static_cast<int>(width) + 5, 7});
+        int y = H - 1 - bottomInset - up - height;
+        for (const std::string &line : lines) {
+            const int width = overlay::Width(line, size), x = (W - width) / 2;
+            canvas.Fill(static_cast<float>(x - 3), static_cast<float>(y), static_cast<float>(width + 6), static_cast<float>(tall), {20, 22, 30, opacity.panel});
+            const size_t from = lit.empty() ? std::string::npos : line.find(lit);
+            const std::string before = line.substr(0, from), after = from == std::string::npos ? "" : line.substr(from + lit.size());
+            const auto wide = [&](const std::string &part) { return part.empty() ? 0 : overlay::Width(part, size) + 1; };
+            overlay::Draw(canvas, static_cast<float>(x), static_cast<float>(y), size, {255, 255, 255, opacity.ink}, before);
+            if (from != std::string::npos) {
+                overlay::Draw(canvas, static_cast<float>(x + wide(before)), static_cast<float>(y), size, {255, 210, 80, opacity.ink}, lit);
+                overlay::Draw(canvas, static_cast<float>(x + wide(before) + wide(lit)), static_cast<float>(y), size, {255, 255, 255, opacity.ink}, after);
             }
-            return height;
+            if (panels) {
+                panels->push_back({x - 3, y, width + 6, tall});
+            }
+            y += tall;
         }
-        canvas.Fill(x - 3, y - 2, width + 6, 12, {20, 22, 30, opacity.panel});
-        canvas.Text(x, y, 1, 0, {255, 255, 255, opacity.ink}, text);
-        if (panels) {
-            panels->push_back({static_cast<int>(x) - 3, static_cast<int>(y) - 2, static_cast<int>(width) + 7, 12});
-        }
-        return height;
+        return height + 1;
     };
+    // (a match's code is read out or typed elsewhere: as large as fits)
+    constexpr overlay::Size kCode = overlay::Size::ExtraLarge;
     // Stopped or fast-forwarded: said at the bottom all the while (stopped, with the frame's number, for counting
     // frames by stepping); slowed or sped up, for a few seconds after the speed changes (speedTicks)
     const bool hurried = hurry && !paused && !MultiGame().empty();
     const bool watching = matches.playing && !matches.anyTaken(); // (the replay's bar says it)
     const bool unseen = OnlineUnseen();
     const bool told = !watching && (unseen || paused || hurried || (!menu.FullSpeed() && speedTicks > 0));
+    std::string cornerSaid[3]; // (Network stats at Corner: its lines)
+    std::string networkSaid[2], delaysSaid[2]; // (Network stats, short and in words: at the right of the top line, and at its left)
+    int said = 0; // (how high the lines said so far reach)
     if (told) {
         char text[64];
         if (unseen) {
-            snprintf(text, sizeof(text), "STARTING..."); // (online, the game run unseen: OnlineUnseen)
+            snprintf(text, sizeof(text), "%s", recomp::Tr("STARTING...")); // (online, the game run unseen: OnlineUnseen)
         } else if (paused) {
-            snprintf(text, sizeof(text), "STOPPED  frame %llu", static_cast<unsigned long long>(frame));
+            snprintf(text, sizeof(text), "%s", recomp::i18n::TrFormat("STOPPED  frame {}", {std::to_string(static_cast<unsigned long long>(frame))}).c_str());
         } else if (hurried) {
-            snprintf(text, sizeof(text), "FAST FORWARD x%d", kHurry);
+            snprintf(text, sizeof(text), "%s", recomp::i18n::TrFormat("FAST FORWARD x{}", {std::to_string(kHurry)}).c_str());
         } else {
             const Menu::Rate rate = menu.GameRate();
             if (rate.frames < rate.ticks) {
-                snprintf(text, sizeof(text), "SPEED %d/%d", rate.frames, rate.ticks);
+                snprintf(text, sizeof(text), "%s", recomp::i18n::TrFormat("SPEED {}/{}", {std::to_string(rate.frames), std::to_string(rate.ticks)}).c_str());
             } else {
-                snprintf(text, sizeof(text), "SPEED x%g", static_cast<double>(rate.frames) / rate.ticks);
+                snprintf(text, sizeof(text), recomp::Tr("SPEED x%g"), static_cast<double>(rate.frames) / rate.ticks);
             }
         }
-        status(text, 0);
+        said += status(text, 0);
     }
     // (online: the ping and the input delay, as the Display page has them, or that the other side has gone quiet; and
     // above, until this side's player has pressed Start, that it lets them in)
-    int said = told ? 14 : 0; // (how high the lines said so far reach)
     if (const std::string line = LagLine(); !line.empty()) {
-        said += status(line.c_str(), said, OverlayOpacity(), true);
+        said += status(line.c_str(), said);
     }
     // (hosting from the in-game menu, the game the player's own meanwhile: the match's code; or why it stopped)
     if (waitingHost) {
         const std::string code = waitingHost->code;
-        said += status(code.empty() ? "HOSTING" : ("HOSTING  CODE " + code + (waitingHost->Listed() ? "  IN THE LOBBY" : "")).c_str(), said, OverlayOpacity(), true);
+        if (!code.empty() && waitingHost->Listed()) {
+            said += status(recomp::Tr("IN THE LOBBY"), said);
+        }
+        said += status(code.empty() ? std::string(recomp::Tr("HOSTING")) : recomp::i18n::TrFormat("HOSTING  CODE {}", {code}), said, LineOpacity(), code.empty() ? overlay::Size::Small : kCode, code);
+        if (!waitingHost->lan.empty() && waitingHost->Invited().empty()) {
+            said += status(recomp::i18n::TrFormat("ON THIS NETWORK {}", {waitingHost->lan}).c_str(), said);
+        }
     } else if (tick < hostNoteUntil) {
-        said += status(hostNote.c_str(), said, OverlayOpacity(), true);
+        said += status(hostNote.c_str(), said);
     }
     if (net && !connecting) {
         char text[64] = "";
         if (waiting) {
-            snprintf(text, sizeof(text), net->Machines() > 2 ? "WAITING FOR THE OTHER PLAYERS" : "WAITING FOR THE OTHER PLAYER");
+            snprintf(text, sizeof(text), "%s", recomp::Tr(net->Machines() > 2 ? "WAITING FOR THE OTHER PLAYERS" : "WAITING FOR THE OTHER PLAYER"));
         } else if (net->Watching()) {
             // (a spectator: no ping or delay of its own to care about; the label, dim, where they would be)
-            said += status("SPECTATING", said, kSpectatingOpacity, true);
-        } else {
-            // (the delay: this machine's, and the others' after it where any is not the same: "DELAY 0 (2)")
-            std::string delays = "DELAY " + std::to_string(net->Delay());
-            std::string others;
-            bool differ = false;
-            for (int m = 0; m < net->Machines(); m++) {
-                if (m != net->Local()) {
-                    others += (others.empty() ? "" : " ") + std::to_string(net->DelayOf(m));
-                    differ = differ || net->DelayOf(m) != net->Delay();
+            said += status(recomp::Tr("SPECTATING"), said, kSpectatingOpacity);
+        }
+        // (Network stats, at the right of the top line: the ping; Detailed adds its jitter and the most frames a rollback went
+        // back in the last second and, at the left, each machine's players with their input delay, run-ahead, and Early frame and One frame
+        // less when on. A spectator sees the match's, as the host sends it (Netplay::MatchSaid). Drawn after the names below)
+        const int stats = !waiting && net->MatchSaid() ? FeatureValue("online_stats") : 0;
+        if (stats == kStatsCorner) {
+            int count = 0, most = 0;
+            net->MatchRollbacks(count, most);
+            char rate[24], jitter[24];
+            snprintf(rate, sizeof(rate), "%.2f", fps.rate);
+            snprintf(jitter, sizeof(jitter), "%.1f", net->MatchJitter());
+            // (the numbers in places of their own: only they change, the words stay where they are)
+            cornerSaid[0] = overlay::Number(rate, 5) + " fps | Rollback " + overlay::Number(std::to_string(most), 1) + "f";
+            cornerSaid[1] = "Ping " + overlay::Number(std::to_string(net->MatchPing()), 3) + "ms | Jitter " + overlay::Number(jitter, 4) + "ms" +
+                            (net->MatchRelayed() ? " | Relay" : "");
+            for (int m = 0; m < net->Machines(); ++m) {
+                cornerSaid[2] += m ? " | " : "";
+                for (int person = 0; person < net->People(m); ++person) {
+                    cornerSaid[2] += (person ? "+P" : "P") + std::to_string(net->Player(m, person) + 1);
                 }
+                const int ahead = net->AheadOf(m);
+                cornerSaid[2] += ": d" + overlay::Number(std::to_string(net->DelayOf(m)), 1) + "-ra" + (ahead < 0 ? std::string("?") : overlay::Number(std::to_string(ahead), 1)) +
+                                 (net->EarlyOf(m) > 0 ? "-ef" : "") + (net->OneLessOf(m) > 0 ? "-1f" : "");
             }
-            if (differ && !net->Watching()) delays += " (" + others + ")";
-            // (and RELAY, while a machine in the match is reached through the relay: a little slower than directly)
-            const char *relay = net->Relayed() ? "   RELAY" : "";
-            if (FeatureOn("online_ping") && FeatureOn("online_delay")) {
-                snprintf(text, sizeof(text), "PING %d ms   %s%s", net->Ping(), delays.c_str(), relay);
-            } else if (FeatureOn("online_ping")) {
-                snprintf(text, sizeof(text), "PING %d ms%s", net->Ping(), relay);
-            } else if (FeatureOn("online_delay")) {
-                snprintf(text, sizeof(text), "%s%s", delays.c_str(), relay);
-            } else if (*relay) {
-                snprintf(text, sizeof(text), "RELAY");
+        }
+        if (stats) {
+            // (in words where the letters are the screen's and there is room; short else, and where they are the picture's own, wider)
+            for (const bool words : {false, true}) {
+                if (stats == kStatsCorner) {
+                    break;
+                }
+                networkSaid[words] = (words ? "Ping " : "") + overlay::Number(std::to_string(net->MatchPing()), 3) + "ms";
+                if (stats > 1) {
+                    char jitter[16];
+                    snprintf(jitter, sizeof(jitter), "%.1f", net->MatchJitter());
+                    int count = 0, most = 0;
+                    net->MatchRollbacks(count, most);
+                    networkSaid[words] += words ? " | Jitter " + overlay::Number(jitter, 4) + " | Rollback " + overlay::Number(std::to_string(most), 1) + "f"
+                                     : "  J" + overlay::Number(jitter, 4) + "  RB" + overlay::Number(std::to_string(most), 1);
+                }
+                networkSaid[words] += net->MatchRelayed() ? (words ? " | Relay" : "  RELAY") : "";
+                for (int m = 0; stats > 1 && m < net->Machines(); ++m) {
+                    delaysSaid[words] += !m ? "" : words ? " | " : "  ";
+                    for (int person = 0; person < net->People(m); ++person) {
+                        delaysSaid[words] += (person ? "+P" : "P") + std::to_string(net->Player(m, person) + 1);
+                    }
+                    const int ahead = net->AheadOf(m);
+                    const std::string by = ahead < 0 ? "?" : std::to_string(ahead);
+                    delaysSaid[words] += (words ? " delay " : " D") + std::to_string(net->DelayOf(m)) + (ahead ? (words ? " run-ahead " : "-RA") + by : "") +
+                              (net->EarlyOf(m) > 0 ? (words ? " early" : " EF") : "") + (net->OneLessOf(m) > 0 ? (words ? " -1 frame" : " 1F") : "");
+                }
             }
         }
         if (*text) {
-            said += status(text, said, waiting ? HudOpacity{220, 255} : onlineOpacity, true);
+            said += status(text, said, waiting ? HudOpacity{220, 255} : lineOpacity);
+        }
+        // (the spectators, for a few seconds as one comes or goes)
+        if (!waiting && tick < spectatorsUntil) {
+            const std::string watchers = spectatorsLast ? std::to_string(spectatorsLast) + (spectatorsLast == 1 ? " SPECTATOR" : " SPECTATORS") : "NO SPECTATORS";
+            said += status(watchers, said, lineOpacity, overlay::Size::Small, watchers);
         }
         if (notices && !net->Watching() && FeatureOn("online_link_rtt")) {
             std::string routes = "RTT";
@@ -2637,10 +3162,10 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
                 const int rtt = net->DirectRtt(m);
                 routes += rtt < 0 ? " --" : " " + std::to_string(rtt) + " ms";
             }
-            said += status(routes.c_str(), said, onlineOpacity, true);
+            said += status(routes, said, lineOpacity);
         }
         if (!cameIn) {
-            said += status("PRESS START TO JOIN", said, OverlayOpacity(), true);
+            said += status(recomp::Tr("PRESS START TO JOIN"), said);
         }
         if (tick < menuAskUntil) {
             said += status(recomp::Tr("PRESS AGAIN FOR THE MENU"), said, HudOpacity{220, 255});
@@ -2648,31 +3173,37 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
         if (net->Set().Winner() >= 0) {
             const std::string result = std::string(tag::Chosen() == tag::kOff ? "PLAYER " : "TEAM ") + std::to_string(net->Set().Winner() + 1) + " WINS THE FT" +
                                        std::to_string(net->Set().Target()) + " SET";
-            said += status(result.c_str(), said, OverlayOpacity(), true);
+            said += status(result.c_str(), said);
             if (const int closing = net->SetClosingIn()) {
                 const std::string countdown = "CLOSING IN " + std::to_string(closing) + "...";
-                said += status(countdown.c_str(), said, OverlayOpacity(), true);
+                said += status(countdown.c_str(), said);
             }
         }
     }
     // (--net-arcade: the host playing while it waits; the wait, and the match's code to give, at the bottom)
     if (net && connecting && net->Arcade()) {
         if (net->Found()) {
-            said += status("A CHALLENGER IS COMING", said, OverlayOpacity(), true);
+            said += status(recomp::Tr("A CHALLENGER IS COMING"), said);
         } else {
             static const char *const kDots[] = {"   ", ".  ", ".. ", "..."};
-            const std::string waiting = std::string("WAITING FOR A CHALLENGER") + kDots[(tick / 30) % 4];
-            said += status(waiting.c_str(), said, OverlayOpacity(), true);
+            const std::string waiting = std::string(recomp::Tr("WAITING FOR A CHALLENGER")) + kDots[(tick / 30) % 4];
+            said += status(waiting.c_str(), said);
             if (!net->code.empty()) {
-                const std::string code = "MATCH CODE " + net->code + (net->Listed() ? "   IN THE LOBBY" : "");
-                said += status(code.c_str(), said, OverlayOpacity(), true);
+                if (net->Listed()) {
+                    said += status(recomp::Tr("IN THE LOBBY"), said);
+                }
+                const std::string code = "MATCH CODE " + net->code;
+                said += status(code, said, LineOpacity(), kCode, net->code);
                 if (!net->Invited().empty()) {
                     std::string invited = InvitationLine(*net);
                     for (char &c : invited) {
                         c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
                     }
-                    said += status(invited.c_str(), said, OverlayOpacity(), true);
+                    said += status(invited.c_str(), said);
                 }
+            }
+            if (net->Hosting() && !net->lan.empty() && net->Invited().empty()) {
+                said += status(("ON THIS NETWORK " + net->lan).c_str(), said);
             }
         }
     }
@@ -2683,6 +3214,19 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
     if (shotTicks > 0) {
         said += status(shotSaid.c_str(), said);
     }
+    // (the countdown after rewind: big, in the middle of the rewound picture the game waits on)
+    if (const int left = RewindCountdownLeft(); left > 0 && notices) {
+        const std::string text = std::string(recomp::Tr("RESUMING IN")) + " " + std::to_string(left);
+        const recomp::text::Canvas canvas{px, W, H};
+        const float dot = std::max(1.0f, std::floor(static_cast<float>(W) / 160.0f));
+        const float width = overlay::WordsWidth(text.c_str(), dot);
+        const float x = (W - width) / 2, y = H / 2.0f - 5 * dot;
+        canvas.Fill(x - 4 * dot, y - 3 * dot, width + 8 * dot, 14 * dot, {20, 22, 30, onlineOpacity.panel});
+        overlay::Words(canvas, x, y, dot, {255, 255, 255, 255}, text.c_str());
+        if (panels) {
+            panels->push_back({static_cast<int>(x - 4 * dot), static_cast<int>(y - 3 * dot), static_cast<int>(width + 8 * dot), static_cast<int>(14 * dot)});
+        }
+    }
     // (a video being recorded: how long so far, all the while, in the window only)
     if (recorder.Recording() && !shooting) {
         const int seconds = static_cast<int>(recorder.Seconds());
@@ -2692,43 +3236,75 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
     }
     // (the FPS counter's line at the top right: below what online draws there, the names and the network readout)
     float fpsY = 2;
-    constexpr int kNamesHeight = 7; // (the names' line: the small letters, clear of the life bars under it)
+    int namesTall = overlay::LineHeight(OverlaySize()); // (the names' line)
     // (online: each player's name along the top, on their side, and a win streak of two or more)
     if (net && !connecting) {
-        fpsY = kNamesHeight + 1;
         const recomp::text::Canvas canvas{px, W, H};
-        auto under = [&](int side, float y, const std::string &text, recomp::text::Color colour) {
-            const float width = recomp::text::SmallTextWidth(text.c_str(), 1) - 1;
-            const float x = side == 0 ? 10.0f : W - 10.0f - width;
-            canvas.Fill(x - 3, y, width + 6, kNamesHeight, {20, 22, 30, onlineOpacity.panel});
-            colour.a = onlineOpacity.ink;
-            canvas.SmallText(x, y + 1, 1, colour, text.c_str());
+        auto under = [&](int side, float y, overlay::Size size, const std::string &text, recomp::text::Color colour) {
+            const int width = overlay::Width(text, size), tall = overlay::LineHeight(size), x = side == 0 ? 10 : W - 10 - width;
+            canvas.Fill(static_cast<float>(x - 3), y, static_cast<float>(width + 6), static_cast<float>(tall), {20, 22, 30, lineOpacity.panel});
+            colour.a = lineOpacity.ink;
+            overlay::Draw(canvas, static_cast<float>(x), y, size, colour, text);
             if (panels) {
-                panels->push_back({static_cast<int>(x) - 3, static_cast<int>(y), static_cast<int>(width) + 7, kNamesHeight});
+                panels->push_back({x - 3, static_cast<int>(y), width + 6, tall});
             }
         };
         // Each teammate keeps their player number; first-to scores remain team scores.
         const bool teams = tag::Chosen() != tag::kOff;
         const bool hidden = FeatureOn("online_hide_names");
         int room[2] = {W / 2, W - W / 2};
+        overlay::Size namesSize = OverlaySize();
+        // (behind the top line, the picture's top edge darkened from side to side, fading out under the letters: the game's
+        // own scores are there)
+        if (!hidden || net->Set().Counting() || (notices && (!networkSaid[0].empty() || !cornerSaid[0].empty()))) {
+            const int solid = overlay::LineHeight(hidden && !net->Set().Counting() ? overlay::Size::Small : namesSize) - 1;
+            constexpr int kFade = 4;
+            for (int y = 0; y < solid + kFade; y++) {
+                const int left = y < solid ? kFade + 1 : solid + kFade - y;
+                canvas.Fill(0, static_cast<float>(y), static_cast<float>(W), 1, {12, 13, 18, static_cast<uint8_t>(onlineOpacity.panel * left / (kFade + 1))});
+            }
+            if (panels) {
+                panels->push_back({0, 0, W, solid + kFade});
+            }
+        }
         // (the score: a set's, or in Casual the games each side has won, in a fighting game: FirstTo::Counting)
         const bool strip = net->Set().Counting();
+        std::string names[2]; // (in the strip)
         if (strip) {
-            std::string names[2];
             if (!teams && !hidden) {
                 for (int side = 0; side < 2; ++side) {
                     names[side] = SmallHudName(net->Name(side));
                     if (names[side].empty()) names[side] = "Player " + std::to_string(side + 1);
                 }
             }
-            const auto [x0, x1] = DrawSetStrip(px, W, H, onlineOpacity, net->Set().Score(0), net->Set().Target(), net->Set().Score(1),
-                                               names, panels);
+            const auto [x0, x1] = DrawSetStrip(px, W, H, lineOpacity, net->Set().Score(0), net->Set().Target(), net->Set().Score(1),
+                                               names, namesSize, panels);
+            namesTall = overlay::LineHeight(namesSize);
             room[0] = x0;
             room[1] = W - x1;
         }
+        fpsY = static_cast<float>(namesTall + 1);
+        int taken[2] = {strip ? room[0] : W, strip ? W - room[1] : 0}; // (from where to where the names' line is taken)
         // (each side's names, where the score's strip hasn't them, and its win streak: one line a side along the top)
         for (int side = 0; side < 2 && !hidden; side++) {
-            const bool showStreak = streak[side] >= 2 && !FeatureOn("online_hide_streak");
+            bool showStreak = streak[side] >= 2 && !FeatureOn("online_hide_streak");
+            // (with Network stats at the ends of the line, a win streak goes under the name instead, from the score outwards, so
+            // that they stay where they are)
+            const bool reading = notices && (!networkSaid[0].empty() || !cornerSaid[0].empty());
+            if (showStreak && strip && !teams && reading) {
+                showStreak = false;
+                constexpr overlay::Size kSize = overlay::Size::Small;
+                const std::string wins = "STREAK " + std::to_string(streak[side]);
+                const int width = overlay::Width(wins, kSize), name = overlay::Width(names[side], namesSize), middle = W / 2 + 12;
+                const int x = side ? std::max(middle, taken[1] - 3 - name) : std::min(W - middle, taken[0] + 3 + name) - width;
+                const float y = static_cast<float>(namesTall) - (overlay::g_layer ? 1.75f : 0.0f); // (close under it, above the health bars)
+                canvas.Fill(static_cast<float>(x - 3), std::floor(y), static_cast<float>(width + 6), static_cast<float>(overlay::LineHeight(kSize)),
+                            {20, 22, 30, lineOpacity.panel});
+                overlay::Draw(canvas, static_cast<float>(x), y, kSize, {255, 210, 80, lineOpacity.ink}, wins);
+                if (panels) {
+                    panels->push_back({x - 3, static_cast<int>(y), width + 6, overlay::LineHeight(kSize)});
+                }
+            }
             std::vector<std::pair<std::string, bool>> lines; // (each line, and whether it is drawn bright)
             bool named = false;
             const int point = tag::OnPoint(side);
@@ -2740,8 +3316,8 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
                 named = named || !name.empty();
                 if (teams) {
                     lines.push_back({"P" + std::to_string(player + 1) + (name.empty() ? "" : " " + name), point < 0 || point == player});
-                } else if (!name.empty()) {
-                    lines.push_back({name, true});
+                } else if (!name.empty() && (lines.empty() || lines.back().first != name)) {
+                    lines.push_back({name, true}); // (two at one machine: its name once)
                 }
             }
             if (!named) {
@@ -2752,134 +3328,132 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
             }
             // One line a side along the top edge (in the first-to strip when there is one), each part in its colour
             const size_t originalSize = lines.size();
-            const float gap = static_cast<float>(FitHudNames(lines, showStreak ? streak[side] : 0, room[side] - 14));
+            overlay::Size size = namesSize;
+            const auto across = [&](overlay::Size in) {
+                int width = 0;
+                for (const auto &line : lines) width += overlay::Width(line.first, in) + 1 + 2 * overlay::CharWidth(in);
+                return width - 2 * overlay::CharWidth(in);
+            };
+            while (size != overlay::Size::Small && !lines.empty() && across(size) > room[side] - 14) {
+                size = static_cast<overlay::Size>(static_cast<int>(size) - 1);
+            }
+            const int cell = overlay::CharWidth(size);
+            const float gap = static_cast<float>(FitHudNames(lines, showStreak ? streak[side] : 0, room[side] - 14, cell));
             const bool streakBelow = lines.size() < originalSize;
             if (streakBelow) {
-                under(side, kNamesHeight, "W" + std::to_string(streak[side]), {255, 210, 80, 255});
-                if (side == 1) fpsY = 2 * kNamesHeight + 1;
+                under(side, static_cast<float>(namesTall), size, "W" + std::to_string(streak[side]), {255, 210, 80, 255});
+                if (side == 1) fpsY = static_cast<float>(namesTall + overlay::LineHeight(size) + 1);
             }
             float width = 0;
             for (size_t n = 0; n < lines.size(); n++) {
-                width += (n ? gap : 0) + recomp::text::SmallTextWidth(lines[n].first.c_str(), 1);
+                width += (n ? gap : 0) + static_cast<float>(overlay::Width(lines[n].first, size) + 1);
             }
             if (lines.empty()) {
                 continue;
             }
             float x = side == 0 ? 10.0f : W - 10.0f - width;
-            canvas.Fill(x - 3, 0, width + 6, kNamesHeight, {20, 22, 30, onlineOpacity.panel});
+            taken[0] = std::min(taken[0], static_cast<int>(x));
+            taken[1] = std::max(taken[1], static_cast<int>(x + width));
+            const int tall = overlay::LineHeight(size);
+            canvas.Fill(x - 3, 0, width + 6, static_cast<float>(tall), {20, 22, 30, lineOpacity.panel});
             if (panels) {
-                panels->push_back({static_cast<int>(x) - 3, 0, static_cast<int>(width) + 7, kNamesHeight});
+                panels->push_back({static_cast<int>(x) - 3, 0, static_cast<int>(width) + 7, tall});
             }
             for (size_t n = 0; n < lines.size(); n++) {
                 const bool isStreak = showStreak && !streakBelow && n + 1 == lines.size();
                 recomp::text::Color colour = isStreak ? recomp::text::Color{255, 210, 80, 255}
                                                    : lines[n].second ? recomp::text::Color{255, 255, 255, 255}
                                                                      : recomp::text::Color{150, 150, 160, 255};
-                colour.a = onlineOpacity.ink;
-                canvas.SmallText(x, 1, 1, colour, lines[n].first.c_str());
-                x += recomp::text::SmallTextWidth(lines[n].first.c_str(), 1) + gap;
+                colour.a = lineOpacity.ink;
+                overlay::Draw(canvas, x, 0, size, colour, lines[n].first);
+                x += static_cast<float>(overlay::Width(lines[n].first, size) + 1) + gap;
             }
         }
-        // (the spectators watching, when there are any: at the top right, under the names)
-        bool spectatorsShown = false;
-        if (notices && !net->Watching() && !waiting && net->SpectatorCount() > 0) {
-            const int count = net->SpectatorCount();
-            const std::string text = std::to_string(count) + (count == 1 ? " SPECTATOR" : " SPECTATORS");
-            const float width = recomp::text::SmallTextWidth(text.c_str(), 1) - 1;
-            const float x = W - 3 - width, y = strip || !hidden ? fpsY : 1.0f;
-            canvas.Fill(x - 2, y, width + 4, 7, {20, 22, 30, onlineOpacity.panel});
-            canvas.SmallText(x, y + 1, 1, {255, 210, 80, onlineOpacity.ink}, text.c_str());
-            if (panels) {
-                panels->push_back({static_cast<int>(x) - 2, static_cast<int>(y), static_cast<int>(width) + 5, 7});
-            }
-            fpsY = std::max(fpsY, y + 8);
-            spectatorsShown = true;
-        }
-        // The network readout (online_stats), at the top right under the score's strip, in the small letters: the ping and
-        // its jitter, each machine's players with its input delay, run-ahead and Early frame (and the game's One frame
-        // less), and the last second's rollbacks
-        if (notices && FeatureOn("online_stats") && !net->Watching() && !waiting) {
-            const bool oneFrameLess = FindFeature("one_frame_less") != nullptr;
-            std::vector<std::string> lines;
-            lines.push_back("PING " + std::to_string(net->Ping()) + " MS  JITTER " + std::to_string(net->Jitter()) + " MS" +
-                            (net->Relayed() ? "  RELAY" : ""));
-            for (int m = 0; m < net->Machines(); ++m) {
-                std::string who;
-                for (int person = 0; person < net->People(m); ++person) {
-                    who += (person ? "+P" : "P") + std::to_string(net->Player(m, person) + 1);
+        // Network stats: small whatever the names' size, at the ends of the names' line where they leave room, else under it
+        if (notices) {
+            constexpr overlay::Size kSize = overlay::Size::Small;
+            constexpr int kEdge = 3, kApart = 6;
+            const int tall = overlay::LineHeight(kSize), under = static_cast<int>(fpsY) - 1;
+            // (both under it, side by side where the picture is wide enough)
+            const auto fitting = [&](int across, bool right) { return right ? taken[1] + kApart + across + kEdge <= W : kEdge + across + kApart <= taken[0]; };
+            // (each reading in words if they fit on the line, or if not even the short ones do)
+            const auto chosen = [&](const std::string (&said)[2], bool right) -> const std::string & {
+                return said[overlay::g_layer && (fitting(overlay::Width(said[1], kSize), right) || !fitting(overlay::Width(said[0], kSize), right))];
+            };
+            const std::string &network = chosen(networkSaid, true), &delays = chosen(delaysSaid, false);
+            const bool abreast = overlay::Width(network, kSize) + overlay::Width(delays, kSize) + 2 * kEdge + kApart <= W;
+            int below = under, lowest = under;
+            const auto reading = [&](const std::string &text, bool right) {
+                if (text.empty()) return;
+                const int across = overlay::Width(text, kSize);
+                const bool fits = fitting(across, right);
+                int y = fits ? 0 : below;
+                for (const std::string &line : overlay::Lines(text, kSize, W - 2 * kEdge)) {
+                    const int width = overlay::Width(line, kSize), x = right ? W - kEdge - width : kEdge;
+                    canvas.Fill(static_cast<float>(x - 3), static_cast<float>(y), static_cast<float>(width + 6), static_cast<float>(tall),
+                                {20, 22, 30, fits ? lineOpacity.panel : onlineOpacity.panel});
+                    overlay::Draw(canvas, static_cast<float>(x), static_cast<float>(y), kSize, {255, 255, 255, lineOpacity.ink}, line);
+                    if (panels) {
+                        panels->push_back({x - 3, y, width + 6, tall});
+                    }
+                    y += tall;
                 }
-                const int ahead = net->AheadOf(m), early = net->EarlyOf(m), less = net->OneLessOf(m);
-                // (Early frame and One frame less, each player's own; One frame less only in the games that have it)
-                lines.push_back(who + (m == net->Local() ? " YOU" : "") + "  DELAY " + std::to_string(net->DelayOf(m)) + "  AHEAD " +
-                                (ahead < 0 ? std::string("?") : std::to_string(ahead)) + "  EARLY " +
-                                (early < 0 ? "?" : early ? "ON" : "OFF") + (oneFrameLess ? std::string("  1F LESS ") + (less < 0 ? "?" : less ? "ON" : "OFF") : std::string()));
-            }
-            int count = 0, most = 0;
-            net->Rollbacks(count, most);
-            lines.push_back("ROLLBACK " + std::to_string(most) + "F  " + std::to_string(count) + "/S");
-            float y = strip || !hidden || spectatorsShown ? fpsY : 1.0f;
-            for (const std::string &text : lines) {
-                const float width = recomp::text::SmallTextWidth(text.c_str(), 1) - 1;
-                const float x = W - 3 - width;
-                canvas.Fill(x - 2, y, width + 4, 7, {20, 22, 30, onlineOpacity.panel});
-                canvas.SmallText(x, y + 1, 1, {255, 255, 255, onlineOpacity.ink}, text.c_str());
-                if (panels) {
-                    panels->push_back({static_cast<int>(x) - 2, static_cast<int>(y), static_cast<int>(width) + 5, 7});
+                if (!fits) {
+                    lowest = std::max(lowest, y);
+                    below = abreast ? under : y;
                 }
-                y += 7;
+            };
+            reading(network, true);
+            reading(delays, false);
+            if (lowest > under) fpsY = static_cast<float>(lowest + 1);
+            // (Corner: its lines one under the other from the picture's top, close together so that they end above the health
+            // bars; the first beside the names, or all of them under the names where those leave no room)
+            if (!cornerSaid[0].empty()) {
+                const float apart = overlay::g_layer ? 6.25f : static_cast<float>(tall);
+                float at = fitting(overlay::Width(cornerSaid[0], kSize) - 4, true) ? 0.0f : static_cast<float>(under);
+                for (const std::string &said : cornerSaid) {
+                    for (const std::string &line : overlay::Lines(said, kSize, W - 2 * kEdge)) {
+                        const int width = overlay::Width(line, kSize), x = W - kEdge - width;
+                        canvas.Fill(static_cast<float>(x - 3), std::floor(at), static_cast<float>(width + 6), static_cast<float>(tall), {20, 22, 30, lineOpacity.panel});
+                        overlay::Draw(canvas, static_cast<float>(x), at, kSize, {255, 255, 255, lineOpacity.ink}, line);
+                        if (panels) {
+                            panels->push_back({x - 3, static_cast<int>(at), width + 6, tall});
+                        }
+                        at += apart;
+                    }
+                }
+                fpsY = std::max(fpsY, std::ceil(at) + 2);
             }
-            fpsY = std::max(fpsY, y + 1);
         }
-        // The chat: its lines at the left, above the super gauges, the newest lowest, and the line being typed under them
-        float y = H - 44.0f;
-        if (bottomInset) y = std::min(y, static_cast<float>(H - 11 - bottomInset - said));
-        // (the letters: the usual, or the small ones, Chat text; a line too long for the picture, 4:3 above all, goes on
-        // to the next at a word, its first part highest: they are drawn going up)
-        const bool small = FeatureValue("online_chat_letters") == 0;
-        const float step = small ? 9 : 12, chatRoom = static_cast<float>(W) - 26;
-        const auto widthOf = [&](const std::string &text) {
-            return small ? recomp::text::SmallTextWidth(text.c_str(), 1) : recomp::text::TextWidth(text.c_str(), 1);
-        };
+        // The chat: its lines at the left, above the gauges and the lines in the middle, the newest lowest, and the line being
+        // typed under them, in Chat text's size. A line too long for the picture, 4:3 above all, goes on to the next at a word,
+        // set in a little, its first part highest: they are drawn going up.
+        const overlay::Size chatSize = FeatureValue("online_chat_letters") ? OverlaySizeOf(FeatureValue("online_chat_letters") - 1) : OverlaySize();
+        const int chatTall = overlay::LineHeight(chatSize), chatRoom = W - 26;
+        int y = std::min(H - 37, H - 3 - bottomInset - said);
         auto one = [&](const std::string &text, recomp::text::Color colour) {
-            const float width = widthOf(text);
-            canvas.Fill(7, y - 2, width + 6, step, {20, 22, 30, onlineOpacity.panel});
-            colour.a = onlineOpacity.ink;
-            if (small) {
-                canvas.SmallText(10, y, 1, colour, text.c_str());
-            } else {
-                canvas.Text(10, y, 1, 0, colour, text.c_str());
-            }
+            const int width = overlay::Width(text, chatSize);
+            y -= chatTall;
+            canvas.Fill(7, static_cast<float>(y), static_cast<float>(width + 6), static_cast<float>(chatTall), {20, 22, 30, lineOpacity.panel});
+            colour.a = lineOpacity.ink;
+            overlay::Draw(canvas, 10, static_cast<float>(y), chatSize, colour, text);
             if (panels) {
-                panels->push_back({7, static_cast<int>(y) - 2, static_cast<int>(width) + 7, static_cast<int>(step)});
+                panels->push_back({7, y, width + 6, chatTall});
             }
-            y -= step;
         };
         auto line = [&](const std::string &text, recomp::text::Color colour) {
-            std::vector<std::string> lines;
-            std::string rest = text;
-            while (widthOf(rest) > chatRoom && rest.size() > 1) {
-                size_t cut = rest.size();
-                while (cut > 1 && widthOf(rest.substr(0, cut)) > chatRoom) {
-                    cut--;
-                }
-                const size_t space = rest.rfind(' ', cut);
-                if (space != std::string::npos && space > cut / 2) {
-                    cut = space;
-                }
-                lines.push_back(rest.substr(0, cut));
-                rest = "  " + rest.substr(cut < rest.size() && rest[cut] == ' ' ? cut + 1 : cut); // (set in a little)
-            }
-            lines.push_back(rest);
-            for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
-                one(*it, colour);
+            const int in = 2 * overlay::CharWidth(chatSize);
+            const std::vector<std::string> lines = overlay::Lines(text, chatSize, overlay::Width(text, chatSize) <= chatRoom ? chatRoom : chatRoom - in);
+            for (size_t n = lines.size(); n-- > 0;) {
+                one((n ? "  " : "") + lines[n], colour);
             }
         };
         // (and under them, what the keys and buttons are: while a line is typed, and for a while as a match begins)
 #ifdef __ANDROID__
-        const char *open = FeatureOn("keyboard_only") ? "Chat: tap CHAT" : "Chat: tap CHAT (or a gamepad's right stick click)";
+        const char *open = !RightStickShortcut() ? "Chat: tap CHAT" : "Chat: tap CHAT (or a gamepad's right stick click)";
         const char *keys = "Enter: send   CHAT or Back: cancel";
 #else
-        const bool keysOnly = FeatureOn("keyboard_only");
+        const bool keysOnly = !RightStickShortcut();
         const char *open = keysOnly ? "Chat: T" : "Chat: T, or a gamepad's right stick click";
         const char *keys = keysOnly ? "Enter: send   Esc: cancel" : "Enter: send   Esc or right stick click: cancel";
 #endif
@@ -2902,29 +3476,47 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
                 const std::string name = net->MachineName(other);
                 const std::string who = name.empty() ? (other == 0 ? recomp::Tr("The host") : recomp::Tr("The other player")) : name;
                 const std::string text = recomp::i18n::TrFormat("{} is changing their settings", {who});
-                const float width = recomp::text::TextWidth(text.c_str(), 1);
+                const float width = overlay::WordsWidth(text.c_str(), 1);
                 const float x = (W - width) / 2, top = H / 2.0f - 40;
                 canvas.Fill(x - 6, top - 4, width + 12, 16, {20, 22, 30, 235});
-                canvas.Text(x, top, 1, 0, {255, 210, 80, 255}, text.c_str());
+                overlay::Words(canvas, x, top, 1, {255, 210, 80, 255}, text.c_str());
                 if (panels) {
                     panels->push_back({static_cast<int>(x) - 6, static_cast<int>(top) - 4, static_cast<int>(width) + 13, 16});
                 }
             }
         }
     }
-    // The FPS counter (Display): the frames handed to the screen a second (Port::FrameShown), in the small letters
-    if (notices && FeatureOn("fps_counter")) {
+    // The FPS counter (Display): the frames handed to the screen a second (Port::FrameShown)
+    if (notices && FeatureOn("fps_counter") && cornerSaid[0].empty()) { // (Network stats' Corner has it)
         const recomp::text::Canvas canvas{px, W, H};
         char text[16];
         snprintf(text, sizeof(text), "%.0f FPS", fps.rate);
-        const float width = recomp::text::SmallTextWidth(text, 1) - 1;
-        const float x = W - 3 - width;
-        canvas.Fill(x - 2, fpsY, width + 4, 7, {20, 22, 30, onlineOpacity.panel});
-        canvas.SmallText(x, fpsY + 1, 1, {255, 255, 255, onlineOpacity.ink}, text);
+        const overlay::Size size = OverlaySize();
+        const int width = overlay::Width(text, size), tall = overlay::LineHeight(size), x = W - 4 - width;
+        canvas.Fill(static_cast<float>(x - 3), fpsY, static_cast<float>(width + 6), static_cast<float>(tall), {20, 22, 30, lineOpacity.panel});
+        overlay::Draw(canvas, static_cast<float>(x), fpsY, size, {255, 255, 255, lineOpacity.ink}, text);
         if (panels) {
-            panels->push_back({static_cast<int>(x) - 2, static_cast<int>(fpsY), static_cast<int>(width) + 5, 7});
+            panels->push_back({x - 3, static_cast<int>(fpsY), width + 6, tall});
         }
-        fpsY += 10;
+        fpsY += static_cast<float>(tall + 1);
+    }
+    // The Frame time graph (Display; recomp-common/frame_time.h), under it
+    if (notices && FeatureOn("frame_time_graph")) {
+        using Graph = recomp::FrameTimeGraph;
+        const int x = W - 1 - Graph::kSmallWidth;
+        // (recomp-common's graph, its words in the smallest of the overlay's sizes in place of its own smaller letters)
+        constexpr int kGraph = 21; // (the rows of the graph, the words' under them)
+        const recomp::text::Canvas canvas{px, W, H};
+        const int top = static_cast<int>(fpsY);
+        frameTime.DrawSmall({px, W, std::min(H, top + kGraph)}, static_cast<float>(x), static_cast<float>(top), onlineOpacity.panel, onlineOpacity.ink);
+        const int foot = top + kGraph, wordsTall = overlay::LineHeight(overlay::Size::Small);
+        canvas.Fill(static_cast<float>(x), static_cast<float>(foot), Graph::kSmallWidth, static_cast<float>(wordsTall), {20, 22, 30, onlineOpacity.panel});
+        overlay::Draw(canvas, static_cast<float>(x + 2), static_cast<float>(foot), overlay::Size::Small, {255, 255, 255, lineOpacity.ink},
+                      frameTime.Words((Graph::kSmallWidth - 4) / overlay::CharWidth(overlay::Size::Small), Graph::kSmallWidth - 4));
+        if (panels) {
+            panels->push_back({x, static_cast<int>(fpsY), Graph::kSmallWidth, kGraph + wordsTall});
+        }
+        fpsY += static_cast<float>(kGraph + wordsTall + 3);
     }
     // The speedrun timer (Display; run_timer.h), under it: white while it counts, yellow stopped with a time to read,
     // grey before it has any. Not one of the notices: a video of a run has its time on it.
@@ -2933,30 +3525,32 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
         const uint64_t now = static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch() / std::chrono::nanoseconds(1));
         const RunTimer::Clock clock = FeatureValue("speedrun_timer") == 2 ? RunTimer::Clock::Game : RunTimer::Clock::Real;
         const std::string text = RunTimer::Text(timer.Hundredths(clock, now, Machine::kFramesPerSecond));
-        const float width = recomp::text::TextWidth(text.c_str(), 1);
-        const float x = W - 5 - width;
+        const overlay::Size size = OverlaySize();
+        const int width = overlay::Width(text, size), tall = overlay::LineHeight(size), x = W - 4 - width;
         recomp::text::Color colour = timer.Running() ? recomp::text::Color{255, 255, 255, 255}
                                      : timer.Clear() ? recomp::text::Color{150, 150, 160, 255}
                                                      : recomp::text::Color{255, 210, 80, 255};
-        colour.a = onlineOpacity.ink;
-        canvas.Fill(x - 3, fpsY - 2, width + 6, 12, {20, 22, 30, onlineOpacity.panel});
-        canvas.Text(x, fpsY, 1, 0, colour, text.c_str());
+        colour.a = lineOpacity.ink;
+        canvas.Fill(static_cast<float>(x - 3), fpsY, static_cast<float>(width + 6), static_cast<float>(tall), {20, 22, 30, lineOpacity.panel});
+        overlay::Draw(canvas, static_cast<float>(x), fpsY, size, colour, text);
         if (panels) {
-            panels->push_back({static_cast<int>(x) - 3, static_cast<int>(fpsY) - 2, static_cast<int>(width) + 7, 12});
+            panels->push_back({x - 3, static_cast<int>(fpsY), width + 6, tall});
         }
     }
     // (online: the menu (Port::OpenOnlineMenu), in the middle, over the game, which goes on; the port's own, not the
-    // readout, which the game's sources set every frame. Esc's question when there is no match to choose for (watching,
-    // --net-arcade's wait: whether to stop hosting, the game stopped meanwhile)
+    // readout, which the game's sources set every frame. Esc's question when there is no match to choose for
+    // (--net-arcade's wait: whether to stop hosting, the game stopped meanwhile)
     if (net && menu.OnlineOpen() && notices && menu.Compact()) { // (the window look: over it, frontend_sdl.cpp)
-        menu.Draw(px, W, H);
+        if (!onlinePanel(px, W, H)) {
+            menu.Draw(px, W, H);
+        }
         if (panels) {
             panels->push_back({0, 0, W, H});
         }
     } else if (net && leaving) {
         const recomp::text::Canvas canvas{px, W, H};
         const bool hosting = connecting;
-        const char *question = net->Watching() ? "Stop watching?" : hostedFromMenu ? "Leave the match?" : hosting ? "Stop hosting and quit?" : "Leave the match?";
+        const char *question = hostedFromMenu ? "Leave the match?" : hosting ? "Stop hosting and quit?" : "Leave the match?";
         const char *confirm = hostedFromMenu ? "Confirm (A, Enter): play alone" : hosting ? "Confirm (A, Enter): quit" : "Confirm (A, Enter): leave";
         const struct {
             const char *text;
@@ -2966,10 +3560,11 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
                      {"Back (B, Backspace, Esc): stay", {255, 255, 255, 255}}};
         float y = H / 2.0f - 30;
         for (const auto &line : lines) {
-            const float width = recomp::text::TextWidth(line.text, 1);
+            const char *translated = recomp::Tr(line.text);
+            const float width = overlay::WordsWidth(translated, 1);
             const float x = (W - width) / 2;
             canvas.Fill(x - 6, y - 4, width + 12, 16, {20, 22, 30, 235});
-            canvas.Text(x, y, 1, 0, line.colour, line.text);
+            overlay::Words(canvas, x, y, 1, line.colour, translated);
             if (panels) {
                 panels->push_back({static_cast<int>(x) - 6, static_cast<int>(y) - 4, static_cast<int>(width) + 13, 16});
             }
@@ -3288,6 +3883,13 @@ std::string Port::PlayerFolder() const {
 
 // Side art's pictures (side_art.h): side-art/ in the folder the saves are in (beside the program's own folder when
 // there is none: a run of the program by itself)
+const char *Port::SideArtLines() {
+#ifdef GAME_SIDE_ART_LINES
+    return GAME_SIDE_ART_LINES;
+#else
+    return "";
+#endif
+}
 std::string Port::SideArtFolder() const {
     return PlayerFolder() + "side-art";
 }
@@ -3337,7 +3939,7 @@ bool Port::Screenshot() {
     const std::string path = folder + name + ".png";
     if (!WritePng(path.c_str(), shown.data(), static_cast<uint32_t>(ShownWidth()), Video::kHeight)) {
         fprintf(stderr, "screenshot: could not write %s\n", path.c_str());
-        shotSaid = "SCREENSHOT NOT SAVED";
+        shotSaid = recomp::Tr("SCREENSHOT NOT SAVED");
         shotTicks = kSpeedTicks;
         return false;
     }
@@ -3375,6 +3977,44 @@ static std::string SceneName() {
 void Port::SaveScene() {
     shotSaid = SaidOfScene(scene.Save(*machine, PlayerFolder() + "exports/scenes/", SceneName()));
     shotTicks = kSpeedTicks;
+}
+
+void Port::OpenView3D() {
+    if (net) {
+        menu.Note(recomp::Tr("Not during an online match.")); // (the game goes on there: it cannot wait)
+        return;
+    }
+    EarlySettle();
+    SceneExport::Scene now;
+    if (!SceneExport::Take(*machine, now)) {
+        menu.Note(recomp::Tr("NO SCENE TO SAVE YET"));
+        return;
+    }
+    view3d.photo = [this](const std::vector<uint32_t> &pixels, int width, int height) { return SavePhoto(pixels, width, height); };
+    view3d.Open(std::move(now), Turned());
+}
+
+void Port::Play3D(bool on) {
+    if (on && !net) {
+        view3d.Play();
+    } else {
+        view3d.Stop();
+    }
+    menu.playing3d = view3d.Playing();
+}
+
+std::string Port::SavePhoto(const std::vector<uint32_t> &pixels, int width, int height) {
+    const std::string folder = PlayerFolder() + "screenshots/";
+    SDL_CreateDirectory(folder.c_str());
+    const std::string base = SceneName() + " 3D";
+    std::string name = base;
+    for (int n = 2; std::filesystem::exists(TextPath(folder + name + ".png")); n++) {
+        name = base + " " + std::to_string(n);
+    }
+    if (!WritePng((folder + name + ".png").c_str(), pixels.data(), static_cast<uint32_t>(width), static_cast<uint32_t>(height))) {
+        return recomp::Tr("SCREENSHOT NOT SAVED");
+    }
+    return "screenshots/" + name + ".png";
 }
 
 void Port::SceneClip() {
@@ -3580,6 +4220,14 @@ void Port::ReplayKeep(const uint16_t *pressed) {
 // Rewind and the practice point (port.h, docs/PRACTICE.md): never online, nor for a spectator
 bool Port::RewindOn() const {
     return FeatureOn("rewind") && !net && !opt.rollbackTest && !matches.playing; // (a replay has its own: MatchTick)
+}
+int Port::RewindCountdownSeconds() const {
+    static constexpr int kSeconds[] = {0, 1, 3, 5};
+    return kSeconds[std::clamp(FeatureValue("rewind_countdown"), 0, 3)];
+}
+int Port::RewindCountdownLeft() const {
+    const uint64_t now = NowNs();
+    return rewind.countEnds && rewind.countEnds > now ? static_cast<int>((rewind.countEnds - now + 999999999ull) / 1000000000ull) : 0;
 }
 bool Port::PracticeOn() const {
     return FeatureOn("practice_point") && !net && !opt.rollbackTest && !matches.playing;
@@ -3917,10 +4565,31 @@ bool Port::SaveState(const std::string &path, std::string &error) {
     if (TheGame().state) {
         TheGame().state(ar);
     }
-    if (!WriteFile(path, data.data(), data.size())) {
+    std::vector<uint8_t> packed;
+    if (!PackState(data, packed) || !WriteFile(path, packed.data(), packed.size())) {
         error = "cannot write " + path;
         return false;
     }
+    // (beside it, what the menu says of the slot: the fighters, and the picture as the player sees it)
+    std::string where;
+    if (TheGame().fighterName) {
+        const char *one = TheGame().fighterName(0), *two = TheGame().fighterName(1);
+        where = one ? one : "";
+        if (two && *two) {
+            where += (where.empty() ? "" : " vs ") + std::string(two);
+        }
+    }
+    std::vector<uint32_t> shown;
+    {
+        const int ticks = shotTicks;
+        shotTicks = 0; // (the notices are not in the slot's picture)
+        shooting = true;
+        Shown(shown);
+        shooting = false;
+        shotTicks = ticks;
+    }
+    const int across = ShownWidth();
+    recomp::slots::Write(path, where, shown.data(), across, Video::kHeight, across, recomp::slots::Pixels::Abgr);
     return true;
 }
 
@@ -3972,6 +4641,10 @@ bool Port::LoadState(const std::string &path, std::string &error) {
     std::vector<uint8_t> data;
     if (!ReadFile(path, data)) {
         error = "cannot read " + path;
+        return false;
+    }
+    if (!UnpackState(data)) {
+        error = path + " is not a state this build wrote";
         return false;
     }
     Archive ar(data, false);
@@ -4028,8 +4701,16 @@ void Port::MusicTest() {
     }
     const uint16_t song = songs[musicTestIndex++];
     uint8_t command[16] = {static_cast<uint8_t>(song >> 8), static_cast<uint8_t>(song), 0, 0, 0, 0, 0, 0x10};
-    memcpy(shared, command, 15);
-    shared[0x00F] = 0;
+    if (PackMusic()) {
+        // (CPS+ 2.0: posted as the 68000 posts it, through the mailbox's bus path, so the session hears it)
+        const uint32_t home = cpsplus2::default_mailbox(machine->CpsPlusFamily());
+        for (int n = 0; n < 16; n++) {
+            machine->Write8(home + 1 + 2 * n, command[n]);
+        }
+    } else {
+        memcpy(shared, command, 15);
+        shared[0x00F] = 0;
+    }
     musicTestAt = machine->frame;
     musicTestHeard = 0;
 }
@@ -4191,6 +4872,7 @@ void Port::KeepState(std::vector<uint8_t> &data) {
 }
 
 void Port::PutBackState(const std::vector<uint8_t> &data) {
+    rewind.countEnds = 0; // (the game taken somewhere else: no countdown after rewind to wait out; RewindTick starts its own after)
     std::vector<uint8_t> &from = const_cast<std::vector<uint8_t> &>(data); // (an Archive that reads does not change it)
     Archive ar(from, false);
     machine->Serialize(ar);
@@ -4209,6 +4891,7 @@ void Port::Step(const uint16_t *players) {
     ApplyBoardOptions(*machine);
     ApplyCheats();
     if (TheGame().beforeFrame) {
+        model::PanelOnPicture(PanelOnPicture());
         TheGame().beforeFrame(*machine);
     }
     // (the zoom by distance leaves the game's panel where it is: the frame drawn with it apart, zoom.h)
@@ -4218,7 +4901,9 @@ void Port::Step(const uint16_t *players) {
     if (scores.Any() && ScoresOn()) {
         scores.BeforeFrame(); // (the kept ranking in place of the one the game has just made: runtime/score_table.h)
     }
+    CpsPlusKeep();
     machine->RunFrame();
+    CpsPlusSeen();
     // (for tests, CPS2RECOMP_COURT_LOG=1: where the Ball battle is looked at through a frame (Port::Framed: the 4:3 picture of a
     // wider court), the picture it is made from, the one without the panel, must have the fighters in it: how many pixels it
     // differs in from the game's own picture, but for the panel's pixels; tools/check_online.sh)
@@ -4642,7 +5327,16 @@ void Port::LagPressed(uint64_t ns) {
     }
 }
 
-void Port::FrameShown(uint64_t ns) {
+void Port::FrameShown(uint64_t ns, uint64_t workNs) {
+    if (workNs) {
+        // (Early frame starts a frame up to one before its turn, so the next comes late by the clock and is not: no gaps told)
+        const double gapMs = frameTimeAt && !FeatureOn("early_frame") ? static_cast<double>(ns - frameTimeAt) / 1e6 : 0;
+        frameTime.Frame(static_cast<double>(workNs) / 1e6, 1000.0 / Machine::kFramesPerSecond, gapMs);
+        frameTimeAt = ns;
+    } else {
+        frameTime.Frame(0, 0);
+        frameTimeAt = 0;
+    }
     if (!fps.from || ns < fps.from) {
         fps.from = ns;
         fps.frames = 0;
@@ -4777,6 +5471,10 @@ void Port::HearChat() {
         AddChat((name.empty() ? (net->Machines() > 2 ? "Player " + std::to_string(net->Player(machine, 0) + 1) : "Them") : name) + ": " + line,
                         tick + kChatTicks, false);
     }
+    if (net && !connecting && !net->Watching() && net->SpectatorCount() != spectatorsLast) {
+        spectatorsLast = net->SpectatorCount();
+        spectatorsUntil = tick + 300; // (five seconds)
+    }
     while (!chat.empty() && (chat.size() > kChatLines || chat.front().until <= tick)) {
         chat.pop_front();
     }
@@ -4840,6 +5538,7 @@ namespace {
         settings.earlyFrame = FeatureOn("early_frame"); // (... and Early frame)
         settings.oneFrameLess = FeatureOn("one_frame_less"); // (... and One frame less, in the games that have it)
         settings.widescreen = FeatureSetting("widescreen"); // (the match is widescreen only when every machine has it on)
+        settings.side = std::clamp(FeatureSetting("online_side"), 0, 2); // (the side wanted: the host gives them, Netplay::Assign)
         // (the match's set, for an invitation to say: the Set format's choice, "Casual", "FT3"...)
         settings.set.clear();
         if (battle::OnlineSets()) {
@@ -4953,6 +5652,14 @@ void Port::BackToSolo(bool stillHosting) {
     ownFeatures.clear();
     zoom.Forbid(false);
     machine->SetBoardTiming(BoardTimingWanted());
+    if (cpsplus && !machine->cpsplus) {
+        // The board kept running online. Resume with the player's settings, without replaying an old cue.
+        cpsplus->reset();
+        machine->AttachCpsPlus(cpsplus.get());
+        cpsplusChoice = -1;
+        CpsPlusFollow();
+        SoundtrackFollow();
+    }
     hostedFromMenu = false;
     if (!stillHosting) {
         fprintf(stderr, "online: playing alone again\n");
@@ -5209,7 +5916,7 @@ void Port::OnlineEvent(int player, int side, const std::string &text, uint64_t e
 
 bool Port::MenuAsked() {
     if (!net || connecting || net->Watching() || tick < menuAskUntil) {
-        menuAskUntil = 0; // (waiting or watching there is no menu, only the question whether to leave)
+        menuAskUntil = 0; // (waiting there is only the question whether to leave; watching, no controls for the menu to take)
         return true;
     }
     menuAskUntil = tick + 120;
@@ -5219,13 +5926,15 @@ bool Port::MenuAsked() {
 void Port::OpenOnlineMenu() {
     leaving = false;
     menuAskUntil = 0;
-    if (!net || connecting || net->Watching()) {
-        // (watching, or a host waiting: no match to choose for, only Esc's question: Confirm leaves, Back stays)
+    if (!net || connecting) {
+        // (a host waiting: no match to choose for, only Esc's question: Confirm leaves, Back stays)
         leaving = true;
         return;
     }
     const int me = net->Local();
-    const bool host = net->Hosting(), two = net->Players() == 2;
+    // (watching: how this screen shows the match, and its sound; nothing in the menu reaches the players)
+    const bool watching = net->Watching();
+    const bool host = net->Hosting(), two = !watching && net->Players() == 2;
     const int running = OnlineSetupScan(UINT64_MAX).mode; // (the mode the host last started: 0 Versus)
     Menu::Online online;
     onlineActions.clear();
@@ -5319,6 +6028,15 @@ void Port::OpenOnlineMenu() {
                                    "Fightcade: for a game that got stuck. A mode running ends. The other player is told who "
                                    "reset it. F3 does this while playing."});
     }
+    // (this player's own buttons, at any time: the panel over this menu, which stays open, as alone; frontend_sdl.cpp)
+    for (const auto &command : TheGame().commands) {
+        if (!watching && !strcmp(command.name, "button_setup")) {
+            onlineActions.push_back([this] { buttonSetupAsked = true; });
+            online.commands.push_back({Menu::kOnlinePage, command.title,
+                                       std::string(recomp::Tr(command.description)) + " " +
+                                           recomp::Tr("The match goes on for the other player meanwhile, unless a mode is running.")});
+        }
+    }
     // A row of the game's feature, as `kind` says; a Fixed one shows its value alone, and isn't changed here
     auto row = [&](const Feature &feature, const std::string &page, OnlineRow kind, int mode, std::string title = {},
                    std::string description = {}) {
@@ -5405,9 +6123,19 @@ void Port::OpenOnlineMenu() {
         }
     }
     // (how this player's screen shows the match: the network's readings on a page of their own)
-    online.pages.push_back({"Network stats", Menu::kOnlinePage, "The ping, the input delay and the connection's readings on your screen.", true});
-    for (const char *key : {"online_stats", "online_ping", "online_link_rtt", "online_delay", "online_wait_input"}) {
-        if (const Feature *feature = FindFeature(key)) row(*feature, "Network stats", OnlineRow::Own, 0);
+    if (watching) {
+        // (a spectator's first page: what the port draws over the match. Its own ping, delay and waits are nothing here:
+        // Network stats has the match's)
+        online.tab = "Overlay";
+        online.description = "What is drawn over the match on your screen. The match goes on; the players see none of this.";
+        for (const char *key : {"online_stats", "overlay_text", "overlay_font", "online_chat_letters", "overlay_opacity", "online_hide_names", "online_hide_streak"}) {
+            if (const Feature *feature = FindFeature(key)) row(*feature, Menu::kOnlinePage, OnlineRow::Own, 0);
+        }
+    } else {
+        online.pages.push_back({"Network stats", Menu::kOnlinePage, "The ping, the input delay and the connection's readings on your screen.", true});
+        for (const char *key : {"online_stats", "online_link_rtt", "online_wait_input"}) {
+            if (const Feature *feature = FindFeature(key)) row(*feature, "Network stats", OnlineRow::Own, 0);
+        }
     }
     // (the spectators' chat: who is sent it is the host's to say; whether it shows, each player's)
     for (const char *key : {"online_chat_private", "online_mute_spectators"}) {
@@ -5416,7 +6144,7 @@ void Port::OpenOnlineMenu() {
             row(*feature, Menu::kOnlinePage, OnlineRow::Own, 0);
         }
     }
-    // (online_hide_names, online_hide_streak, online_chat_letters: the launcher's Online page alone)
+    // (online_hide_names, online_hide_streak, online_chat_letters: for a player, the launcher's Online page alone)
     // The rules the host selected before the match, shown only where they are in play: a rule that is off, or one that only
     // matters inside another that is off, is nothing to see (and nothing either player can change here)
     const bool tagOn = FindFeature(tag::kFeature) && FeatureSetting(tag::kFeature) != 0;
@@ -5478,11 +6206,19 @@ void Port::OpenOnlineMenu() {
             const std::string name = feature.name, category = feature.category;
             if (!InGameMenuRow(feature) || Netplay::MatchDecides(feature) ||
                 (feature.flags & (kFeatureOwn | kFeatureTraining | kFeatureSession | kFeatureLauncherOnly)) || category == "Online" ||
-                category == "Replays" || category == kReplayViewer || name == "rewind" || name == "practice_point" ||
+                category == "Replays" || category == kReplayViewer || name == "rewind" || name == "rewind_countdown" || name == "practice_point" ||
                 name == "court_camera" || (name.size() > 5 && name.compare(name.size() - 5, 5, "_best") == 0)) {
                 continue;
             }
             const std::string page = pageOf(feature);
+            // (watching: the picture and the sound alone, without what needs controls; the opacity is on the first page)
+            if (watching) {
+                const auto under = std::find_if(TheGame().pages.begin(), TheGame().pages.end(), [&](const Page &p) { return page == p.name; });
+                const std::string top = under != TheGame().pages.end() && *under->parent ? under->parent : page;
+                if ((top != "Display" && top != "Sound") || name == "input_lag" || name == "zoom_shortcuts" || name == "overlay_opacity" || name == "overlay_text" || name == "overlay_font") {
+                    continue;
+                }
+            }
             if (std::find(pages.begin(), pages.end(), page) == pages.end()) {
                 pages.push_back(page);
                 std::string parent = Menu::kOnlinePage, description = "Your own: only your screen and speakers change.";
@@ -5495,7 +6231,8 @@ void Port::OpenOnlineMenu() {
                 if (page == kInputLatencyPage) description = "Run-ahead and early frame: yours alone, on your machine. The other player's game is the same.";
                 online.pages.push_back({page, parent, description, true});
             }
-            row(feature, page, OnlineRow::Own, 0, {}, std::string(recomp::Tr(feature.description)) + " " + recomp::Tr("Yours alone: the other player's isn't changed."));
+            row(feature, page, OnlineRow::Own, 0, {},
+                watching ? std::string() : std::string(recomp::Tr(feature.description)) + " " + recomp::Tr("Yours alone: the other player's isn't changed."));
         }
     }
     online.value = [this](size_t row) {
@@ -5529,6 +6266,10 @@ void Port::OpenOnlineMenu() {
     online.leave = net->Hosting() && hostedFromMenu ? "Leave the match (play alone)" : "Leave the match";
     online.leaveDescription = net->Hosting() && hostedFromMenu ? "Ends the match for both: your own game comes back, still hosted."
                                                                : "Ends the match for both players.";
+    if (watching) {
+        online.leave = "Stop watching";
+        online.leaveDescription = "The match goes on without you. You can watch it again from the lobby.";
+    }
     menu.OpenOnline(std::move(online));
 }
 
@@ -5729,9 +6470,18 @@ void Port::Matched() {
     onlineChanged = false;
     net->BeginSet();
     chatHintUntil = tick + kChatTicks;
+    spectatorsLast = 0;
+    spectatorsUntil = 0;
     // (widescreen turned off for the match: said, so that the 4:3 picture is not taken for a fault)
     if (net->WidescreenOff()) {
         AddChat(recomp::Tr("Widescreen is off for this match: it is on only when every player has it on."), tick + kChatTicks, false);
+    }
+    // (this player wanted a side and hasn't it: the other wanted it too, and the host picked at random, Netplay::Assign)
+    if (const int wanted = net->SideWanted(); wanted && !net->Watching() && net->SidesByPreference() && net->Players() == 2 &&
+                                              net->People(net->Local()) == 1 && net->Player(net->Local(), 0) != wanted - 1) {
+        AddChat(recomp::Tr(wanted == 1 ? "Both players wanted player 1, so the sides were picked at random: you're player 2."
+                                       : "Both players wanted player 2, so the sides were picked at random: you're player 1."),
+                tick + kChatTicks, false);
     }
     // (the host's player, playing while it waited, is in already; the joining side is told so in the welcome)
     cameIn = net->Watching() || (net->Arcade() && cameIn);
@@ -5756,6 +6506,7 @@ void Port::Matched() {
         opt.eepromPath.clear(); // (the board settings are the host's, for this match: the player's own are left as they are)
     }
     machine->SetBoardTiming(BoardTimingWanted());
+    CpsPlusOff("online play");
     SoundtrackFollow();
     matches.wasFighting = true; // (a fight of the host's own, played while it waited, is not the match's: match_replay.h)
 }
@@ -5861,13 +6612,15 @@ void Port::RunFrame() {
         machine->cpu.callLog = frame >= g_callFrom && frame <= g_callTo ? LogCall : nullptr;
     }
     ClearSpareRan();
+    CpsPlusFollow();
     SoundtrackFollow();
     machine->SetBoardTiming(BoardTimingWanted());
     if (!opt.moviePlay.empty() && playMovie.fromTitle && frame == 0 && machine->frame == 0) {
         // (an online match's record, begun at the title: the board's reset taken there first, as the match was)
         OnlineSkipIntro();
     }
-    if (!opt.moviePlay.empty()) {
+    // (with a movie and made-up play both, the movie plays up to the made-up play's first frame: a check's way into a fight)
+    if (!opt.moviePlay.empty() && !(opt.autoPlay && frame >= opt.autoFrom)) {
         // (the change at this frame or the last before it: the same as each change in turn, and right after the
         // frame count goes back, rewind's or the practice point's)
         auto it = playMovie.changes.upper_bound(frame);
@@ -5912,12 +6665,42 @@ void Port::RunFrame() {
     }
     // (tests: --menu FRAME:KEYS[:shot.png]: the menu opened at that frame and those buttons pressed in it:
     // u d l r, a for a button, b for Back, q and e for the tab before and after, x for an option's default, h for a
-    // hotkey, k to give it F3 then, c to close the menu and press F3 in the game, which says what it did on stderr)
+    // hotkey, k to give it F3 then, c to close the menu and press F3 in the game, which says what it did on stderr; the
+    // Controls tab's listening given W (w), Esc (n), Backspace (z), a gamepad's South button (g), its bindings written to
+    // the settings and the result on stderr)
     if (!opt.menuTest.empty() && strtoull(opt.menuTest.c_str(), nullptr, 10) == frame) {
+        if (!menu.controls) {
+            static const port::BoundTable &table = port::MakeBoundTable(port::GamePlayers(), port::GameButtons(), InCollection());
+            static port::Bindings bindings = opt.settingsPath.empty() ? recomp::DefaultBindings(table.table)
+                                                                     : port::LoadBindings(opt.settingsPath, table);
+            static port::Controls testControls(bindings, table, opt.settingsPath);
+            menu.controls = &testControls;
+        }
         const auto MenuTestKey = [this](char key) {
             SDL_Event f3{};
             f3.type = SDL_EVENT_KEY_DOWN;
             f3.key.scancode = SDL_SCANCODE_F3;
+            SDL_Event bind{};
+            bind.type = SDL_EVENT_KEY_DOWN;
+            switch (key) {
+            case 'w': bind.key.scancode = SDL_SCANCODE_W; break;
+            case 'n': bind.key.scancode = SDL_SCANCODE_ESCAPE; break;
+            case 'z': bind.key.scancode = SDL_SCANCODE_BACKSPACE; break;
+            case 'g':
+                bind.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+                bind.gbutton.button = SDL_GAMEPAD_BUTTON_SOUTH;
+                break;
+            case 'j': // (the left stick pushed up: an arcade stick's lever, as SDL reads many)
+                bind.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+                bind.gaxis.axis = SDL_GAMEPAD_AXIS_LEFTY;
+                bind.gaxis.value = -32768;
+                break;
+            default: break;
+            }
+            if (key == 'w' || key == 'n' || key == 'z' || key == 'g' || key == 'j') {
+                fprintf(stderr, "controls: %s\n", menu.BindListen(bind) ? "taken" : "not listening");
+                return Menu::Action::None;
+            }
             switch (key) {
             case 'h': return menu.Press(recomp::kMenuHotkey);
             case 'k': menu.HotkeyListen(f3, [](recomp::Hotkey) { return std::string(); }); return Menu::Action::None;
@@ -5942,9 +6725,18 @@ void Port::RunFrame() {
                 MenuAct(MenuTestKey(key));
             }
             if (second != std::string::npos) {
+                // (as the window has it: the menu at the screen's size over the picture; compact, on the picture itself)
                 std::vector<uint32_t> pixels;
-                Shown(pixels);
-                WritePng(opt.menuTest.substr(second + 1).c_str(), pixels.data(), static_cast<uint32_t>(ShownWidth()), Video::kHeight);
+                uint32_t width = static_cast<uint32_t>(ShownWidth()), height = Video::kHeight;
+                if (menu.OnlineOpen() && !menu.Compact()) {
+                    int wantWidth = 0, wantHeight = 0;
+                    if (const char *size = getenv("CPS2RECOMP_MENU_SIZE")) sscanf(size, "%dx%d", &wantWidth, &wantHeight);
+                    MenuPicture(pixels, width, height, wantWidth, wantHeight);
+                    menu.Draw(pixels.data(), static_cast<int>(width), static_cast<int>(height));
+                } else {
+                    Shown(pixels);
+                }
+                WritePng(opt.menuTest.substr(second + 1).c_str(), pixels.data(), width, height);
             }
             opt.menuTest.clear();
         }
@@ -6242,6 +7034,11 @@ void Port::RunFrame() {
         Shown(shown);
         WritePng(shot, shown.data(), ShownWidth(), Video::kHeight);
     }
+    if (opt.windowShotEvery && frame % opt.windowShotEvery == 0 && frame >= opt.shotsFrom) {
+        char shot[512];
+        snprintf(shot, sizeof(shot), "%s%06llu.png", opt.windowShotPrefix.c_str(), static_cast<unsigned long long>(frame));
+        WindowShot(shot);
+    }
     // (--video gpu-check: the frame the GPU kept, drawn with the readouts over it, as the window would show it, against
     // the CPU's picture with the readouts: gpu_picture.h)
     if (g_gpuPicture && g_gpuPicture->CanDrawKept() && !PictureMade()) {
@@ -6262,6 +7059,8 @@ void Port::Finish() {
     if (net && !connecting) {
         net->Leave();
         net->Report(true);
+    } else if (net && !net->Hosting()) {
+        net->Leave(); // (gone before the match began: the host told, rather than left to notice)
     }
     if (hashFile) {
         fclose(hashFile);
@@ -6356,6 +7155,9 @@ std::string MenuTextList() {
     };
     const Game &game = TheGame();
     for (const Feature &f : game.features) {
+        if (f.flags & kFeatureHidden) {
+            continue;
+        }
         add(f.category);
         add(f.title);
         add(f.description);
@@ -6391,21 +7193,23 @@ std::string LauncherFeatureList() {
     }
     RegisterPortFeatures();
     std::vector<recomp::FeatureInfo> list = FeatureList();
-    // (nor are the ones whose switch is on the launcher's first page: game.h, kFeatureFirstPage)
-    list.erase(std::remove_if(list.begin(), list.end(), [](const recomp::FeatureInfo &f) { return f.flags & kFeatureFirstPage; }), list.end());
+    // (nor are the ones whose switch is on the launcher's first page: game.h, kFeatureFirstPage; nor what is nobody's to choose, kFeatureHidden)
+    list.erase(std::remove_if(list.begin(), list.end(), [](const recomp::FeatureInfo &f) { return f.flags & (kFeatureFirstPage | kFeatureHidden); }), list.end());
     // (what the launcher shows, all else being the in-game menu's alone: what has to be set before the game starts,
     // recomp-common settings.h's kFeatureLauncher. The board's own settings are its own card on the game's page, and
     // Keyboard only is on the Controllers page: launcher/src/description.cpp)
     static const char *const kInLauncher[] = {
-        "window_size", "display_drawn", "display_vsync", "display_borderless", "overlay_opacity",                //  the window and how it is drawn
+        "window_size", "display_drawn", "display_vsync", "display_borderless", "overlay_opacity", "overlay_text", "overlay_font", // the window and how it is drawn
         "crt_output", "crt_display",                                                 // the arcade monitor's mode
-        "online_first_to", "online_unlisted", "online_host_delay", "online_people",   // set before hosting
+        "online_first_to", "online_unlisted", "online_host_delay", "online_people", "online_side", // set before hosting or joining
         "online_chat_private", "online_mute_spectators",              // the spectators' chat (and the match's menu)
         "online_hide_names", "online_hide_streak", "online_chat_letters", // how a match shows (port/menu.cpp: launcher only)
-        "online_ping", "online_stats", "online_link_rtt", "online_delay", "online_wait_input",  // the match's readouts (and its own menu)
+        "online_stats", "online_link_rtt", "online_wait_input",  // the match's readouts (and its own menu)
         // (set once: the in-game menu leaves them to the launcher, port/menu.cpp's InGameMenu)
         "socd", "slowdown", "hidden_characters", "skip_intro", "export_svg", "video_size", "video_replay", "scene_clip_length",
         "model_export_size",
+        // (in the menu as well: the shaders folder, and which of the player's presets Your own is)
+        "display_shader",
     };
     for (recomp::FeatureInfo &f : list) {
         // (and a game's Advanced options: a fix for one game's own board fault, say; on its page under their own heading)
@@ -6465,6 +7269,8 @@ void Usage() {
             "  --headless             no window, no sound, as fast as it goes\n"
             "  --frames N             stop after N frames\n"
             "  --shot-every N:PFX     write PFX<frame>.png every N frames (--shots-from F: from frame F on)\n"
+            "  --window-shots N:PFX   (with --headless) the picture 1080 lines tall in the arcade's shape, the model viewer's\n"
+            "                         panel on it as a window shows it, as PFX<frame>.png every N frames\n"
             "  --hash-log FILE        a line per frame with a hash of the game's state\n"
             "  --hash-picture         ... of the picture only (to compare runs whose timing is not the same)\n"
             "  --hash-no-picture      ... of all but the picture (--rollback-test then draws only the frames shown)\n"
@@ -6474,6 +7280,9 @@ void Usage() {
             "  --hash-no-sound        ... and without the sound side, as online play's (to compare a match's --record)\n"
             "  --hash-game            ... without the Z80 and its own memory (to compare --sound driver and z80)\n"
 "  --renderer sdl|gpu     how the picture gets to the window: SDL's GPU API unless said (or not there)\n"
+            "  --play-3d              (a window) Play in 3D from the start\n"
+            "  --view3d-test PREFIX   (headless) the run's last picture's View in 3D, drawn by the GPU with no window:\n"
+            "                         PREFIX-front.png, -parts.png, -layers.png, -list.png, -play.png (--present-size as below)\n"
             "  --present-test F.png   (headless) the run's last picture drawn by the GPU path, no window, as the\n"
             "                         Display page has it (896x672 at 4:3)\n"
             "  --present-size WxH     ... in a window this big\n"
@@ -6484,7 +7293,7 @@ void Usage() {
             "                         j/J HEX then hold player 1's / 2's controls to work its viewer; PmX/Y,\n"
             "                         PdX/Y, PuX/Y and PwN the mouse: moved, pressed, let go, the wheel\n"
             "  --record FILE          record an input movie\n"
-            "  --auto SEED[:FROM[:N]] made-up input (from frame FROM; for N players, 2 unless said)\n"
+            "  --auto SEED[:FROM[:N]] made-up input (from frame FROM, a --movie up to it; for N players, 2 unless said)\n"
             "  --rollback-test SEED   each frame run as online play's rollback would: the other players' controls late\n"
             "                         and guessed, and the frames guessed wrong run again (--hash-log must not change)\n"
             "  --early-test           what is pressed together first run with a part of it, then again with all, as Early\n"
@@ -6636,6 +7445,11 @@ bool ParseArgs(int argc, char **argv, port::Options &o) {
             const size_t colon = v.find(':');
             o.shotEvery = strtoull(v.c_str(), nullptr, 10);
             o.shotPrefix = colon == std::string::npos ? "shot_" : v.substr(colon + 1);
+        } else if (a == "--window-shots") {
+            const std::string v = next();
+            const size_t colon = v.find(':');
+            o.windowShotEvery = strtoull(v.c_str(), nullptr, 10);
+            o.windowShotPrefix = colon == std::string::npos ? "window_" : v.substr(colon + 1);
         } else if (a == "--hash-log") {
             o.hashLog = next();
         } else if (a == "--hash-no-sound") {
@@ -6652,6 +7466,10 @@ bool ParseArgs(int argc, char **argv, port::Options &o) {
             o.hashPicture = true;
         } else if (a == "--renderer") {
             o.renderer = next();
+        } else if (a == "--play-3d") {
+            o.play3d = true;
+        } else if (a == "--view3d-test") {
+            o.view3dTest = next();
         } else if (a == "--present-test") {
             o.presentTest = next();
         } else if (a == "--present-size") {
@@ -6837,53 +7655,6 @@ bool ParseArgs(int argc, char **argv, port::Options &o) {
     return true;
 }
 
-// The game's program opened by itself, with nothing to say what to play (a double click on it rather than on
-// the launcher): the launcher beside it is started instead, straight into the game if the player has chosen
-// their ROM set in it before (its --play), or at its first page to choose one. The launcher is the game's own, or
-// the collection's (cps2recomp-launcher: then at this game's page, or --play ID). True: it was started.
-#ifndef __ANDROID__
-bool StartLauncher() {
-    const char *base = SDL_GetBasePath();
-    if (!base) {
-        return false;
-    }
-    const char *kExe = port::kExeSuffix;
-    std::string launcher = std::string(base) + GAME_ID "-launcher" + kExe;
-    std::error_code missing;
-    bool collection = false;
-    if (!std::filesystem::exists(launcher, missing)) {
-        launcher = std::string(base) + "cps2recomp-launcher" + kExe;
-        collection = true;
-        if (!std::filesystem::exists(launcher, missing)) {
-            return false;
-        }
-    }
-    bool setUp = false;
-    // (the launcher's own folder and file; the collection's keeps each game's file in a section of its own. In
-    // portable mode the folder is in user/ beside the launcher, as the launcher has it: recomp-common/folders.h)
-    const std::string name = recomp::FolderName(collection ? "CPS-2 Recomp" : GAME_NAME);  // (as the launcher names it)
-    std::filesystem::path folder = recomp::PortableFolder(base);
-    if (!folder.empty()) {
-        folder /= std::filesystem::u8path(name);
-    } else if (char *pref = SDL_GetPrefPath("", name.c_str())) {
-        folder = pref;
-        SDL_free(pref);
-    }
-    if (!folder.empty()) {
-        recomp::Ini prefs(folder / "launcher.ini");
-        prefs.load();
-        setUp = !prefs.get(collection ? "game." GAME_ID : "game", "rom").empty();
-    }
-    const char *own[] = {launcher.c_str(), setUp ? "--play" : nullptr, nullptr};
-    const char *theirs[] = {launcher.c_str(), setUp ? "--play" : "--page", GAME_ID, nullptr};
-    SDL_Process *process = SDL_CreateProcess(collection ? theirs : own, false);
-    if (!process) {
-        return false;
-    }
-    SDL_DestroyProcess(process); // (only SDL's record of it: the launcher goes on)
-    return true;
-}
-#endif
 
 // --make-side-art FOLDER (side_art.h): the run is the moments': headless and silent, from the power on with the board
 // as a new one has it and no settings of the player's, widescreen off, the moments' features and controls (a movie
@@ -7112,7 +7883,7 @@ int main(int argc, char **argv) {
 #ifdef __ANDROID__
     port::StartOnAndroid();
 #else
-    if (argc == 1 && StartLauncher()) {
+    if (recomp::StartLauncher(argc, GAME_ID, "cps2recomp-launcher")) {
         return 0;
     }
 #endif
@@ -7264,6 +8035,7 @@ int main(int argc, char **argv) {
             if (static const char *shots = getenv("CPS2RECOMP_TICK_SHOTS"); shots) {
                 static const uint64_t until = getenv("CPS2RECOMP_TICK_SHOTS_TO") ? strtoull(getenv("CPS2RECOMP_TICK_SHOTS_TO"), nullptr, 10) : 0;
                 std::vector<uint32_t> shown;
+                p.FrameShown(port::NowNs(), port::NowNs() - workFrom); // (the FPS counter's and the Frame time graph's)
                 p.Shown(shown);
                 char path[512];
                 snprintf(path, sizeof(path), "%s%06llu.png", shots, static_cast<unsigned long long>(p.tick));
@@ -7294,6 +8066,10 @@ int main(int argc, char **argv) {
                 sound.insert(sound.end(), p.machine->audio.begin(), p.machine->audio.end());
             }
             bool musicFresh = false;
+            if (p.PackMusic()) {
+                p.machine->TakeMusic(musicMade); // (CPS+ 2.0: the recording made with this sound; Custom soundtrack's instead while it plays)
+                musicFresh = !p.soundtrackOn;
+            }
             if ((!p.opt.soundtrackDump.empty() || p.recorder.Recording()) && p.soundtrackOn) {
                 p.soundtrack.Make(p.machine->soundtrack.state, !FastForward(), musicMade);
                 musicFresh = true;
@@ -7301,11 +8077,11 @@ int main(int argc, char **argv) {
             if (p.recorder.Recording()) {
                 const std::vector<int16_t> &made = p.machine->audio;
                 p.VideoFrame(made.data(), made.size() / 2, musicFresh ? musicMade.data() : nullptr, musicFresh ? musicMade.size() / 2 : 0,
-                             p.soundtrack.Rate());
+                             p.MusicRate());
             }
-            if (!p.opt.soundtrackDump.empty() && p.soundtrackOn) {
+            if (!p.opt.soundtrackDump.empty() && (p.soundtrackOn || p.PackMusic())) {
                 // (silence where nothing plays, so that the file's time is the game's; at the first song's rate)
-                musicRate = musicRate ? musicRate : (musicMade.empty() ? 0 : p.soundtrack.Rate());
+                musicRate = musicRate ? musicRate : (musicMade.empty() ? 0 : p.MusicRate());
                 const size_t due = musicRate ? static_cast<size_t>(p.frame * (musicRate / Machine::kFramesPerSecond)) * 2 : 0;
                 if (music.size() + musicMade.size() < due) {
                     music.resize(due - musicMade.size());
@@ -7313,6 +8089,66 @@ int main(int argc, char **argv) {
                 music.insert(music.end(), musicMade.begin(), musicMade.end());
             }
             p.machine->audio.clear();
+        }
+        if (!p.opt.view3dTest.empty()) {
+            // (from the front, which is to be the game's own picture; turned, by parts and by the board's layers; and with
+            // the list; how long each took is on stderr)
+            const bool turned = port::Turned();
+            const int across = turned ? +Video::kHeight : p.ShownWidth(), lines = turned ? p.ShownWidth() : +Video::kHeight;
+            const int h = p.opt.presentHeight > 0 ? p.opt.presentHeight : 672;
+            const int w = p.opt.presentWidth > 0 ? p.opt.presentWidth
+                                                 : static_cast<int>(std::lround(h * port::PictureShape(across, lines, port::DisplayShape(), 4.0f / 3.0f)));
+            const SDL_FRect where = port::FitPicture(w, h, across, lines, port::DisplayShape(), port::DisplayScaling());
+            port::SceneExport::Scene scene;
+            uint64_t from = 0, best = UINT64_MAX;
+            bool good = SDL_Init(SDL_INIT_VIDEO);
+            for (int n = 0; n < 10 && good; n++) { // (the quickest of ten: what one costs, for a view that moves)
+                from = port::NowNs();
+                good = port::SceneExport::Take(*p.machine, scene);
+                best = std::min(best, port::NowNs() - from);
+            }
+            fprintf(stderr, "view3d: scene taken in %.2f ms, %zu layers, %zu parts\n", static_cast<double>(best) / 1e6,
+                    scene.layers.size(), scene.parts.size());
+            if (good) {
+                p.view3d.Open(std::move(scene), turned);
+            }
+            const struct {
+                const char *name;
+                float yaw, pitch, spread;
+                bool parts, list;
+            } kShots[] = {{"front", 0, 0, 1, true, false},
+                          {"parts", 0.6f, -0.25f, 1.5f, true, false},
+                          {"layers", -0.6f, -0.25f, 1.5f, false, false},
+                          {"list", 0.42f, -0.16f, 1, true, true}};
+            for (const auto &shot : kShots) {
+                std::vector<uint32_t> drawn;
+                p.view3d.Place(shot.yaw, shot.pitch, shot.spread, shot.parts);
+                from = port::NowNs();
+                good = good && p.view3d.Picture(nullptr, w, h, where, shot.list, drawn);
+                fprintf(stderr, "view3d: %s drawn in %.2f ms\n", shot.name, static_cast<double>(port::NowNs() - from) / 1e6);
+                good = good && WritePng((p.opt.view3dTest + "-" + shot.name + ".png").c_str(), drawn.data(), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+            }
+            // (as played: a scene taken and drawn each frame, the quickest of ten)
+            best = UINT64_MAX;
+            std::vector<uint32_t> played;
+            p.view3d.Place(0.28f, -0.12f, 1, true);
+            p.view3d.Play();
+            for (int n = 0; n < 10 && good; n++) {
+                from = port::NowNs();
+                port::SceneExport::Scene next;
+                good = port::SceneExport::Take(*p.machine, next);
+                p.view3d.SetScene(std::move(next));
+                good = good && p.view3d.Picture(nullptr, w, h, where, true, played);
+                best = std::min(best, port::NowNs() - from);
+            }
+            fprintf(stderr, "view3d: playing, a frame in %.2f ms (read back too)\n", static_cast<double>(best) / 1e6);
+            good = good && WritePng((p.opt.view3dTest + "-play.png").c_str(), played.data(), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+            p.view3d.Stop();
+            if (!good) {
+                fprintf(stderr, "--view3d-test: %s\n", p.view3d.Error().empty() ? "no scene" : p.view3d.Error().c_str());
+                result = 1;
+            }
+            p.view3d.Close();
         }
         if (!p.opt.presentTest.empty()) {
             // (the picture the run ended on, through the GPU path and read back: what a window would show)

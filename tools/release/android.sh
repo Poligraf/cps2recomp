@@ -49,7 +49,10 @@ if [ -z "${JAVA_HOME:-}" ] && [ -d /opt/homebrew/opt/openjdk@17 ]; then
     export JAVA_HOME=/opt/homebrew/opt/openjdk@17
 fi
 STRIP=$(ls -d "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip | head -1)
-ANDROID="-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static -Wno-deprecated"
+# (-g0: the NDK's toolchain file gives every file -g, and these flags come after its own. The libraries are stripped
+# before they go in the APK all the same, so the debug info was only ever thrown away: 24 GB of objects at 2.6.0, the
+# link slow and the disk filled, for an APK that is the same without it)
+ANDROID="-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static -DCMAKE_C_FLAGS=-g0 -DCMAKE_CXX_FLAGS=-g0 -Wno-deprecated"
 
 # SDL 3 as a shared library (SDL's Java half loads libSDL3.so by name)
 sdl_source

@@ -44,7 +44,7 @@ the board is code written for this project, not an emulator.
 - **A custom soundtrack**: your own music in place of the board's, with the board's sound effects and voices; the
   `songs.txt` the game writes names its pieces (each stage's, the select, map and versus screens, the ending).
   [How →](../../docs/SOUNDTRACK.md)
-- **Hidden characters** (Game page): Huitzil and Pyron, the bosses, to play: hold Start as you choose Victor for
+- **Hidden characters** (launcher, Game section): Huitzil and Pyron, the bosses, to play: hold Start as you choose Victor for
   Huitzil, or Demitri for Pyron.
 - Your ROM set is only ever read. Settings, save states and the board's settings memory go in your own user folder, or
   beside the launcher in [portable mode](../../docs/LAUNCHER.md#portable-mode).
@@ -75,7 +75,7 @@ Also: save states, free play, and the cheats (no damage for either player, one-h
 | Training mode | A fight with no clock that nobody loses, and the aids above |
 | Attract mode | The game's own show on a loop: everything, the introduction only, or one fight after another |
 | Stage viewer | Any of the twelve stages with nobody on it and no panel, its music playing |
-| Model viewer | One character by itself, on a stage or on plain white or black, at any size, standing and moving with your controls or going through any of its animations |
+| Model viewer | One character by itself, on a stage or a plain colour, at any size, standing and moving with your controls or going through any of its animations |
 | Survival | One opponent after another on the health you have left |
 | Endless battle | Two fighters the game plays, for as long as you like; touch the controls to take one over |
 | Ring out | No health: knock your opponent over the end of the stage, then jump down to the next |

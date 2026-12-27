@@ -36,9 +36,13 @@ inline constexpr Place kPlaceList[] = {
     {0x008FFC, 0x000000}, // none: the Board page is the DIP switches (game.cfg) by hand
     {0x00D69C, 0x00796A}, // Champion Edition's 00796A by hand
     {0x00D714, 0x0079E2}, // Champion Edition's 0079E2 by hand
+    {0x00E2F0, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00E316, 0x0083BE}, // Champion Edition's 0083BE: the same bytes at the same place by hand
+    {0x00E76E, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
+    {0x00E7A2, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00E93A, 0x000000}, // none: no hidden characters to choose (choosing.cpp) by hand
     {0x00EA5C, 0x000000}, // none: as above by hand
+    {0x00ED50, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x00FCE2, 0x0092F8}, // Champion Edition's 0092DE by hand
     {0x00FCE6, 0x0092FC}, // Champion Edition's 0092E2 by hand
     {0x00FD62, 0x00939C}, // Champion Edition's 009382 by hand
@@ -48,6 +52,7 @@ inline constexpr Place kPlaceList[] = {
     {0x00FE74, 0x0094C0}, // Champion Edition's 0094A6 by hand
     {0x0102F2, 0x009A44}, // Champion Edition's 009A2A by hand
     {0x0104B2, 0x000000}, // none: the panel has no faces by hand
+    {0x030674, 0x000000}, // none: no Akuma to choose (choosing.cpp) by hand
     {0x078030, 0x038404}, // Champion Edition's 0379F0 by hand
     {0x07804A, 0x038432}, // Champion Edition's 037A1E by hand
     {0x078052, 0x03843A}, // Champion Edition's 037A26 by hand
@@ -272,6 +277,9 @@ inline constexpr uint32_t kEarlyFrameService = 0x0005D4;
 inline constexpr uint32_t kEarlyFlipScreen = 0xFF8089;
 inline constexpr uint32_t kEarlySplitShift = 0;
 inline constexpr uint32_t kEarlyListBase = 0xFF8026;
+// ... and where a sprite pass has finished its list, before it names it (a watch too): run again before the vertical blank, it
+// writes over the list it has named
+inline constexpr uint32_t kEarlyListEnd = 0x098DB4;
 // ... and how many bytes above Super Turbo's the cameras (FF8032) and the kept scroll values (FF805C) sit in this program
 inline constexpr uint32_t kEarlyShift = 0;
 

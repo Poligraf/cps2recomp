@@ -15,7 +15,7 @@ for it: the [European port](../msh/PROGRESS.md)'s sources (`sources = msh`) with
 
 ## The EX sets (`patched/`)
 
-- `mshexu` (USA) and `mshexj` (Japan), rc2. Both are made from this set, and the interpreter runs what they change.
+- `mshexu` (USA; the rc3 kit calls it `mshex`) and `mshexj` (Japan), rc3, and rc2 kept beside it as `-rc2.cfg`. Both are made from this set, and the interpreter runs what they change.
 - **Anita** is character 0x18 (the number after Thanos's; `Characters()` in `msh.h` is 13 with EX), whom the modes, the model viewer
   and the colour editor have too.
 - **The colours**: EX reads them from copies of its own: a table at 13F900, four sets a character, 0x60 bytes apart, by the byte
@@ -37,6 +37,9 @@ for it: the [European port](../msh/PROGRESS.md)'s sources (`sources = msh`) with
   left to the interpreter. Every stage is painted to both ends in widescreen.
 - Both EX sets: `--cpu native` and `--cpu blocks` the same over those movies (30,000 frames of the ladder), over fights with Anita,
   Thanos and Dr. Doom, 45,000 frames of made-up play in the console mode, and an endless battle (15,000).
+- EX rc3 (2026-12-22): 8 more of the translated instructions changed, none at a place the sources name; the colours' table is
+  where it was. Both sets the same by `native` and `blocks` over versus (12,000), the ladder (40,000) and made-up play
+  (20,000, and 45,000 in the console mode); `--video check` over versus; online's rollback. The rc2 sets over versus.
 - `--video check` over 9,000 frames of EX USA, a fight of Anita's and Thanos's.
 - Online's rollback gives the same game on all three sets; rewind was checked on EX USA.
 

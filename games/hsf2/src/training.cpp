@@ -18,6 +18,9 @@
 
 namespace cps2recomp {
 
+// "Dummy does"'s "Played by the game" (fight::AddDummyWay)
+static int g_dummyComputer = -1;
+
 bool RingOutStep(M68K &c); // battle.cpp
 bool HandsOver(uint32_t player);
 bool AttackInRange(M68K &c, uint32_t player); // guard.cpp
@@ -234,7 +237,7 @@ namespace {
         if (Ram8(Player(1) + kHeldBy) == 0xFF) {
             view.doing = fight::Doing::Held; // (being thrown: its state stays what it was, and its own step does not run)
         }
-        const uint8_t person = FeatureOn("dummy_computer") ? 0 : 1;
+        const uint8_t person = fight::DummyDoes(g_dummyComputer) ? 0 : 1;
         if (session::InSession() && view.fighting && Ram8(Player(1) + kPerson) != person && HandsOver(Player(1))) {
             SetRam8(Player(1) + kPerson, person);
         }
@@ -276,6 +279,7 @@ void RegisterTraining() {
     d.facingLeft = [](int n) { return Ram8(Player(n) + kFacesRight) == 0; };
     d.moveStart = MoveStart;
     d.boxes = Boxes;
+    d.boxKinds |= fight::kShowThrow;
     d.guardView = [](Machine &machine, bool &inRange, bool &standing) {
         inRange = AttackInRange(machine.cpu, Player(1));
         standing = inRange && GuardStanding(machine.cpu, Player(1));
@@ -320,10 +324,9 @@ void RegisterTraining() {
     game.features.push_back({"dummy_stun_mash", "Dummy", "Mashes out of stun",
                              "Stunned, the dummy works the stick and the buttons as fast as the game counts them, as a player does to get "
                              "out sooner."});
-    game.features.push_back({"dummy_computer", "Dummy", "Played by the game",
-                             "Player 2 is the game's own computer player, as in a one-player game (at the board's difficulty setting).",
-                             kFeatureExclusive});
-    TrainingAids({"throw_range", "dummy_stun_mash", "dummy_computer"});
+    g_dummyComputer = fight::AddDummyWay("computer", "Played by the game",
+                                         "Player 2 is the game's own computer player, as in a one-player game (at the board's difficulty setting).");
+    TrainingAids({"throw_range", "dummy_stun_mash"});
     AddHook(HookAt(kPlayerStep), "PlayerStep", PlayerStep);
     AddHook(HookAt(kComputerPlayerStep), "ComputerPlayerStep", PlayerStep);
     AddHook(HookAt(kHitTaken), "HitTaken", HitTaken);

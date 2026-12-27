@@ -10,6 +10,7 @@
 #include "../runtime/lift.h"
 #include "../runtime/state.h"
 #include "alternative.h"
+#include "court.h"
 
 #include <algorithm>
 #include <atomic>
@@ -80,6 +81,16 @@ namespace {
         const int at = (toLeft + toRight) / 2 + (to >= from ? off : off * to / from);
         return std::clamp(at, std::min(toLeft, toRight), std::max(toLeft, toRight));
     }
+    // Its camera's ends across: a Place camera's by its record's own, where it says them (by stage)
+    void EndsAcross(const Guest &guest, const uint8_t *ram, int &left, int &right) {
+        left = guest.cameraLeft;
+        right = guest.cameraRight;
+        if (guest.camera == Guest::Camera::Place && guest.endLeft) {
+            const uint32_t record = guest.cameraRecord ? guest.cameraRecord(ram) : guest.cameraAtX - guest.placeX;
+            left = static_cast<int16_t>(R16(ram, record + guest.endLeft));
+            right = static_cast<int16_t>(R16(ram, record + guest.endRight));
+        }
+    }
     // Where its camera is wanted (between its ends): the game's camera's place, put between the guest's ends; a Place
     // camera's by its record's own ends
     void WantedAt(const Guest &guest, const uint8_t *ram, int &x, int &y) {
@@ -89,8 +100,8 @@ namespace {
             return;
         }
         const uint32_t record = guest.cameraRecord ? guest.cameraRecord(ram) : guest.cameraAtX - guest.placeX;
-        const int left = static_cast<int16_t>(R16(ram, record + guest.endLeft));
-        const int right = static_cast<int16_t>(R16(ram, record + guest.endRight));
+        int left, right;
+        EndsAcross(guest, ram, left, right);
         const int top = static_cast<int16_t>(R16(ram, record + guest.endTop));
         const int bottom = static_cast<int16_t>(R16(ram, record + guest.endBottom));
         x = Across(g.hostX, h.cameraLeft, h.cameraRight, left, right);
@@ -609,6 +620,45 @@ namespace {
     }
 
     void CheckFrame(const Guest &guest, Machine &board, bool shown, int shift);
+    // The guest's wide picture for the frame about to run, as wide as the game's. Near a stage's end the game's view is
+    // drawn to the side, its fighters with it (with invisible walls its camera goes to the board's ends: wide_ends.h,
+    // ViewShift): the stage behind them goes with it, its objects too. Its planes behind are kept inside their painting over
+    // the camera's range, as its own widescreen has them (Guest::planes), and what is still unpainted is filled.
+    int g_view = 0; // (the game's Video::Wide::view, for the guest's objects)
+    void SetWide(const Guest &guest, Machine &board, const Machine &machine) {
+        Video::Wide &wide = board.video.wide;
+        const int side = wide.side = machine.video.wide.side;
+        g_view = wide.view = side ? machine.video.wide.view : 0;
+        wide.scroll[0] = wide.scroll[1] = wide.scroll[2] = g_view;
+        wide.object = nullptr;
+        if (g_view) {
+            wide.object = [](uint32_t, uint16_t, int) { return g_view; };
+        }
+        wide.fillHoles = side != 0;
+        const size_t stage = static_cast<size_t>(g.stage - 1);
+        uint32_t atX = 0, atY = 0;
+        CameraAt(guest, board.ram.data(), atX, atY);
+        if (!side || !atX || g.stage < 1 || stage >= guest.planes.size()) {
+            return;
+        }
+        int end0, end1;
+        EndsAcross(guest, board.ram.data(), end0, end1);
+        if (end1 <= end0) {
+            return;
+        }
+        // (the camera's range in the picture played in, or with invisible walls the board's; and its place as its last frame
+        // left it, a frame sooner than the picture being made shows: a far plane a pixel or two on while the camera moves)
+        const int in = FeatureOn("widescreen_walls") && !court::On() ? 0 : side;
+        const int from = Across(h.cameraLeft + in, h.cameraLeft, h.cameraRight, end0, end1);
+        const int to = Across(h.cameraRight - in, h.cameraLeft, h.cameraRight, end0, end1);
+        const int camera = static_cast<int16_t>(R16(board.ram.data(), atX));
+        const auto &places = guest.planes[stage].places;
+        for (int n = 0; n < 3; n++) {
+            if (places[n][1] > places[n][0]) {
+                wide.scroll[n] = wide::FarScroll(places[n][1] - places[n][0], end1 - end0, camera, end0, end1, from, to, side, {});
+            }
+        }
+    }
     // How far short its camera is of the place wanted up or down (up: its picture to be moved down; 0 where its camera's
     // height is not known): the game's camera's height, not put between the guest's ends, against the guest camera's.
     // No more than kMostShift (a fighter's jump above a stage that does not rise; not a game's camera coming down from
@@ -693,6 +743,7 @@ namespace {
         board.video.markFront = !guest.fightersDrawn.empty() || guest.frontLevel;
         board.video.frontLevel = guest.frontLevel;
         board.video.wide.side = machine.video.wide.side;
+        SetWide(guest, board, machine);
         // (its picture drawn here, from its records, when it keeps them; else its own, as it was)
         NativeVideo::FrameData last;
         board.ownPicture = !board.nativeVideo.Active() || (board.ownPicture && !board.nativeVideo.LastFrame(last));

@@ -18,13 +18,22 @@ inline constexpr Place kPlaceList[] = {
     {0x001516, 0x001512}, // One frame less: the scroll registers (src/early_picture.cpp) by hand
     {0x003AB2, 0x003AAE}, // an instruction, 3 on alike
     {0x008CCE, 0x008C88}, // the same entry of a jump table, 24 on alike
+    {0x008F1A, 0x008EC8}, // the dramatic battle's test of the kicks held (src/dramatic.cpp) by hand
     {0x0090B8, 0x00906C}, // an instruction, 1 on alike
+    {0x009424, 0x0093C6}, // the dramatic battle's set-up done (src/teams.cpp) by hand
     {0x009BFE, 0x009BA0}, // an instruction, 15 on alike
+    {0x009E14, 0x009DB6}, // an instruction, 24 on alike
+    {0x009ED0, 0x009E72}, // an instruction, 4 on alike
+    {0x00A0C0, 0x00A060}, // an instruction, 5 on alike
+    {0x00A0F8, 0x00A098}, // an instruction, 3 on alike
+    {0x00A846, 0x00A7E6}, // an instruction, 3 on alike
     {0x00B7EE, 0x00B78E}, // an instruction, 15 on alike
     {0x017E7E, 0x017E18}, // an instruction, 17 on alike
     {0x017EFC, 0x017E96}, // an instruction, 10 on alike
     {0x018654, 0x0185EC}, // an instruction, 3 on alike
+    {0x018690, 0x018628}, // the same entry of a jump table, 7 on alike
     {0x01877C, 0x018714}, // an instruction, 3 on alike
+    {0x0187B6, 0x01874E}, // the same entry of a jump table, 7 on alike
     {0x01B0C4, 0x01B05C}, // the same bytes, once only
     {0x01B4B8, 0x01B450}, // an instruction, 9 on alike
     {0x01B4D8, 0x01B470}, // an instruction, 13 on alike
@@ -33,12 +42,27 @@ inline constexpr Place kPlaceList[] = {
     {0x01BD5C, 0x01BCF4}, // an instruction, 4 on alike
     {0x01BDA6, 0x01BD3E}, // an instruction, 9 on alike
     {0x01E764, 0x01E5A2}, // an instruction, 20 on alike
+    {0x01F95C, 0x01F79A}, // an instruction, 18 on alike
+    {0x020DAA, 0x020BE8}, // an instruction, 4 on alike
+    {0x020DC8, 0x020C06}, // an instruction, 4 on alike
+    {0x022EEA, 0x022D24}, // the pushing apart's pairs by the mode of play (src/teams.cpp) by hand
+    {0x023104, 0x022F3E}, // the pushing apart of two fighters (src/teams.cpp) by hand
     {0x023C4C, 0x023A86}, // an instruction, 9 on alike
     {0x023DD2, 0x023C0C}, // an instruction, 8 on alike
+    {0x024026, 0x023E60}, // an instruction, 3 on alike
     {0x0240D2, 0x023F0C}, // an instruction, 8 on alike
     {0x024146, 0x023F80}, // an instruction, 17 on alike
     {0x0244A8, 0x0242E2}, // an instruction, 12 on alike
+    {0x0249CC, 0x024806}, // an instruction, 3 on alike
     {0x0249E0, 0x02481A}, // the same entry of a jump table, 11 on alike
+    {0x024A80, 0x0248BA}, // an instruction, 24 on alike
+    {0x025078, 0x024EB2}, // an instruction, 5 on alike
+    {0x0250FA, 0x024F34}, // an instruction, 24 on alike
+    {0x02775A, 0x027594}, // an instruction, 24 on alike
+    {0x02795E, 0x027798}, // an instruction, 3 on alike
+    {0x0279CA, 0x027804}, // an instruction, 14 on alike
+    {0x0279F8, 0x027832}, // an instruction, 3 on alike
+    {0x027A36, 0x027870}, // an instruction, 10 on alike
     {0x027C3C, 0x027A76}, // an instruction, 12 on alike
     {0x027C68, 0x027AA2}, // an instruction, 1 on alike
     {0x027C72, 0x027AAC}, // an instruction, 9 on alike
@@ -48,12 +72,20 @@ inline constexpr Place kPlaceList[] = {
     {0x02A7EA, 0x02A61C}, // an instruction, 10 on alike
     {0x02ADA2, 0x02ABD4}, // an instruction, 17 on alike
     {0x02AE4C, 0x02AC7E}, // an instruction, 21 on alike
+    {0x02AF7A, 0x02ADAC}, // an instruction, 3 on alike
+    {0x02AF86, 0x02ADB8}, // an instruction, 6 on alike
+    {0x02BDF2, 0x02BC24}, // an instruction, 24 on alike
+    {0x02C0AC, 0x02BEDE}, // an instruction, 5 on alike
     {0x02C216, 0x02C048}, // the same instruction (its table is 0DE48E) by hand
     {0x02E3FE, 0x02E22C}, // the routine begins with the test after it: it keeps no +32F by hand
     {0x02E52A, 0x02E354}, // an instruction, 2 on alike
     {0x02E8C0, 0x02E6CE}, // an instruction, 5 on alike
+    {0x02E8E0, 0x02E6EE}, // an instruction, 3 on alike
+    {0x02F026, 0x02EE34}, // an instruction, 7 on alike
+    {0x02F062, 0x02EE70}, // an instruction, 6 on alike
     {0x02F0D6, 0x02EEE4}, // an instruction, 24 on alike
     {0x02F256, 0x02F064}, // an instruction, 14 on alike
+    {0x02F64A, 0x02F458}, // an instruction, 3 on alike
     {0x0307D0, 0x0305DE}, // an instruction, 7 on alike
     {0x030A66, 0x030874}, // an instruction, 8 on alike
     {0x030A80, 0x03088E}, // an instruction, 8 on alike
@@ -69,6 +101,12 @@ inline constexpr Place kPlaceList[] = {
     {0x032D5C, 0x032B6A}, // a place the code names so (1/1)
     {0x032D9C, 0x032BAA}, // a place the code names so (1/1)
     {0x032DDC, 0x032BEA}, // a place the code names so (1/1)
+    {0x0B8F74, 0x0B8D72}, // an instruction, 3 on alike
+    {0x0B8FBC, 0x0B8DBA}, // an instruction, 7 on alike
+    {0x0B9082, 0x0B8E80}, // an instruction, 3 on alike
+    {0x0B90CA, 0x0B8EC8}, // an instruction, 7 on alike
+    {0x0B9610, 0x0B93FE}, // an instruction, 7 on alike
+    {0x0B975C, 0x0B954A}, // an instruction, 7 on alike
     {0x0B97EC, 0x0B95DA}, // a place the code names so (6/6)
     {0x0B986C, 0x0B965A}, // a place the code names so (3/3)
     {0x0B98EC, 0x0B96DA}, // a place the code names so (3/3)

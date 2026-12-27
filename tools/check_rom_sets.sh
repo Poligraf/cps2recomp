@@ -39,12 +39,33 @@ zipped("split/gamej.zip", "japan.03")
 folder("folders/game", "own.03", "both.04")
 folder("folders/gamej", "japan.03", "both.04")
 zipped("one/gamej.zip", "japan.03", "both.04")
+files["rc1.03"], files["rc2.03"] = b"1" * 64, b"2" * 64
+zipped("rc1/gamex.zip", "rc1.03", "both.04")
+zipped("rc2/gamex.zip", "rc2.03", "both.04")
+zipped("rc1/game.zip", "own.03", "both.04")
+zipped("rc2/game.zip", "own.03", "both.04")
+folder("rcboth/gamex", "rc1.03", "rc2.03", "both.04")
+# Another dump of a graphics file, of a samples file, of the sound program and of the program; one too short; one missing
+files["s0"], files["z0"] = b"s" * 32, b"z" * 32
+dumps = ["own.03", "both.04", "g0", "g1", "g2", "g3", "s0", "z0"]
+zipped("dumps/right/game.zip", *dumps)
+with open(f"{root}/../romsizes.h", "w") as f:
+    sizes = sorted((zlib.crc32(files[one]), len(files[one])) for one in dumps)  # (the program's and sound program's too)
+    f.write("#include <cstdint>\nnamespace cps2recomp { struct RomSize { uint32_t crc, size; }; constexpr RomSize kRomSizes[] = {"
+            + ", ".join("{0x%08x, %d}" % one for one in sizes) + "}; }\n")
+for name, one, data in (("picture", "g1", b"X" * 32), ("samples", "s0", b"Y" * 32), ("sound", "z0", b"Z" * 32),
+                        ("program", "own.03", b"P" * 64), ("short", "g1", b"X" * 16)):
+    right, files[one] = files[one], data
+    zipped(f"dumps/{name}/game.zip", *dumps)
+    folder(f"dumps/{name}/folder/game", *dumps)
+    files[one] = right
+zipped("dumps/missing/game.zip", *(one for one in dumps if one != "g1"))
 print(*(f"{zlib.crc32(files[f]):08x}" for f in ("own.03", "japan.03", "asia.03")))
 PY
 for f in recomp-common/lzma/*.c; do
     "${CC:-cc}" -O1 -DZ7_PPMD_SUPPORT -DZ7_EXTRACT_ONLY -c "$f" -o "$out/lzma/$(basename "$f" .c).o"
 done
-"${CXX:-c++}" -std=c++20 -Wall -Wextra -I machine -I recomp-common tools/check_rom_sets.cpp machine/romset.cpp machine/cps2crypt.cpp \
+"${CXX:-c++}" -std=c++20 -Wall -Wextra "-DCPS2RECOMP_ROM_SIZES=\"$PWD/$out/romsizes.h\"" -I machine -I recomp-common tools/check_rom_sets.cpp machine/romset.cpp machine/cps2crypt.cpp \
     machine/kabuki.cpp recomp-common/archive.cpp $out/lzma/*.o -lz -o $out/check
 # shellcheck disable=SC2046
 $out/check $out/sets $(cat $out/crcs)

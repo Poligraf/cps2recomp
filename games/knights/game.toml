@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "knights"
+title = "Knights of the Round"
+released = "1991"
+developer = ["Capcom"]
+board = "cps1"
+genre = "beat-em-up"
+players = { max = 3, simultaneous = true, coop = true, versus = false }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 2 }
+status = "beta"
+features = ["online", "rollback", "soundtrack", "side-art", "modes", "stages", "model-viewer", "crt", "save-states"]

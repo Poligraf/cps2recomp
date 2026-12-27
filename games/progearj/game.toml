@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "progearj"
+title = "Progear Japan"
+released = "2001"
+developer = ["Cave"]
+publisher = ["Capcom"]
+board = "cps2"
+genre = "shmup"
+subgenre = ["horizontal"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 3 }
+status = "complete"
+features = ["online", "rollback", "training", "soundtrack", "side-art", "modes", "hit-boxes", "stages", "crt", "save-states"]
+version_of = "progear"

@@ -70,7 +70,9 @@ namespace {
 } // namespace
 
 void RegisterColours() {
-    if (!family::kColours) {
+    // (Ultra colours its fighters from sets of its own, eleven a fighter of one palette each at 3FCE52, chosen on its colour
+    // select: files for the sets here would change nothing)
+    if (!family::kColours || IsUltra()) {
         return;
     }
     colours::Description d;

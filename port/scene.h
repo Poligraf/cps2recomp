@@ -56,9 +56,9 @@ public:
     // 0xFF in the top byte where it has something (0: nothing)
     struct Layer {
         std::string name;  // ("scroll1"..."scroll3", "objects" (or "objects-0"..."objects-3", a CPS-2's objects at more
-                           // than one place: how many scroll screens are behind them); "stage-" before them for another game's stage)
+                           // than one place: how many scroll screens are behind them), "stars" (a CPS-1's, behind them all); "stage-" before them for another game's stage)
         std::string board; // ("game", or "stage")
-        int which = 0;            // (0 the objects, 1-3 the scroll screens)
+        int which = 0;            // (0 the objects, or the stars; 1-3 the scroll screens)
         unsigned levels = 0;      // (objects: the levels drawn in it, bit n level n; 0xFF all)
         std::vector<uint32_t> pixels;
         bool empty = true;

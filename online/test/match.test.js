@@ -723,3 +723,20 @@ test("invitations to different games don't cross", async (t) => {
   assert.notEqual((await f.poll(other)).body.invite, "crossed");
   assert.equal((await here("a")).invitations.length, 1);
 });
+
+test("a match not listed (an invitation's) shows in the lobby only while it runs with spectators allowed", async (t) => {
+  const f = fixture(t);
+  const listed = async () => (await f.request("/v1/lobby/mvsc?protocol=10")).body.matches.map((m) => [m.code, m.watching]);
+  const host = await start(f, { listed: false, spectators: true });
+  await f.poll(host);
+  assert.deepEqual(await listed(), [], "waiting: never joinable from the lobby");
+  assert.equal((await f.join(host.code, 7001)).status, 200);
+  await f.poll(host, "", true);
+  assert.deepEqual(await listed(), [[host.code, true]], "running: there to watch");
+  await f.poll(host);
+  assert.deepEqual(await listed(), [], "stopped: gone again");
+  const closed = await start(f, { listed: false, spectators: false });
+  assert.equal((await f.join(closed.code, 7002)).status, 200);
+  await f.poll(closed, "", true);
+  assert.deepEqual(await listed(), [], "no spectators: never shown");
+});

@@ -40,7 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: tools/audit.sh
-      - run: tools/sync-common.sh --check
+      - run: make check-common
+      - run: make check-catalog # (every game's catalog entry, games/<id>/game.toml)
       - run: tools/versions.py --check # (docs/VERSIONS.md lists the sets the games' files do)
       - run: tools/romdat.py --check # (and dat/cps2recomp.dat, for ROM managers)
       - uses: actions/setup-node@v4
@@ -190,6 +191,25 @@ jobs:
           path: ~/.cache/ccache
           key: ccache-android-${{ github.run_id }}
           restore-keys: ccache-android-
+      # (Gradle, its Android plugin and their libraries: downloaded at every build before, until Maven Central refused
+      # GitHub's machines, 429 Too Many Requests, and the packing failed. Google's copy of Maven Central is asked first,
+      # here only: https://storage-download.googleapis.com/maven-central/index.html)
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Maven Central's copy first
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-copy.gradle <<'GRADLE'
+          beforeSettings { settings ->
+              def copy = 'https://maven-central.storage-download.googleapis.com/maven2/'
+              settings.pluginManagement.repositories { maven { url copy } }
+              settings.dependencyResolutionManagement.repositories { maven { url copy } }
+          }
+          GRADLE
       - name: Build and pack
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache

@@ -1772,11 +1772,11 @@ namespace {
 void RegisterComputer() {
     // (the last number is the time a call is charged: about the game's own on average, as the check measured it)
     AddRewrite(kComputerThinks, "ComputerThinks", ComputerThinks, kFreeD0 | kFreeD1 | kFreeFlags, 500);
-    // (Alpha 3 MAX has the chance tables elsewhere, for every character, B69xxx: the game's own code reads them there)
-    RewriteWhen(kComputerThinks, [](M68K &) { return !MaxSet(); });
+    // (Alpha 3 MAX and Upper have the chance tables elsewhere, for every character, B69xxx: the game's own code reads them there)
+    RewriteWhen(kComputerThinks, [](M68K &) { return !PlusSet(); });
     AddRewrite(kAnswerNow, "AnswerNow", AnswerNow, kFreeD0 | kFreeD1 | kFreeFlags, 3290);
-    // (and the answers' tables too: MAX's own fighters have theirs there, which the rewrite's would not find)
-    RewriteWhen(kAnswerNow, [](M68K &) { return !MaxSet(); });
+    // (and the answers' tables too: their own fighters have theirs there, which the rewrite's would not find)
+    RewriteWhen(kAnswerNow, [](M68K &) { return !PlusSet(); });
     AddRewrite(kBrokenOff, "BrokenOff", BrokenOff, kFreeD0 | kFreeD1 | kFreeFlags, 277);
     AddRewrite(kComputerReactions, "Reactions", Reactions, 0, 370);
     AddRewrite(kChance, "Chance", [](M68K &c) { Chance(c); }, 0, 78);

@@ -73,9 +73,15 @@ namespace native_video {
         uint16_t maps[3] = {}, rows = 0, scroll[3][2] = {}, rowOffset = 0, videoControl = 0, layerControl = 0;
         uint16_t xOffset = 0, yOffset = 0;
         uint16_t masks[4] = {}; // (a CPS-1's: its four priority masks, the pens of a screen in front of the objects)
+        // (a CPS-1's two star fields: where each is scrolled to, and how far their blinking is: StarTime)
+        uint16_t stars[2][2] = {}, starTime = 0;
         bool operator==(const Layers &) const = default;
         void Describe(const Layers &other, FILE *out) const;
     };
+
+    // The stars of a classic CPS-1 by themselves, in PictureOptions' layerMask and markLayers (the scene export's; with any
+    // scroll screen on they are drawn too)
+    constexpr unsigned kStarsLayer = 0x10;
 
     // What a game's sources set on the picture (Video's members of the same names, video.h: a wider picture, its
     // screens and objects moved, tiles beyond the board's columns, holes filled, objects hidden or changed, marks, the
@@ -83,6 +89,7 @@ namespace native_video {
     struct PictureOptions {
         int side = 0;
         int scroll[3] = {0, 0, 0};
+        int view = 0; // (how far the whole view is moved: Video::Wide::view)
         const int16_t *rows = nullptr;
         int (*object)(uint32_t tile, uint16_t attributes, int entry) = nullptr;
         bool (*tile)(int which, int column, int row, int at, uint16_t &code, uint16_t &attributes) = nullptr;
@@ -100,6 +107,33 @@ namespace native_video {
         uint16_t *objectEntries = nullptr;
     };
 
+    // How wide a hole of a wider picture, the columns `start` to `end` of a line, is filled at most (fillHoles): the added
+    // side; and one past the board's own columns, where the view is moved (near a stage's end, with invisible walls), as
+    // much more as it is moved: that many more of its columns are on that side
+    constexpr int kOwnColumns = 384;
+    constexpr int MostFilled(int start, int end, int side, int view) {
+        const int own = side + view; // (where the board's own columns start)
+        return start < own || end > own + kOwnColumns ? side + (view < 0 ? -view : view) : side;
+    }
+
+    // A classic CPS-1's stars (Board::starsAt), behind everything else: two fields of 512 x 256 dots, each scrolled by itself.
+    // In every 32 columns of a line there is at most one star, a byte of the graphics (every eighth, the second field's the
+    // fifth of the eight): how far along it is (15: none) and its colour, one of eight that each go through fifteen or
+    // sixteen shades, the next every sixteen frames. As MAME's cps1_render_stars has them.
+    struct Stars {
+        static constexpr size_t kBytes = 0x8000; // (of the graphics)
+        const uint8_t *data = nullptr;           // (none: no stars)
+        uint8_t enable[2] = {0, 0};              // (the layer control's bits)
+        bool On(uint16_t layerControl) const {
+            return data && (layerControl & (enable[0] | enable[1]));
+        }
+        // The stars of a raster line of a picture `width` pixels wide, `side` of them before the board's own first column
+        void Draw(const uint16_t scroll[2][2], uint16_t layerControl, uint16_t starTime, int rasterLine, int side, int width, uint16_t *pens) const;
+    };
+    inline uint16_t StarTime(uint64_t frame) {
+        return static_cast<uint16_t>(frame / 16 % 240);
+    }
+
     // The board's side: the upload the palette chip makes now, from its registers and video RAM
     // (as Video::CopyPalette reads them)
     PaletteUpload DecodePalette(const uint8_t *videoRam, const uint16_t *cpsA, const uint16_t *cpsB, const Board &board);
@@ -110,11 +144,13 @@ namespace native_video {
                              const uint8_t *second = nullptr);
     // ... the layers a line is drawn with, from CPS-A's and CPS-B's registers and the object registers (the game's side
     // makes them the same way, from what the game said to each)
+    // (`starTime`: StarTime of the frame; -1 for a board with no stars, whose registers for them are left out)
     Layers DecodeLayers(const uint16_t *cpsA, const uint16_t *cpsB, const uint16_t *objectRegs, uint8_t layerControl,
-                        const uint8_t *masks = nullptr);
+                        const uint8_t *masks = nullptr, int starTime = -1);
     // A CPS-1's object list: 256 entries in video RAM where CPS-A's first register says (Video::LatchObjectsCps1); the
     // rest of the record's words 0
-    ObjectList DecodeObjectsCps1(const uint8_t *videoRam, const uint16_t *cpsA, int base = -1); // (base: as Video::LatchObjectsCps1's)
+    // (base and kept: as Video::LatchObjectsCps1's)
+    ObjectList DecodeObjectsCps1(const uint8_t *videoRam, const uint16_t *cpsA, int base = -1, const uint8_t *kept = nullptr);
 
     // The game's side: a buffer of colours in video RAM as the game left it
     // (`pages` and the buffer's place as the game's code works them out)

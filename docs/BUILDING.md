@@ -37,6 +37,7 @@ the build tells you which one is missing or different.
 | [Vampire Savior (USA)](../games/vsavu/README.md) | `vsavu` | `vsavu` (USA 970519) |
 | [Super Gem Fighter Mini Mix](../games/pocket_fighter/README.md) | `pocket_fighter` | `sgemf` (USA 970904) |
 | [X-Men: Children of the Atom](../games/xmcota/README.md) | `xmcota` | `xmcota` (Euro 950331) |
+| [X-Men: Children of the Atom (Japan)](../games/xmcotaj/README.md) | `xmcotaj` | `xmcotaj` (Japan 950105) |
 | [Marvel Super Heroes](../games/msh/README.md) | `msh` | `msh` (Europe 951024) |
 | [Marvel Super Heroes (Japan)](../games/mshj/README.md) | `mshj` | `mshj` (Japan 951117) |
 | [X-Men vs. Street Fighter](../games/xmvsf/README.md) | `xmvsf` | `xmvsf` (Europe 961004) |
@@ -48,18 +49,49 @@ the build tells you which one is missing or different.
 | [Super Puzzle Fighter II Turbo](../games/puzzle_fighter/README.md) | `puzzle_fighter` | `spf2t` (Europe 960529) |
 | [Super Puzzle Fighter II Turbo (USA)](../games/spf2tu/README.md) | `spf2tu` | `spf2tu` (USA 960620) |
 | [Giga Wing](../games/gigawing/README.md) | `gigawing` | `gigawing` (USA 990222) |
+| [Mighty! Pang](../games/mpang/README.md) | `mpang` | `mpang` (Europe 001010) |
 | [Mars Matrix](../games/mmatrix/README.md) | `mmatrix` | `mmatrix` (USA 000412) |
 | [Progear](../games/progear/README.md) | `progear` | `progearu` (USA 010117) |
 | [Progear (Japan)](../games/progearj/README.md) | `progearj` | `progearj` (Japan 010117) |
+| [Puzz Loop 2](../games/pzloop2/README.md) | `pzloop2` | `pzloop2` (Europe 010302) |
+| [Quiz Nanairo Dreams](../games/qndream/README.md) | `qndream` | `qndream` (Japan 960826) |
 | [Dimahoo](../games/dimahoo/README.md) | `dimahoo` | `dimahoou` (USA 000121) |
 | [1941: Counter Attack](../games/1941/README.md) | `1941` | `1941u` (USA 900227) |
+| [Eco Fighters](../games/ecofghtr/README.md) | `ecofghtr` | `ecofghtru` (USA 940215) |
+| [Carrier Air Wing](../games/cawing/README.md) | `cawing` | `cawing` (World 901012) |
+| [Varth](../games/varth/README.md) | `varth` | `varth` (World 920714) |
+| [U.N. Squadron](../games/unsquad/README.md) | `unsquad` | `unsquad` (USA) |
 | [19XX](../games/x19xx/README.md) | `x19xx` | `19xxu` (USA 951207) |
 | [1944: The Loop Master](../games/1944/README.md) | `1944` | `1944u` (USA 000620) |
 | [Armored Warriors](../games/armwar/README.md) | `armwar` | `armwar` (Europe 941024) |
+| [Dungeons & Dragons: Tower of Doom](../games/ddtod/README.md) | `ddtod` | `ddtod` (Europe 940412) |
+| [Dungeons & Dragons: Shadow over Mystara](../games/ddsom/README.md) | `ddsom` | `ddsomu` (USA 960619) |
+| [Battle Circuit](../games/batcir/README.md) | `batcir` | `batcir` (Europe 970319) |
+| [Knights of the Round](../games/knights/README.md) | `knights` | `knights` (World 911127) |
 | [Final Fight Anniversary Edition](../games/ffightae/README.md) | `ffightae` | `ffightae_cps2` (made by its installer) |
+| [Ultra Final Fighter](../games/ffightsf2/README.md) | `ffightsf2` | `ffightsf2`, `ffightst` or `ffights2` (made by the [Super Final Fighter](https://github.com/TimeLincoln/super-final-fighter) ROM builder) |
 | [Cadillacs and Dinosaurs (Japan)](../games/dinoj/README.md) | `dinoj` | `dinoj` (Japan 930201) |
 | [The Punisher (Japan)](../games/punisherj/README.md) | `punisherj` | `punisherj` (Japan 930422) |
+| [Warriors of Fate](../games/wof/README.md) | `wof` | `wof` (World 921031) |
+| [Mega Man: The Power Battle](../games/megaman/README.md) | `megaman` | `megaman` (USA 951006) or `megamana` (Asia 951006) |
+| [Mega Man: The Power Battle (CPS-2)](../games/mmancp2u/README.md) | `mmancp2u` | `mmancp2u` (USA 951006) |
+| [Forgotten Worlds](../games/forgottn/README.md) | `forgottn` | `forgottn` (World, newer), `forgottna` (World) or `forgottnuaa` (USA) |
 | [Ghouls'n Ghosts (Japan)](../games/daimakair/README.md) | `daimakair` | `daimakair` (Japan, the resale version) |
+| [Gulun.Pa!](../games/gulunpa/README.md) | `gulunpa` | `gulunpa` (Japan 931220 L, prototype) |
+| [Magic Sword](../games/msword/README.md) | `msword` | `msword` (World 900725) |
+| [Mega Man 2: The Power Fighters](../games/megaman2/README.md) | `megaman2` | `megaman2` (USA 960708), `megaman2a` (Asia 960708) or `rockman2j` (Japan 960708) |
+| [Strider](../games/strider/README.md) | `strider` | `strider` (USA, B-Board 89624B-2) |
+| [Capcom Sports Club](../games/csclub/README.md) | `csclub` | `csclub` (Europe 971017) |
+| [Willow](../games/willow/README.md) | `willow` | `willow` (World) |
+| [Nemo](../games/nemo/README.md) | `nemo` | `nemo` (World 901130) |
+| [Mega Twins](../games/mtwins/README.md) | `mtwins` | `mtwins` (World 900619) |
+| [Three Wonders](../games/3wonders/README.md) | `3wonders` | `3wonders` (World 910520) |
+| [Pang! 3](../games/pang3/README.md) | `pang3` | `pang3` (Europe 950601) |
+| [Pnickies](../games/pnickies/README.md) | `pnickies` | `pnickj` (Japan 940608) |
+| [Quiz & Dragons](../games/qad/README.md) | `qad` | `qad` (USA 920701) |
+| [Capcom World 2](../games/cworld2j/README.md) | `cworld2j` | `cworld2j` (Japan 920611) |
+| [Dynasty Wars](../games/dynwar/README.md) | `dynwar` | `dynwar` (USA, B-Board 89624B-?) |
+| [Mercs](../games/mercs/README.md) | `mercs` | `mercs` (World 900302) |
 
 ## macOS
 

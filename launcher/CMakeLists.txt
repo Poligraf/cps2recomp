@@ -34,6 +34,7 @@ set(LAUNCHER_PORT_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/description.cpp ${CMAK
     ${CMAKE_CURRENT_SOURCE_DIR}/../machine/romset.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../machine/cps2crypt.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../machine/kabuki.cpp)
 set(LAUNCHER_COLLECTION ${COLLECTION})
+set(LAUNCHER_CATALOG ${CMAKE_CURRENT_SOURCE_DIR}/../games) # (who made each game: the Library's Developer filter)
 if(COLLECTION)
     # (the collection updates itself from the releases: each system's manifest and archive, tools/release/lib.sh; the
     # Android app only says a new version is out, its Download the release's APK, which the system installs: #209)

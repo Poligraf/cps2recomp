@@ -71,7 +71,7 @@ Also: save states, free play, and the cheats (no damage for either player, one-h
 | Training mode | A fight with no clock that nobody loses, and the aids above |
 | Attract mode | The game's own show on a loop: everything, the introduction only, or one fight after another |
 | Stage viewer | Any of the fourteen stages with nobody on it and no panel, its music playing |
-| Model viewer | One machine by itself, on a stage or on plain white or black, at any size, standing and moving with your controls or going through any of its animations |
+| Model viewer | One machine by itself, on a stage or a plain colour, at any size, standing and moving with your controls or going through any of its animations |
 | Survival | One opponent after another on the health you have left |
 | Endless battle | Two machines the game plays, for as long as you like; touch the controls to take one over |
 | Ring out | No health: knock your opponent over the end of the stage, then jump down to the next |

@@ -58,23 +58,19 @@ void Video::Reset() {
 
 // The palette in video RAM is up to six pages of 512 colours (objects, scroll 1-3, two for stars);
 // the control register says which pages are there. A colour is 4 bits each of brightness, red, green, blue.
+// (the upload as native_video::DecodePalette reads it, and paletteTaken's change)
 void Video::CopyPalette() {
-    const uint32_t base = (static_cast<uint32_t>(m_src.cpsA[kPaletteBase]) * 256) & ~0x3FFu & 0x3FFFF;
-    const uint16_t control = m_src.cpsB[m_src.board.paletteControl / 2];
-    uint32_t at = base;
+    const native_video::PaletteUpload upload = DecodePalette();
     for (int page = 0; page < 6; page++) {
-        if (control & (1u << page)) {
+        if (upload.pages & (1u << page)) {
             for (int n = 0; n < 0x200; n++) {
-                const uint16_t colour = Word(&m_src.videoRam[at & 0x3FFFF]);
-                at += 2;
+                const uint16_t colour = upload.colours[page][n];
                 const unsigned bright = 0x0F + ((colour >> 12) << 1);
                 const unsigned r = ((colour >> 8) & 0x0F) * 0x11 * bright / 0x2D;
                 const unsigned g = ((colour >> 4) & 0x0F) * 0x11 * bright / 0x2D;
                 const unsigned b = (colour & 0x0F) * 0x11 * bright / 0x2D;
                 m_palette[0x200 * page + n] = r | (g << 8) | (b << 16);
             }
-        } else if (at != base) {
-            at += 0x400; // (a page left out after the first still takes its room)
         }
     }
 }
@@ -299,12 +295,12 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
     }
 }
 
-void Video::LatchObjectsCps1(int register_) {
+void Video::LatchObjectsCps1(int register_, const uint8_t *kept) {
     m_priorityControl = 0;
     const uint32_t base = (static_cast<uint32_t>(register_ >= 0 ? register_ : m_src.cpsA[0]) * 256) & ~0x7FFu & 0x3FFFF;
     std::fill(std::begin(m_objects), std::end(m_objects), 0);
     for (int n = 0; n < 0x400 && base + n * 2 + 1 < 0x30000; n++) {
-        m_objects[n] = Word(&m_src.videoRam[base + n * 2]);
+        m_objects[n] = Word(kept ? &kept[n * 2] : &m_src.videoRam[base + n * 2]);
     }
     // The list ends at the first entry whose attributes' high byte is FF
     m_lastObject = 0x400 - 4;
@@ -325,10 +321,11 @@ void Video::LatchObjectsCps1(int register_) {
 void Video::DrawObjectsCps1(int rasterLine, uint16_t *pens, const uint8_t *high, uint16_t *drawn) {
     const int width = Width();
     uint8_t claimed[kMaxWidth] = {};
+    const bool more = MoreObjectTiles(m_src.board);
     for (int i = 0; i <= m_lastObject; i += 4) {
         const int x = m_objects[i], y = m_objects[i + 1];
-        const uint32_t code = m_objects[i + 2];
         const uint16_t attr = m_objects[i + 3];
+        const uint32_t code = more ? MoreObjectTile(m_objects[i + 2], m_objects[i + 1], attr) : m_objects[i + 2];
         if (hideObject && hideObject(code, attr)) {
             continue;
         }
@@ -409,6 +406,10 @@ void Video::RenderLineCps1(int line, uint32_t *out) {
     const uint16_t control = m_src.cpsB[board.layerControl / 2];
     const uint16_t videoControl = m_src.cpsA[kVideoControl];
     const unsigned order[4] = {(control >> 6) & 3u, (control >> 8) & 3u, (control >> 10) & 3u, (control >> 12) & 3u};
+    if (m_src.stars.On(control) && (layerMask & 0xE)) {
+        const uint16_t scroll[2][2] = {{m_src.cpsA[12], m_src.cpsA[13]}, {m_src.cpsA[14], m_src.cpsA[15]}};
+        m_src.stars.Draw(scroll, control, starTime, rasterLine, wide.side, width, pens); // (behind everything)
+    }
     for (int n = 0; n < 4; n++) {
         const unsigned layer = order[n];
         if (layer == 0) {
@@ -457,7 +458,7 @@ void Video::RenderLine(int line, uint32_t *out) {
     }
 }
 
-// Pixels that nothing was drawn at (the backdrop's pen), in runs no wider than the added side, take the line's
+// Pixels that nothing was drawn at (the backdrop's pen), in runs no wider than native_video::MostFilled, take the line's
 // own picture mirrored at the nearest drawn pixel (or that pixel where the mirror finds nothing). Wider runs are
 // left: a stage that shows the backdrop on purpose shows more of it than that.
 void Video::FillHoles(uint16_t *pens, int width) const {
@@ -474,7 +475,7 @@ void Video::FillHoles(uint16_t *pens, int width) const {
             end++;
         }
         const bool left = start > 0, right = end < width;
-        if (end - start <= wide.side && (left || right)) {
+        if (end - start <= native_video::MostFilled(start, end, wide.side, wide.view) && (left || right)) {
             for (int x = start; x < end; x++) {
                 // (mirrored at the nearer drawn pixel; at the line's ends, the one there is)
                 const bool fromLeft = left && (!right || x - (start - 1) <= end - x);

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "wof"
+title = "Warriors of Fate"
+released = "1992"
+developer = ["Capcom"]
+board = "cps1.5"
+genre = "beat-em-up"
+players = { max = 4, simultaneous = true, coop = true, versus = false }
+orientation = "horizontal"
+controls = { stick = "8-way", buttons = 2 }
+status = "complete"
+features = ["online", "rollback", "widescreen", "soundtrack", "side-art", "modes", "model-viewer", "stages", "crt", "save-states"]
