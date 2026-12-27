@@ -85,11 +85,16 @@ picture drawn (frame skip off). All of them hold the board's speed (59.6 picture
 | Street Fighter II (CPS-1) | 4.14 | 3.63 | 4.15 | 3.78 |
 | Cadillacs and Dinosaurs (CPS-1, QSound) | 3.58 | 3.22 | 4.02 | 3.76 |
 
+Three more at the same speed, on this version only: Knights of the Round (drawing 4.51, showing 3.77), Forgotten Worlds (3.61, 3.87)
+and Mercs (3.37, 4.66; its upright picture took 8.22 to show while it was turned three times instead of once). Played with the
+cabinet's buttons too: Forgotten Worlds turns with buttons 2 and 3 (its board's stick turned; the menu has the speed). Its intro
+skips about a quarter of its pictures: the game leaves a list of 21,504 object tiles there, where it plays with some 260.
+
 X-Men's first two seconds drew for 23.6 ms a picture (31 pictures a second), now 17.0 (39); with frame skip on, as the launcher
 has it, they run at full speed. Both players' buttons, the menu (Select, or 1+2) and Quit game (in the menu: up twice, right four
 times, A, A) were tried on the cabinet in X-Men.
 
 ## Not known
 
-The other games on the device: all 96 compile, but only the three above were run with this version. The games with the most
+The other games on the device: all 96 compile, but only the six above were run with this version. The games with the most
 graphics (32 MB) or with controls of their own (dials, a quiz's four buttons) are the ones to try first. Memory is 256 MB.
