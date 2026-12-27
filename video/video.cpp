@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 
 #include "video.h"
+#include "native_unpack.h"
 
 #include "../runtime/state.h"
 #include "records.h"
@@ -37,16 +38,8 @@ namespace {
         }
         return -1;
     }
-
-    // Eight pixels of a tile row from its four bytes: one bit plane per byte, leftmost pixel in bit 7
-    inline void Unpack(const uint8_t *row, uint8_t *pixels) {
-        const uint8_t b0 = row[0], b1 = row[1], b2 = row[2], b3 = row[3];
-        for (int k = 0; k < 8; k++) {
-            const int s = 7 - k;
-            pixels[k] = static_cast<uint8_t>(((b0 >> s) & 1) | (((b1 >> s) & 1) << 1) | (((b2 >> s) & 1) << 2) |
-                                             (((b3 >> s) & 1) << 3));
-        }
-    }
+    using native_video::BlankRow;
+    using native_video::Unpack;
 } // namespace
 
 void Video::Reset() {
@@ -190,6 +183,23 @@ void Video::DrawScroll(int which, int rasterLine, uint16_t *pens, uint8_t *prior
             continue;
         }
         const uint16_t colour = static_cast<uint16_t>(((attr & 0x1F) + colourBase) * 16);
+        bool blank = true;
+        for (int part = 0; part < size / 8; part++) {
+            blank = blank && BlankRow(&graphics[at + part * 4]);
+        }
+        if (blank) {
+            continue; // (every pen 15: nothing to draw)
+        }
+#ifdef CPS2_SPANS_NEON
+        if (!high && out >= 0 && out + size <= width) {
+            const int parts = size / 8;
+            for (int part = 0; part < parts; part++) {
+                native_video::ScrollSpan(&graphics[at + (flipX ? parts - 1 - part : part) * 4], flipX, colour, mark, &pens[out + part * 8],
+                                         &priority[out + part * 8]);
+            }
+            continue;
+        }
+#endif
         uint8_t pixels[32];
         for (int part = 0; part < size / 8; part++) {
             Unpack(&graphics[at + part * 4], &pixels[part * 8]);
@@ -270,6 +280,17 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
                 if (at + 8 > graphicsSize) {
                     continue;
                 }
+                if (BlankRow(&graphics[at]) && BlankRow(&graphics[at + 4])) {
+                    continue; // (every pen 15: nothing to draw)
+                }
+#ifdef CPS2_SPANS_NEON
+                if (!marks && sx >= 0 && sx + 16 <= width) {
+                    const uint8x8_t behind = native_video::Behind(masks[level]);
+                    native_video::ObjectSpan(&graphics[at + (flipX ? 4 : 0)], flipX, colour, behind, &pens[sx], &priority[sx]);
+                    native_video::ObjectSpan(&graphics[at + (flipX ? 0 : 4)], flipX, colour, behind, &pens[sx + 8], &priority[sx + 8]);
+                    continue;
+                }
+#endif
                 uint8_t pixels[16];
                 Unpack(&graphics[at], pixels);
                 Unpack(&graphics[at + 4], pixels + 8);
@@ -361,6 +382,16 @@ void Video::DrawObjectsCps1(int rasterLine, uint16_t *pens, const uint8_t *high,
                 if (at + 8 > m_src.graphicsSize) {
                     continue;
                 }
+                if (BlankRow(&m_src.graphics[at]) && BlankRow(&m_src.graphics[at + 4])) {
+                    continue; // (every pen 15: nothing to draw)
+                }
+#ifdef CPS2_SPANS_NEON
+                if (!drawn && sx >= 0 && sx + 16 <= width) {
+                    native_video::ObjectSpanCps1(&m_src.graphics[at + (flipX ? 4 : 0)], flipX, colour, &pens[sx], &claimed[sx], &high[sx]);
+                    native_video::ObjectSpanCps1(&m_src.graphics[at + (flipX ? 0 : 4)], flipX, colour, &pens[sx + 8], &claimed[sx + 8], &high[sx + 8]);
+                    continue;
+                }
+#endif
                 uint8_t pixels[16];
                 Unpack(&m_src.graphics[at], pixels);
                 Unpack(&m_src.graphics[at + 4], pixels + 8);

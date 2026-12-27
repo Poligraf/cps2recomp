@@ -159,6 +159,7 @@ struct SDL_Texture {
     Uint32 format = 0;
     int access = 0, w = 0, h = 0;
     SDL_ScaleMode mode = SDL_SCALEMODE_LINEAR;   // (SDL3's default)
+    bool chosen = false;                 // (the filter was set: from then on it is set before the pixels are, and no copy of them is kept)
     Uint32 blend = 0;
 };
 static sdl2::SDL_Texture *MakeReal(SDL_Texture *t) {
@@ -192,7 +193,9 @@ SDL_Texture *SDL_CreateTexture(SDL_Renderer *r, SDL_PixelFormat f, SDL_TextureAc
 }
 void SDL_DestroyTexture(SDL_Texture *t) { if (t) { sdl2::SDL_DestroyTexture(t->t); delete t; } }
 bool SDL_UpdateTexture(SDL_Texture *t, const SDL_Rect *rect, const void *pixels, int pitch) {
-    if (t->access != SDL_TEXTUREACCESS_TARGET) {
+    if (t->chosen && !rect) {
+        t->shadow.clear(); // (a whole picture, every frame: 344 KB not copied a second time)
+    } else if (t->access != SDL_TEXTUREACCESS_TARGET) {
         const int bpp = 4;
         if (t->shadow.empty()) t->shadow.assign(static_cast<size_t>(t->w) * t->h * bpp, 0);
         const SDL_Rect all = {0, 0, t->w, t->h};
@@ -203,6 +206,7 @@ bool SDL_UpdateTexture(SDL_Texture *t, const SDL_Rect *rect, const void *pixels,
     return sdl2::SDL_UpdateTexture(t->t, rect, pixels, pitch) == 0;
 }
 bool SDL_SetTextureScaleMode(SDL_Texture *t, SDL_ScaleMode mode) {
+    t->chosen = true;
     if (t->mode == mode) return true;
     // 2.0.7 fixes a texture's filter when it is made: made again, empty (callers set the mode when they make the texture)
     sdl2::SDL_DestroyTexture(t->t);

@@ -291,6 +291,8 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
         m_height = tall;
         m_enlargedBy = 0;
     }
+    // (the filter first: setting another makes the texture again, and the layer keeps no copy of the pixels to put back)
+    SDL_SetTextureScaleMode(m_texture, m_scaling == Scaling::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
     SDL_UpdateTexture(m_texture, nullptr, pixels, width * static_cast<int>(sizeof(uint32_t)));
     // Zoomed: the part shown, then each rectangle kept as it is, from a texture `by` times the picture's size
     auto draw = [&](SDL_Texture *texture, float by) {
@@ -318,7 +320,6 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
     // neighbour), or blended with the Display page's Scaling "Smooth". Never first enlarged a whole number of times on
     // the GPU (as the PC version does, for even pixels when blended): on its Mali-400 that pass cost more than the rest
     // of the frame.
-    SDL_SetTextureScaleMode(m_texture, m_scaling == Scaling::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
     SDL_SetRenderDrawColor(m_renderer, 0, 0, 0, 255);
     SDL_RenderClear(m_renderer);
     RenderLayer(m_backdrop); // (Side art, under the picture: SetBackdrop)

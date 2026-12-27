@@ -33,6 +33,12 @@ int main() {
     const SDL_Rect one = {1, 1, 1, 1};   // (a pixel of the 4 x 4 the texture was drawn over)
     CHECK(sdl2::SDL_RenderReadPixels(reinterpret_cast<sdl2::SDL_Renderer *>(r), &one, SDL_PIXELFORMAT_ABGR8888, &out, 4) == 0);
     CHECK(out == 0xFF336699u);
+    // (the filter set before the pixels, as the presenter does each frame: another filter, then a new picture)
+    std::fill(px.begin(), px.end(), 0xFF112233u);
+    CHECK(SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR) && SDL_UpdateTexture(t, nullptr, px.data(), 16));
+    CHECK(SDL_RenderTexture(r, t, nullptr, &dst));
+    CHECK(sdl2::SDL_RenderReadPixels(reinterpret_cast<sdl2::SDL_Renderer *>(r), &one, SDL_PIXELFORMAT_ABGR8888, &out, 4) == 0);
+    CHECK(out == 0xFF112233u);
     // events: SDL2's, SDL3's layout
     sdl2::SDL_Event e{};
     e.type = sdl2::SDL_KEYDOWN; e.key.keysym.scancode = SDL_SCANCODE_I; e.key.keysym.sym = sdl2::SDLK_i; e.key.repeat = 0;
