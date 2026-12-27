@@ -62,6 +62,13 @@ echo "volume: mixer at $(amixer cget name='Master Playback Volume' 2>/dev/null |
 # Sound: the stock sound setup, then the card the stock system plays on (SDL's "default" can be busy: no sound at all)
 [ -x /usr/bin/av_config_hp.sh ] && /usr/bin/av_config_hp.sh --set-playback internal >/dev/null 2>&1
 amixer cset name='Playback Path' 'HP' >/dev/null 2>&1
+# The mixer: it starts at the knob's level (2 or 3 of 99 on the cabinet, about -38 dB: far too quiet), so it is set to a fixed
+# level here (MIXER_LEVEL=0 leaves it alone); the log has the level before and after
+MIXER_LEVEL=40
+if [ "$MIXER_LEVEL" -gt 0 ] 2>/dev/null; then
+    amixer cset name='Master Playback Volume' "${MIXER_LEVEL},${MIXER_LEVEL}" >/dev/null 2>&1
+    echo "volume: mixer set to $MIXER_LEVEL, now at $(amixer cget name='Master Playback Volume' 2>/dev/null | sed -n 's/.*: values=//p')" >> "$LOG"
+fi
 export AUDIODEV=internal
 HOLD=""
 for P in $(fuser /dev/snd/pcmC*p 2>/dev/null); do   # (BusyBox fuser: no -v)
