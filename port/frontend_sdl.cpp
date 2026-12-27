@@ -650,12 +650,18 @@ int RunWindowed(Port &port) {
     SoundFilter soundFilter; // (the menu's Sound filter: sound_filter.h)
     port.menu.muted = port.opt.mute;
     bool silent = false;
+#ifdef CPS2_PANDORY
+    // (the QSound games are 6 dB quieter from 2.8.0 on, as the board is; on the cabinet's speakers, whose own volume can't be
+    // counted on, they keep the level they had, which its owner chose. No clipping: the layer below plays all at a half)
+    const float boardGain = port.roms.board.cps1 && !port.roms.board.qsound ? 1.0f : 2.0f;
+#endif
     {
         const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, QSound::kSampleRate};
         audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
         if (audio) {
             SDL_ResumeAudioStreamDevice(audio);
 #ifdef CPS2_PANDORY
+            SDL_SetAudioStreamGain(audio, boardGain);
             {
                 SDL_AudioSpec got{};
                 int gotFrames = 0;
@@ -1981,7 +1987,11 @@ int RunWindowed(Port &port) {
 
         if (audio && silent != (port.menu.muted || audioLog)) {
             silent = port.menu.muted || audioLog;
+#ifdef CPS2_PANDORY
+            SDL_SetAudioStreamGain(audio, silent ? 0.0f : boardGain);
+#else
             SDL_SetAudioStreamGain(audio, silent ? 0.0f : 1.0f);
+#endif
         }
         std::vector<int16_t> &made = port.machine->audio;
         if (audio && ran && !made.empty()) {
