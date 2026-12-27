@@ -1234,11 +1234,14 @@ bool Netplay::Begin(Port &port, std::string &error) {
             UdpSocket::Split(settings.address, host, hostPort);
             NetAddress address;
             if (!UdpSocket::Resolve(host, hostPort, address, error)) {
+                if (!FeatureOn("online_show_address")) {
+                    error = "cannot find the host at the address given"; // (Resolve's names it)
+                }
                 return false;
             }
             candidates = {address};
             joinPort = hostPort;
-            waiting = "Joining " + host + " (UDP port " + std::to_string(hostPort) + ")";
+            waiting = (FeatureOn("online_show_address") ? "Joining " + host : std::string("Joining the host")) + " (UDP port " + std::to_string(hostPort) + ")";
         }
     }
     if (settings.hosting && settings.service != "off" && !settings.service.empty()) {

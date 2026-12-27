@@ -1091,7 +1091,7 @@ void RegisterPortFeatures() {
                                   0, {"Soft", "Faint", "High contrast"}});
     TheGame().features.push_back({"overlay_text", "Display", "Overlay text",
                                   "The size of what the port writes over the game: online names, network stats, notices, the FPS "
-                                  "counter and the timer. A line that doesn't fit is drawn smaller. A match's code is never smaller than Large.",
+                                  "counter, the timer and a match's code while you host. A line that doesn't fit is drawn smaller.",
                                   0, {"Normal", "Large", "Extra large"}});
     TheGame().features.push_back({"overlay_font", "Display", "Overlay font",
                                   "The letters of what the port writes over the game: Retro, square dots, or Smooth, the launcher's. "
@@ -1217,6 +1217,11 @@ void RegisterPortFeatures() {
                                   "Spectators' chat isn't shown on your screen. In matches you host, nobody gets it.", 0});
     TheGame().features.push_back({"online_hide_names", "Online", "Hide names",
                                   "Hides the player names and win streaks along the top of the picture online.",
+                                  0});
+    // (off whatever the preset: players stream the picture and the launcher, which goes by it too: Online::address_feature)
+    TheGame().features.push_back({"online_show_address", "Online", "Show IP addresses",
+                                  "Shows this machine's address on your network while you host, for a player there to type in, and the "
+                                  "addresses in the launcher. Leave it off if you stream or share your screen.",
                                   0});
     TheGame().features.push_back({"online_hide_streak", "Online", "Hide online win streak",
                                   "Hide the win streak under the player names on this screen.", 0});
@@ -2730,7 +2735,7 @@ bool Port::Tick() {
                 }
             }
             // (where the players on this network join, the online service not needed: their launcher lists it too)
-            if (net->Hosting() && !net->lan.empty() && net->Invited().empty()) {
+            if (net->Hosting() && !net->lan.empty() && net->Invited().empty() && FeatureOn("online_show_address")) {
                 lines.push_back({0.5f, 0, 0, recomp::i18n::TrFormat("On this network: {}", {net->lan})});
             }
             lines.push_back({0.5f, 0, 0, rejoin.empty() ? "Esc: give up" : "Esc: quit"});
@@ -3048,8 +3053,6 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
         }
         return height + 1;
     };
-    // (a match's code is read out or typed elsewhere: as large as fits)
-    constexpr overlay::Size kCode = overlay::Size::ExtraLarge;
     // Stopped or fast-forwarded: said at the bottom all the while (stopped, with the frame's number, for counting
     // frames by stepping); slowed or sped up, for a few seconds after the speed changes (speedTicks)
     const bool hurried = hurry && !paused && !MultiGame().empty();
@@ -3082,14 +3085,15 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
     if (const std::string line = LagLine(); !line.empty()) {
         said += status(line.c_str(), said);
     }
-    // (hosting from the in-game menu, the game the player's own meanwhile: the match's code; or why it stopped)
+    // (hosting from the in-game menu, the game the player's own meanwhile: the match's code, on one line in the size chosen,
+    // as the player is playing under it; or why it stopped)
     if (waitingHost) {
         const std::string code = waitingHost->code;
-        if (!code.empty() && waitingHost->Listed()) {
-            said += status(recomp::Tr("IN THE LOBBY"), said);
-        }
-        said += status(code.empty() ? std::string(recomp::Tr("HOSTING")) : recomp::i18n::TrFormat("HOSTING  CODE {}", {code}), said, LineOpacity(), code.empty() ? overlay::Size::Small : kCode, code);
-        if (!waitingHost->lan.empty() && waitingHost->Invited().empty()) {
+        said += status(code.empty()             ? std::string(recomp::Tr("HOSTING"))
+                       : waitingHost->Listed() ? std::string(recomp::Tr("IN THE LOBBY")) + "  " + code
+                                               : recomp::i18n::TrFormat("HOSTING  CODE {}", {code}),
+                       said, LineOpacity(), overlay::Size::Small, code);
+        if (!waitingHost->lan.empty() && waitingHost->Invited().empty() && FeatureOn("online_show_address")) {
             said += status(recomp::i18n::TrFormat("ON THIS NETWORK {}", {waitingHost->lan}).c_str(), said);
         }
     } else if (tick < hostNoteUntil) {
@@ -3202,11 +3206,8 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
             const std::string waiting = std::string(recomp::Tr("WAITING FOR A CHALLENGER")) + kDots[(tick / 30) % 4];
             said += status(waiting.c_str(), said);
             if (!net->code.empty()) {
-                if (net->Listed()) {
-                    said += status(recomp::Tr("IN THE LOBBY"), said);
-                }
-                const std::string code = "MATCH CODE " + net->code;
-                said += status(code, said, LineOpacity(), kCode, net->code);
+                const std::string code = (net->Listed() ? std::string(recomp::Tr("IN THE LOBBY")) + "  " : "MATCH CODE ") + net->code;
+                said += status(code, said, LineOpacity(), overlay::Size::Small, net->code);
                 if (!net->Invited().empty()) {
                     std::string invited = InvitationLine(*net);
                     for (char &c : invited) {
@@ -3215,7 +3216,7 @@ void Port::Overlays(uint32_t *px, int W, int H, std::vector<SDL_Rect> *panels, b
                     said += status(invited.c_str(), said);
                 }
             }
-            if (net->Hosting() && !net->lan.empty() && net->Invited().empty()) {
+            if (net->Hosting() && !net->lan.empty() && net->Invited().empty() && FeatureOn("online_show_address")) {
                 said += status(("ON THIS NETWORK " + net->lan).c_str(), said);
             }
         }
@@ -7216,6 +7217,7 @@ std::string LauncherFeatureList() {
         "crt_output", "crt_display",                                                 // the arcade monitor's mode
         "online_first_to", "online_unlisted", "online_host_delay", "online_people", "online_side", // set before hosting or joining
         "online_chat_private", "online_mute_spectators",              // the spectators' chat (and the match's menu)
+        "online_show_address", // (the launcher's own addresses too)
         "online_hide_names", "online_hide_streak", "online_chat_letters", // how a match shows (port/menu.cpp: launcher only)
         "online_stats", "online_link_rtt", "online_wait_input",  // the match's readouts (and its own menu)
         // (set once: the in-game menu leaves them to the launcher, port/menu.cpp's InGameMenu)

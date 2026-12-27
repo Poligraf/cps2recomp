@@ -629,6 +629,7 @@ launcher::Description describe_game(const GameInfo& game) {
     d.online.invite_argument = "--net-invite"; // (a player in the waiting room invited: online/, Collection::room)
     d.online.invite_name_argument = "--net-invite-name";
     d.online.delay_argument = "--launcher-net-delay"; // global fallback; an explicit --net-delay still wins
+    d.online.address_feature = "online_show_address"; // (IP addresses, in the launcher and the game: off unless asked for)
     d.online.delay_own = true; // (each machine its own: Host and Join both pass it, port/netplay.cpp)
     d.online.delay_default = port::Netplay::kDefaultDelay;
     // (every one is global in the collection: one setting on the Games page for every game, and a game that has no

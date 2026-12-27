@@ -231,7 +231,7 @@ public:
         // (--net-forward on|off: the home router asked to forward a port to the game, by UPnP or NAT-PMP (portmap.h),
         // the address outside it made told with the rest)
         bool forward = true;
-        // (the match said on this network while the host waits, and its address there shown: LanSay. Off only in the
+        // (the match said on this network while the host waits: LanSay. Off only in the
         // protocol checks, which touch no network but the loopback)
         bool lan = true;
         int delay = kDefaultDelay;

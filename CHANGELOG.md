@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **No IP address on the screen unless you ask**: while you host, the game showed this machine's address on your network, and so did the
+  launcher. **Show IP addresses** (Online page, and the in-game menu's Online tab) brings them back; it is off at first.
+- **Hosting while you play takes one small line**: the match's code was always in the largest letters, whatever Overlay text said, with
+  more lines around it. It now follows Overlay text, on one line with "In the lobby".
 - **Your own side art can be a JPG, GIF or BMP**, not only a PNG: `left`, `right` or `split` in the game's side-art folder (Side art >
   Show side art folder), of any size. A picture that is there and not shown now says why: another kind of file, another name,
   or one for Split while it is On. With your own picture shown, nothing is said of a missing cover any more.

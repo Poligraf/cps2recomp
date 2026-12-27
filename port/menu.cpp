@@ -42,7 +42,7 @@ namespace {
             return false; // (a game's Advanced options: set once, on its page in the launcher)
         }
         if (category == "Online") {
-            return name == "online_first_to" || name == "online_side"; // (beside Host a match; the rest: the launcher and the match's menu)
+            return name == "online_first_to" || name == "online_side" || name == "online_show_address"; // (beside Host a match; the rest: the launcher and the match's menu)
         }
         for (const char *one : {"socd", "slowdown", "hidden_characters", "skip_intro", "keyboard_only", "right_stick_click", "export_svg", "window_size",
                                 "display_vsync", "display_borderless", "display_drawn", "video_size", "video_replay", "scene_clip_length",
