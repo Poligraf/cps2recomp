@@ -12,7 +12,13 @@ started under qemu-user only (it stops there, at "there is no rom").
   (2.0.7 fixes the filter at creation) and keeps its pixels. `tests/shim_test.cpp` tries it (also under ASan/UBSan).
 * **No GPU API, no shader presets, no video recording.** `src/present.cpp` is `port/present.cpp` with its GPU branches taken out: the picture
   is drawn by the CPU (video/native_render.cpp) and shown through SDL's renderer, which on the device is OpenGL ES 2. `src/gpu_picture_none.cpp`,
-  `src/shading_none.cpp` and `src/video_record_none.cpp` stand in for the GPU picture, RetroArch shaders and the MP4 recorder.
+  `src/shading_none.cpp` and `src/video_record_none.cpp` stand in for the GPU picture, RetroArch shaders and the MP4 recorder;
+  `src/view3d_none.cpp`, `src/smooth_text_none.cpp` and `src/own_pictures_none.cpp` for the 3D view, the overlay text in the
+  screen's own pixels (it is written into the game's picture instead, which costs next to nothing) and the player's own side art.
+* **No music add-ons.** CPS+ 2.0 soundtrack packs and the custom soundtrack are left out: the board always plays its own music,
+  no folder is looked through, and the Sound page has no rows for them.
+* **The QSound games' level.** Upstream made them 6 dB quieter in 2.8.0, as the board is; here they are played 6 dB louder at the
+  output (`boardGain`, `port/frontend_sdl.cpp`), so they are as loud as before on the cabinet.
 * **C++20 on a GCC 6 device.** The device's compiler (GCC 6.3) cannot build this code. GCC 13's front end is used instead, with the device's
   glibc 2.23 headers and libs, and a libstdc++ 13 built against that glibc (`cxxrt.sh`, once) and linked in: the binary needs glibc 2.18 or
   older and none of the device's libstdc++. A char is signed (`-fsigned-char`), as the game's sums expect.
@@ -47,6 +53,10 @@ Copy `pandory/` and `roms_pandory/` to the root of `/media/usb0/` (or `/media/sd
   a time as the game runs, as on a PC). The bands are drawn from the frame's records, the same data
   the PC version's GPU picture is drawn from, and the picture is the same either way (`ports/pandory/tests/bands_test.cpp`
   checks the bands against one pass; `--video check` checks the records against the board's picture with your ROM).
+  Only what a frame's writes change is copied for a band (nothing at all, for a frame the game writes nothing in), each line
+  looks only at the objects on it (`Raster::ObjectLines`), and a tile's row is drawn eight pixels at a time with NEON
+  (`video/native_unpack.h`). The same picture: the test above compares them with the plain way, and its list of sums
+  (`bands_test FRAMES FILE`) compares two versions of the drawing, on the PC and for ARM under qemu.
 * **The sound of the CPS-1 games with FM music** (Ghouls'n Ghosts, Final Fight, Street Fighter II: a Z80, a YM2151 and
   an OKI, which can take 6 to 7 ms of a frame) is made on a core of its own (`CPS2_SOUND_THREAD` in the launcher, 1; 0
   makes it with the game, as on a PC). All the sound side has of the game's is the two latches it reads, so each line hands
