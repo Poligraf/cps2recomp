@@ -1,8 +1,7 @@
 # cps2recomp on the Pandory DX
 
 One CPS-2 game at a time, for the Pandory DX (Rockchip RK3128, 4 x Cortex-A7, 32-bit hard-float NEON, Mali-400, SDL 2.0.7, glibc 2.26,
-640x480). **Not run on the device**: built with a modern GCC against the device's own libraries, checked for missing symbols and
-started under qemu-user only (it stops there, at "there is no rom").
+640x480). Built with a modern GCC against the device's own libraries. Runs on the device: see "Measured on the device".
 
 ## What was needed
 
@@ -75,8 +74,22 @@ Copy `pandory/` and `roms_pandory/` to the root of `/media/usb0/` (or `/media/sd
 * **The profile line** (in `cps2.log`, when there is one: the launcher turns it on with the log) ends with the cost of each picture shown (drawing, showing and
   the present/swap within it), which the averages before it spread over the skipped frames too.
 
+## Measured on the device
+
+December 2026, upstream main after v2.8.0, 640x480, the same scripted play on the version before the merge and on this one, every
+picture drawn (frame skip off). All of them hold the board's speed (59.6 pictures a second). Times are ms a frame, during a fight:
+
+| | drawing before | now | showing before | now |
+|---|---|---|---|---|
+| X-Men: Children of the Atom (CPS-2) | 3.77 | 3.18 | 4.04 | 3.72 |
+| Street Fighter II (CPS-1) | 4.14 | 3.63 | 4.15 | 3.78 |
+| Cadillacs and Dinosaurs (CPS-1, QSound) | 3.58 | 3.22 | 4.02 | 3.76 |
+
+X-Men's first two seconds drew for 23.6 ms a picture (31 pictures a second), now 17.0 (39); with frame skip on, as the launcher
+has it, they run at full speed. Both players' buttons, the menu (Select, or 1+2) and Quit game (in the menu: up twice, right four
+times, A, A) were tried on the cabinet in X-Men.
+
 ## Not known
 
-Whether it runs, and how fast. This is a translated 68000 and Z80, a CPS-2 video and a QSound that were written for a PC; a 1.2 GHz
-Cortex-A7 may not hold 60 frames a second for every game. Memory is 256 MB: the larger games' graphics ROMs are large. The log's first lines
-and the in-game timing readout will say.
+The other games on the device: all 96 compile, but only the three above were run with this version. The games with the most
+graphics (32 MB) or with controls of their own (dials, a quiz's four buttons) are the ones to try first. Memory is 256 MB.
