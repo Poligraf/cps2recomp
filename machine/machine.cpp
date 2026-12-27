@@ -800,15 +800,13 @@ struct Machine::SoundWorker {
 Machine::~Machine() = default;
 
 void Machine::SoundLine(int cycles) {
-    // (a CPS+ 2.0 pack's music is timed by the samples in audio after each line, and answers the Z80's reads itself: with the
-    // 68000 then, as on a PC)
     if (!SoundOnItsCore()) {
         if (m_soundWorker) {
             SoundFlush(); // (switched off part way: what was handed over is finished first)
             m_soundWorker.reset();
         }
         if (m_classic) {
-            m_z80Latch[0] = HasPackMusic() ? cpsplus->host.z80() : m_latch[0];
+            m_z80Latch[0] = m_latch[0];
             m_z80Latch[1] = m_latch[1];
         }
         RunSound(cycles);
@@ -1909,9 +1907,11 @@ void Machine::CpsPlusInject() {
 
 // The recording for the board's lines: kMusicRate's share of each line's 64 microseconds (512 of the Z80's 8 MHz),
 // rendered after the line ran, so a request the line made is heard from that line's samples on
+#ifndef CPS2_PANDORY
 bool Machine::HasPackMusic() const {
     return cpsplus && !cpsplus->host.slots.empty();
 }
+#endif
 
 int Machine::CpsPlusFamily() const {
     return !m_cps1 ? cpsplus2::CPS2 : m_classic ? cpsplus2::CPS1 : cpsplus2::CPS15;

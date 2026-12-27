@@ -91,7 +91,13 @@ namespace native {
 #else
     // Memory as data: work RAM and the ROM directly, everything else through the machine; but for work RAM's first
     // word, which is the CPS+ 2.0 Audio 1.x device's detector too (machine.cpp, Machine::Read16)
+#ifdef CPS2_PANDORY
+    // (the Pandory DX's build has no such device, so all of work RAM is read directly; and 0xFF0002 is no immediate of an
+    // ARM compare, which made every access in the translated code an instruction or two longer)
+    constexpr uint32_t kDirectRam = 0xFF0000;
+#else
     constexpr uint32_t kDirectRam = 0xFF0002;
+#endif
     inline uint32_t R8(M68K &c, uint32_t address) {
         c.BusWait(address);
         address &= 0xFFFFFF;

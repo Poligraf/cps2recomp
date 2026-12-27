@@ -82,7 +82,7 @@ public:
     // 68000 at most and done by the frame's end; the same sound, the same samples in the same frame)
     bool soundThread = false;
     bool SoundOnItsCore() const { // (the classic CPS-1's sound side, with soundThread: a core taken, the frontend's bands one fewer)
-        return soundThread && m_classic && soundSide == SoundSide::Z80 && !HasPackMusic();
+        return soundThread && m_classic && soundSide == SoundSide::Z80;
     }
     ~Machine();
 #endif
@@ -193,7 +193,13 @@ public:
     // The device answers at 680000 and the FF0000 detector when the launcher has a namespace, also with no slot
     // admitted (D11). nullptr detaches.
     void AttachCpsPlus(cpsplus2::Session *session);
+#ifdef CPS2_PANDORY
+    static constexpr bool HasPackMusic() { // (music add-ons are left out of the Pandory DX's build: Port::CpsPlusOpen takes none)
+        return false;
+    }
+#else
     bool HasPackMusic() const;
+#endif
     int CpsPlusFamily() const;
     // The recording made with the board's sound now in `audio` (left and right at kMusicRate, as floats), taken
     // out: the caller then takes `audio`. The recording made for sound taken back (audio resized: run-ahead,

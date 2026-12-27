@@ -1317,6 +1317,7 @@ void RegisterPortFeatures() {
                                   "games send some sounds to one side only). Off: stereo, as the board plays it.",
                                   0, {}});
     // (custom_soundtrack: soundtrack.h; for a game whose sources say where its sound program's songs are)
+#ifndef CPS2_PANDORY // (music add-ons are left out of the Pandory DX's build: with no such row, FeatureValue says Off)
     if (TheGame().songCount) {
         TheGame().features.push_back({"custom_soundtrack", "Sound", "Custom soundtrack",
                                       "Plays your own music files in place of the board's music; the sound effects and voices are "
@@ -1329,6 +1330,7 @@ void RegisterPortFeatures() {
                                       "soundtrack.ini.",
                                       recomp::kFeatureSlider, {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}});
     }
+#endif
 }
 
 Scaling DisplayScaling() {
@@ -2051,6 +2053,9 @@ struct PackFolders : cpsplus2::Source {
 // the kits put them; attached to the machine when a launcher is derived, also with no slot admitted (the device then
 // reports no media)
 void Port::CpsPlusOpen(const std::string &set) {
+#ifdef CPS2_PANDORY
+    return; // (no music add-ons on the Pandory DX: no folder is looked through, and the board plays its own music)
+#endif
     PackFolders source;
     const std::string folder = SoundtrackFolder();
     if (!folder.empty()) {
