@@ -2234,8 +2234,13 @@ int RunWindowed(Port &port) {
         if (!drawn && turned) {
             // (the camera's zoom is a fighting game's: not with the picture turned)
             static std::vector<uint32_t> upright;
+            port.uprightKept = false;
+            port.keepUpright = &upright;
             windowed(shown);
-            TurnPicture(shown.data(), port.ShownWidth(), upright);
+            port.keepUpright = nullptr;
+            if (!port.uprightKept) { // (not made by Port::Shown, which turns the picture to write its text upright)
+                TurnPicture(shown.data(), port.ShownWidth(), upright);
+            }
             handedAt = NowNs();
             presenter.Show(upright.data(), Video::kHeight, port.ShownWidth(), where, nullptr);
         } else if (!drawn) {

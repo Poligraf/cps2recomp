@@ -1378,10 +1378,16 @@ void TurnPicture(const uint32_t *pixels, int across, std::vector<uint32_t> &out)
     // (a quarter to the left: the picture's right edge becomes its top)
     const int rows = Video::kHeight;
     out.resize(static_cast<size_t>(across) * rows);
-    for (int y = 0; y < rows; y++) {
-        const uint32_t *from = pixels + static_cast<size_t>(y) * across;
-        for (int x = 0; x < across; x++) {
-            out[static_cast<size_t>(across - 1 - x) * rows + y] = from[x];
+    // (in blocks of 16 x 16: a column of the whole picture at a time is another line of the cache for every pixel)
+    constexpr int kBlock = 16;
+    for (int top = 0; top < rows; top += kBlock) {
+        for (int left = 0; left < across; left += kBlock) {
+            for (int y = top; y < std::min(top + kBlock, rows); y++) {
+                const uint32_t *from = pixels + static_cast<size_t>(y) * across;
+                for (int x = left; x < std::min(left + kBlock, across); x++) {
+                    out[static_cast<size_t>(across - 1 - x) * rows + y] = from[x];
+                }
+            }
         }
     }
 }
@@ -2883,7 +2889,8 @@ void Port::Shown(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panels, b
     // (a vertical game's picture turned upright, port::Turned: its boxes drawn on the board's picture, as they belong to the
     // game's, and the text upright on the picture turned, which is turned back at the end, to be turned again as it is shown)
     const bool turned = port::Turned();
-    std::vector<uint32_t> upright;
+    std::vector<uint32_t> own;
+    std::vector<uint32_t> &upright = keepUpright ? *keepUpright : own; // (the caller shows it upright: kept so, not turned back)
     const unsigned boxParts = boxes ? +port::kHudBoxes : 0u;
     if (turned) {
         DrawHud(pixels.data(), across, Video::kHeight, nullptr, boxParts, &OverlayOpacity());
@@ -2892,7 +2899,8 @@ void Port::Shown(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panels, b
     uint32_t *const px = turned ? upright.data() : pixels.data();
     const int W = turned ? +Video::kHeight : across, H = turned ? across : +Video::kHeight;
     Overlays(px, W, H, panels, notices, turned ? +port::kHudText : boxParts | port::kHudText, net && !connecting && net->Silent() > 1000);
-    if (turned) {
+    uprightKept = turned && keepUpright;
+    if (turned && !keepUpright) {
         // (back as the board draws it: a quarter to the right)
         for (int y = 0; y < Video::kHeight; y++) {
             for (int x = 0; x < across; x++) {

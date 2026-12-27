@@ -372,6 +372,10 @@ struct Port {
     // (`notices`: the port's lines at the bottom too, as the window has them: the speed, the zoom, a screenshot saved...)
     void Shown(std::vector<uint32_t> &pixels, std::vector<SDL_Rect> *panels = nullptr, bool over = false, uint32_t base = 0,
                bool boxes = true, bool notices = true) const;
+    // (a vertical game's window: where Shown leaves the picture upright, text and all, as it is to be shown, and that it did:
+    // its own `pixels` then have no text)
+    std::vector<uint32_t> *keepUpright = nullptr;
+    mutable bool uprightKept = false;
     // Draw the requested game HUD parts, then the notices and online overlays on either the board or the framed court.
     // The model viewer's panel (model/model_panel.h) over a picture of this size; and as an overlay of `width` x `height` with
     // the picture at `where` (each colour multiplied by its alpha: Presenter::SetOverlay). It is drawn on the board's own
