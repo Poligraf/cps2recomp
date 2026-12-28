@@ -46,7 +46,8 @@ if [ -f /usr/include/zconf.h ]; then cp /usr/include/zconf.h "$B/zlibinc/"; else
 if [ -n "$ROM" ] && [ ! -f "$WORK/program.bin" ]; then
     cmake -S ports/pandory -B "$BG/host" -G Ninja $LAUNCH -DSRC="$ROOT" -DGAME="$GAME" -DWORK_DIR="$WORK" -DCMAKE_BUILD_TYPE=Release -DZLIB_INCLUDE_DIR="$B/zlibinc" > /dev/null
     ninja -C "$BG/host"
-    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$BG/host/$GAME" --rom "$ROM" --headless --dump-program "$WORK/program.bin"
+    # (CPS2_KABUKI_OUT: a QSound CPS-1's sound key, worked out here, so that the device need not at every start: machine/romset.cpp)
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy CPS2_KABUKI_OUT="$WORK/gen/kabuki_known.h" "$BG/host/$GAME" --rom "$ROM" --headless --dump-program "$WORK/program.bin"
 fi
 make --no-print-directory GAME="$GAME" gen
 

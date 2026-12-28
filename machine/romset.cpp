@@ -26,7 +26,54 @@
 #include <cstring>
 #include <sstream>
 
+#ifdef CPS2_PANDORY
+// The sound program's key, worked out once on the PC that builds the game, from the player's own ROM set (build.sh's
+// --dump-program run, which writes kabuki_known.h beside the code translated from that set): working it out takes a PC a second,
+// but the device's CPU half a minute (Cadillacs and Dinosaurs, The Punisher) to two (Muscle Bomber Duo), at every start.
+// Another set's sound program, by its checksum, has it worked out as ever
+#ifdef CPS2_KABUKI_KNOWN // (ports/pandory/CMakeLists.txt, where that file is; not __has_include, which ccache does not see)
+#include "kabuki_known.h"
+#endif
+#endif
+
 namespace cps2recomp {
+
+#ifdef CPS2_PANDORY
+namespace {
+    uint32_t KabukiSum(const std::vector<uint8_t> &program) {
+        return static_cast<uint32_t>(crc32(0, program.data(), 0x8000));
+    }
+    bool KnownKabukiKey(const std::vector<uint8_t> &program, KabukiKey &key) {
+#ifdef KABUKI_KNOWN
+        static constexpr uint32_t known[5] = KABUKI_KNOWN; // (the enciphered part's checksum, then the key)
+        if (KabukiSum(program) == known[0]) {
+            key.swap1 = known[1];
+            key.swap2 = known[2];
+            key.address = static_cast<uint16_t>(known[3]);
+            key.xorKey = static_cast<uint8_t>(known[4]);
+            return true;
+        }
+#endif
+        return false;
+    }
+    // (CPS2_KABUKI_OUT=FILE, build.sh's: the first key of a run, the game's own set's)
+    void KeepKabukiKey(const std::vector<uint8_t> &program, const KabukiKey &key) {
+        static bool kept = false;
+        const char *const path = getenv("CPS2_KABUKI_OUT");
+        if (!path || !*path || kept) {
+            return;
+        }
+        kept = true;
+        if (FILE *f = fopen(path, "w")) {
+            fprintf(f, "#define KABUKI_KNOWN {0x%08Xu, 0x%08Xu, 0x%08Xu, 0x%04Xu, 0x%02Xu}\n", static_cast<unsigned>(KabukiSum(program)),
+                    static_cast<unsigned>(key.swap1), static_cast<unsigned>(key.swap2), static_cast<unsigned>(key.address),
+                    static_cast<unsigned>(key.xorKey));
+            fclose(f);
+        }
+    }
+} // namespace
+#endif
+
 
 namespace {
     // A path given as UTF-8 text, as every path here is (the launcher's, and the game's from its command line). Windows
@@ -978,10 +1025,18 @@ bool ReadRomSet(const std::string &path, const RomList &list, RomSet &set, std::
     set.soundRaw.clear();
     if (list.board.cps1 && list.board.qsound) {
         KabukiKey kabuki;
+#ifdef CPS2_PANDORY
+        if (set.soundProgram.size() < 0x8000 || (!KnownKabukiKey(set.soundProgram, kabuki) &&
+                                                 !FindKabukiKey(set.soundProgram.data(), set.soundProgram.size(), kabuki))) {
+#else
         if (set.soundProgram.size() < 0x8000 || !FindKabukiKey(set.soundProgram.data(), set.soundProgram.size(), kabuki)) {
+#endif
             error = "the sound program's cipher could not be worked out (is it the right ROM set?)";
             return false;
         }
+#ifdef CPS2_PANDORY
+        KeepKabukiKey(set.soundProgram, kabuki);
+#endif
         set.soundOpcodes.resize(0x8000);
         set.soundRaw.assign(set.soundProgram.begin(), set.soundProgram.begin() + 0x8000);
         std::vector<uint8_t> plain(0x8000);

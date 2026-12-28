@@ -82,6 +82,11 @@ if (CPS2_PANDORY_O3 AND CMAKE_BUILD_TYPE STREQUAL "Release")
     endforeach ()
 endif ()
 
+# (a QSound CPS-1's sound key, which build.sh had the PC build work out: machine/romset.cpp)
+if (EXISTS "${WORK_DIR}/gen/kabuki_known.h")
+    set_source_files_properties("${SRC}/machine/romset.cpp" PROPERTIES COMPILE_DEFINITIONS "CPS2_KABUKI_KNOWN=1")
+endif ()
+
 # what this build has in place of the GPU picture, the shader presets, the video recorder and the SDL3 library
 set(PANDORY_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/present.cpp" "${CMAKE_CURRENT_LIST_DIR}/src/gpu_picture_none.cpp"

@@ -94,6 +94,11 @@ X-Men's first two seconds drew for 23.6 ms a picture (31 pictures a second), now
 has it, they run at full speed. Both players' buttons, the menu (Select, or 1+2) and Quit game (in the menu: up twice, right four
 times, A, A) were tried on the cabinet in X-Men.
 
+**Loading.** The QSound CPS-1 games' sound programs are enciphered, and the port works the key out from the ROM at every start: a
+second on a PC, but on the device 30 s for Cadillacs and Dinosaurs and The Punisher and 112 s, on a black screen, for Muscle Bomber
+Duo. `build.sh` now has the PC build work it out once (`gen/kabuki_known.h`, made from your ROM set like the translated code, so
+never in the repository) and the device build uses it for the same ROM, by its checksum; another one is searched as before.
+
 ## Not known
 
 The other games on the device: all 96 compile, but only the six above were run with this version. The games with the most
